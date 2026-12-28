@@ -1,10 +1,14 @@
 import { importer, type model } from '@coderline/alphatab';
 import { esGuitarPro } from './formato';
-import { tipoDeInstrumento, type TipoDeInstrumento } from './instrumentos';
+import { nombreDeInstrumento, tipoDeInstrumento, type TipoDeInstrumento } from './instrumentos';
 
 export interface Pista {
   nombre: string;
+  /** Nombre del instrumento que ve el usuario. */
+  instrumento: string;
   tipo: TipoDeInstrumento;
+  /** Notas MIDI de las cuerdas al aire, de grave a aguda. Vacía si no es guitarra ni bajo. */
+  cuerdas: number[];
 }
 
 export interface Tempo {
@@ -18,7 +22,10 @@ export interface Tempo {
 export interface Partitura {
   titulo: string;
   artista: string;
+  /** Número de compases escritos, sin sumar las repeticiones. */
+  compases: number;
   pistas: Pista[];
+  /** Nunca está vacía: el primero es el tempo inicial, en el compás 1. */
   tempos: Tempo[];
 }
 
@@ -32,21 +39,42 @@ export function leerPartitura(bytes: Uint8Array): Partitura {
   return {
     titulo: partitura.title,
     artista: partitura.artist,
-    pistas: partitura.tracks.map((pista) => ({
-      nombre: pista.name,
-      tipo: tipoDeInstrumento(
-        pista.playbackInfo.program,
-        pista.staves.some((pentagrama) => pentagrama.isPercussion),
-      ),
-    })),
-    tempos: partitura.masterBars.flatMap((compas) =>
-      compas.tempoAutomations.map((cambio) => ({
-        compas: compas.index + 1,
-        posicion: cambio.ratioPosition,
-        pulsosPorMinuto: cambio.value,
-      })),
-    ),
+    compases: partitura.masterBars.length,
+    pistas: partitura.tracks.map(leerPista),
+    tempos: leerTempos(partitura),
   };
+}
+
+function leerPista(pista: model.Track): Pista {
+  const programa = pista.playbackInfo.program;
+  const esPercusion = pista.staves.some((pentagrama) => pentagrama.isPercussion);
+  const tipo = tipoDeInstrumento(programa, esPercusion);
+  return {
+    nombre: pista.name,
+    instrumento: nombreDeInstrumento(programa, esPercusion),
+    tipo,
+    cuerdas: leerCuerdas(pista, tipo),
+  };
+}
+
+function leerCuerdas(pista: model.Track, tipo: TipoDeInstrumento): number[] {
+  // alphaTab también da cuerdas a las pistas que no las tienen, como voz o batería.
+  if (tipo !== 'guitarra' && tipo !== 'bajo') return [];
+  // alphaTab las ordena de aguda a grave.
+  return [...pista.staves[0]!.tuning].reverse();
+}
+
+function leerTempos(partitura: model.Score): Tempo[] {
+  const tempos = partitura.masterBars.flatMap((compas) =>
+    compas.tempoAutomations.map((cambio) => ({
+      compas: compas.index + 1,
+      posicion: cambio.ratioPosition,
+      pulsosPorMinuto: cambio.value,
+    })),
+  );
+  // Si el compás 1 no trae tempo, `score.tempo` da el que usa alphaTab por defecto: 120.
+  if (tempos[0]?.compas !== 1) tempos.unshift({ compas: 1, posicion: 0, pulsosPorMinuto: partitura.tempo });
+  return tempos;
 }
 
 function cargarConAlphaTab(bytes: Uint8Array): model.Score {
