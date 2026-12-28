@@ -66,11 +66,14 @@ function leerCuerdas(pista: model.Track, tipo: TipoDeInstrumento): number[] {
 
 function leerTempos(partitura: model.Score): Tempo[] {
   const tempos = partitura.masterBars.flatMap((compas) =>
-    compas.tempoAutomations.map((cambio) => ({
-      compas: compas.index + 1,
-      posicion: cambio.ratioPosition,
-      pulsosPorMinuto: cambio.value,
-    })),
+    compas.tempoAutomations
+      // Si hay varios en la misma posición, vale el último.
+      .filter((cambio, i, todos) => !todos.slice(i + 1).some((otro) => otro.ratioPosition === cambio.ratioPosition))
+      .map((cambio) => ({
+        compas: compas.index + 1,
+        posicion: cambio.ratioPosition,
+        pulsosPorMinuto: cambio.value,
+      })),
   );
   // Si el compás 1 no trae tempo, `score.tempo` da el que usa alphaTab por defecto: 120.
   if (tempos[0]?.compas !== 1) tempos.unshift({ compas: 1, posicion: 0, pulsosPorMinuto: partitura.tempo });

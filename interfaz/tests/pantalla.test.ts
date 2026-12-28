@@ -79,3 +79,123 @@ describe('Mostrar los datos de la partitura', () => {
     expect(raiz.textContent).toContain('Artista desconocido');
   });
 });
+
+const CINCO_PISTAS = ['Guitarra solista', 'Bajo', 'Batería', 'Voz', 'Teclado'];
+
+async function abrirQuinteto(): Promise<void> {
+  abrir('quinteto.gp');
+  await vi.waitFor(() => expect(tituloVisible()).toBe('Ejercicio de prueba'));
+}
+
+/** Busca el control cada vez, porque la pantalla puede volver a crearlo tras un clic. */
+function controlDePista(tipo: 'checkbox' | 'radio', nombreAccesible: string): HTMLInputElement {
+  const control = Array.from(raiz.querySelectorAll<HTMLInputElement>(`li input[type="${tipo}"]`)).find(
+    (candidato) => etiquetaAccesible(candidato) === nombreAccesible,
+  );
+  if (!control) throw new Error(`No hay ningún control ${tipo} con la etiqueta "${nombreAccesible}"`);
+  return control;
+}
+
+const interruptor = (pista: string) => controlDePista('checkbox', `Activar ${pista}`);
+const opcionDeTocar = (pista: string) => controlDePista('radio', `Tocar ${pista}`);
+const pistasActivadas = () => CINCO_PISTAS.filter((pista) => interruptor(pista).checked);
+const pistasElegidas = () => CINCO_PISTAS.filter((pista) => opcionDeTocar(pista).checked);
+
+function regionDePistaElegida(): HTMLElement | null {
+  return raiz.querySelector('section[aria-label="Pista que tocas"]');
+}
+
+function textoDePistaElegida(): string {
+  const region = regionDePistaElegida();
+  if (!region) throw new Error('No se ve la región "Pista que tocas"');
+  return region.textContent.replace(/\s+/g, ' ');
+}
+
+describe('Activar y desactivar cada pista', () => {
+  it('Partitura recién abierta: los cinco interruptores aparecen activados', async () => {
+    await abrirQuinteto();
+
+    expect(pistasActivadas()).toEqual(CINCO_PISTAS);
+  });
+
+  it('Desactivar una pista: solo cambia la de bajo y la guitarra sigue elegida', async () => {
+    await abrirQuinteto();
+    opcionDeTocar('Guitarra solista').click();
+
+    interruptor('Bajo').click();
+
+    expect(pistasActivadas()).toEqual(['Guitarra solista', 'Batería', 'Voz', 'Teclado']);
+    expect(pistasElegidas()).toEqual(['Guitarra solista']);
+  });
+
+  it('Desactivar la pista que se toca: queda desactivada y sigue elegida', async () => {
+    await abrirQuinteto();
+    opcionDeTocar('Guitarra solista').click();
+
+    interruptor('Guitarra solista').click();
+
+    expect(pistasActivadas()).toEqual(['Bajo', 'Batería', 'Voz', 'Teclado']);
+    expect(pistasElegidas()).toEqual(['Guitarra solista']);
+  });
+});
+
+describe('Elegir la pista que se toca', () => {
+  it('Ninguna pista elegida al abrir: ninguna opción está marcada ni se ven datos de pista', async () => {
+    await abrirQuinteto();
+
+    expect(pistasElegidas()).toEqual([]);
+    expect(regionDePistaElegida()).toBeNull();
+  });
+
+  it('Voz y teclado no se pueden elegir: solo sus opciones aparecen desactivadas', async () => {
+    await abrirQuinteto();
+
+    expect(CINCO_PISTAS.filter((pista) => opcionDeTocar(pista).disabled)).toEqual(['Voz', 'Teclado']);
+  });
+
+  it('Elegir una pista que se puede tocar: la batería sustituye a la guitarra y ningún interruptor cambia', async () => {
+    await abrirQuinteto();
+    opcionDeTocar('Guitarra solista').click();
+
+    opcionDeTocar('Batería').click();
+
+    expect(pistasElegidas()).toEqual(['Batería']);
+    expect(pistasActivadas()).toEqual(CINCO_PISTAS);
+  });
+});
+
+describe('Mostrar los datos de la pista elegida', () => {
+  it('Guitarra: se ven 8 compases, 120 y Mi La Re Sol Si Mi', async () => {
+    await abrirQuinteto();
+
+    opcionDeTocar('Guitarra solista').click();
+
+    const texto = textoDePistaElegida();
+    expect(texto).toContain('8 compases');
+    expect(texto).toContain('120');
+    expect(texto).toContain('Mi La Re Sol Si Mi');
+  });
+
+  it('Bajo: se ven 8 compases, 120 y Mi La Re Sol', async () => {
+    await abrirQuinteto();
+
+    opcionDeTocar('Bajo').click();
+
+    const texto = textoDePistaElegida();
+    expect(texto).toContain('8 compases');
+    expect(texto).toContain('120');
+    expect(texto).toContain('Mi La Re Sol');
+    expect(texto).not.toContain('Mi La Re Sol Si');
+  });
+
+  it('Batería: se ven 8 compases y 120, sin afinación', async () => {
+    await abrirQuinteto();
+
+    opcionDeTocar('Batería').click();
+
+    const texto = textoDePistaElegida();
+    expect(texto).toContain('8 compases');
+    expect(texto).toContain('120');
+    expect(texto).not.toMatch(/afinación/i);
+  });
+});

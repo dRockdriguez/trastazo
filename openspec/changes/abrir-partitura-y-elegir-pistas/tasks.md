@@ -21,7 +21,7 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.3 exige que abra u
 - [x] 3.1 Interruptores: todas las pistas empiezan activadas; desactivar o volver a activar una, también voz y teclado, no cambia las demás.
 - [x] 3.2 Elegir la pista que se toca: ninguna al abrir; solo una a la vez; voz y teclado no se pueden elegir; elegir no cambia los interruptores; desactivar cualquier pista, incluida la que se toca, no cambia la elegida.
 - [x] 3.3 Datos de la pista elegida: compases y tempo inicial; afinación de grave a aguda en guitarra y bajo; sin afinación en batería; las repeticiones no suman compases.
-- [ ] 3.4 Controles en la pantalla: cada pista tiene su interruptor y su opción de tocarla, que aparece desactivada en las que no se pueden tocar; al elegir una se ven sus datos.
+- [x] 3.4 Controles en la pantalla: cada pista tiene su interruptor y su opción de tocarla, que aparece desactivada en las que no se pueden tocar; al elegir una se ven sus datos.
 
 ## 4. Avisos
 
@@ -30,6 +30,6 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.3 exige que abra u
 
 ## 5. Los demás formatos
 
-- [ ] 5.1 Abrir `.gp3`, `.gp4` y `.gp5`: comprobar primero si PyGuitarPro los genera y qué exige su licencia; después, los datos, las pistas y los tempos de cada formato se leen bien.
-- [ ] 5.2 Abrir `.gpx`: buscar primero cómo generar un archivo propio; después, sus datos, pistas y tempos se leen bien. Si no hay forma, parar y hablar con David.
+- [x] 5.1 Abrir `.gp3`, `.gp4` y `.gp5`: comprobar primero si PyGuitarPro los genera y qué exige su licencia; después, los datos, las pistas y los tempos de cada formato se leen bien.
+- [x] 5.2 Abrir `.gpx`: buscar primero cómo generar un archivo propio; después, sus datos, pistas y tempos se leen bien. Si no hay forma, parar y hablar con David.
 - [ ] 5.3 **Comprobación de David, sin instrumento:** abre un archivo suyo y confirma que el título, el artista, las pistas, los compases, el tempo y la afinación son correctos, y que puede activar y elegir pistas. El archivo no se sube al repositorio.

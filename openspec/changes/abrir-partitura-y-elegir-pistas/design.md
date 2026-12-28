@@ -43,13 +43,13 @@ El modelo guarda la lista completa: compás, posición dentro del compás y valo
 
 ### Archivos de prueba hechos por nosotros
 
-Son partituras mínimas inventadas, sin melodías de canciones existentes. Se guardan en el repositorio junto con lo necesario para volver a generarlas. La vía de `.gp` ya está probada; las demás se comprueban en las tareas 5.1 y 5.2:
+Son partituras mínimas inventadas, sin melodías de canciones existentes. Se guardan en el repositorio junto con lo necesario para volver a generarlas. Las vías de los cinco formatos ya están probadas:
 
-| Formato | Vía que se probará | Duda |
+| Formato | Vía | Resultado |
 | --- | --- | --- |
 | `.gp` | Escribir la partitura en alphaTex y exportarla con alphaTab | Resuelta en la tarea 1.2: conserva pistas, afinación y tempos a mitad de compás |
-| `.gp3`, `.gp4`, `.gp5` | Generarlos con PyGuitarPro, solo como herramienta de desarrollo | Si escribe bien los tres formatos y qué obliga su licencia |
-| `.gpx` | Buscar un programa que lo exporte o construir el archivo | No conocemos una vía segura; es el formato con más riesgo |
+| `.gp3`, `.gp4`, `.gp5` | Generarlos con PyGuitarPro 0.11 (`generar_antiguos.py`) | Resuelta en la tarea 5.1: genera los tres. Su licencia es LGPL-3.0; solo se usa como herramienta y no se incluye en la app |
+| `.gpx` | Construir con `generar_gpx.py` un contenedor BCFS sin comprimir, con el XML de `quinteto.gp` | Resuelta en la tarea 5.2 solo para BCFS. La variante comprimida, BCFZ, sigue sin probar |
 
 Un archivo generado y leído por alphaTab puede ocultar un error común a los dos lados. Por eso David abre además un archivo suyo.
 
@@ -57,6 +57,6 @@ Si un formato no se puede generar, no se sube un archivo ajeno ni se da el forma
 
 ## Risks / Trade-offs
 
-- [alphaTab puede leer un archivo cortado sin dar error] → Antes de usar alphaTab, el lector comprueba por la firma que el archivo es de Guitar Pro. En un `.gp`, que es un ZIP, exige además la entrada `score.gpif` y el registro final completo, que falta si el archivo está cortado. Después convierte en `ArchivoIlegible` cualquier error de alphaTab y los resultados sin pistas o sin compases. Se prueba con un `.gp` cortado por varios puntos. En `.gpx` y `.gp3` a `.gp5` solo se mira la firma inicial: sus cortes dependen de lo que detecte alphaTab y están sin probar.
+- [alphaTab puede leer un archivo cortado sin dar error] → Antes de usar alphaTab, el lector comprueba por la firma que el archivo es de Guitar Pro. En un `.gp`, que es un ZIP, exige además la entrada `score.gpif` y el registro final completo, que falta si el archivo está cortado. Después convierte en `ArchivoIlegible` cualquier error de alphaTab y los resultados sin pistas o sin compases. Se prueba con un `.gp` cortado por varios puntos. En `.gpx` y `.gp3` a `.gp5` solo se mira la firma inicial y el resto depende de alphaTab. Los cortes a los 100 bytes y por la mitad se rechazan en todos los formatos. Solo se leen sin error algunos cortes del final: hasta 4 bytes en el `.gp3` de prueba, 1 en el `.gp5` y el relleno del último sector en el `.gpx`. En esos casos los datos leídos son los mismos que los del archivo completo.
 - [Una voz puede llevar un sonido MIDI de guitarra y aparecer como guitarra] → Se acepta; el archivo no siempre da un dato mejor.
-- [Un formato puede quedarse sin archivo de prueba propio] → Se comprueba pronto si hay vía y, si no, se decide con David.
+- [El `.gpx` de prueba no está comprimido, y Guitar Pro 6 suele guardar la variante comprimida, BCFZ] → Sigue sin probar hasta que David abra un archivo `.gpx` suyo en la tarea 5.3.
