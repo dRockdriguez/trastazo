@@ -1,0 +1,50 @@
+name: Prototipo 003
+
+on:
+  pull_request:
+    paths:
+      - prototipos/003-autopista-mac/**
+      - .github/workflows/prototipo-003.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prototipo-003-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  autopista-mac:
+    # Los Mac con Apple Silicon de GitHub no tenían máquinas libres; la app sale universal igualmente.
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: prototipos/003-autopista-mac
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Compilar la interfaz
+        working-directory: ui
+        run: npm ci && npm run build
+      - run: node --test pruebas/fluidez.test.mjs
+      - run: >
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+      - run: cmake --build build --parallel
+      - name: Firmar y comprimir
+        run: |
+          app="build/PruebaAutopista_artefacts/Release/Trastazo Prueba Autopista.app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist"
+          lipo -archs "$app/Contents/MacOS/Trastazo Prueba Autopista"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Trastazo-Prueba-Autopista.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Trastazo-Prueba-Autopista-mac
+          path: ${{ runner.temp }}/Trastazo-Prueba-Autopista.zip
