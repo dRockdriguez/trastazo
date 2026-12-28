@@ -32,4 +32,4 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.3 exige que abra u
 
 - [x] 5.1 Abrir `.gp3`, `.gp4` y `.gp5`: comprobar primero si PyGuitarPro los genera y qué exige su licencia; después, los datos, las pistas y los tempos de cada formato se leen bien.
 - [x] 5.2 Abrir `.gpx`: buscar primero cómo generar un archivo propio; después, sus datos, pistas y tempos se leen bien. Si no hay forma, parar y hablar con David.
-- [ ] 5.3 **Comprobación de David, sin instrumento:** abre un archivo suyo y confirma que el título, el artista, las pistas, los compases, el tempo y la afinación son correctos, y que puede activar y elegir pistas. El archivo no se sube al repositorio.
+- [x] 5.3 **Comprobación de David, sin instrumento:** abre un archivo suyo y confirma que el título, el artista, las pistas, los compases, el tempo y la afinación son correctos, y que puede activar y elegir pistas. El archivo no se sube al repositorio.
