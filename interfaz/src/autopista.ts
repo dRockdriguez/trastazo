@@ -41,6 +41,8 @@ export class SinDibujo3D extends Error {
 // Medidas de la escena. Un traste mide 1 de ancho; la línea está en z = 0 y el fondo, en z negativa.
 const TRASTES = 24;
 const TRASTES_VISIBLES = 12;
+/** Más ancho que la ventana: una cuerda al aire se toca sin pisar ningún traste. */
+const ANCHO_AL_AIRE = 40;
 const UNIDADES_POR_SEGUNDO = 9;
 const SEPARACION_DE_CUERDAS = 0.62;
 const ALTURA_DE_LA_PRIMERA = 0.55;
@@ -105,6 +107,16 @@ export function crearAutopista(contenedor: HTMLElement): Autopista {
     return material;
   }
 
+  function materialTenue(color: string): MeshLambertMaterial {
+    const clave = `${color} tenue`;
+    let material = materiales.get(clave);
+    if (!material) {
+      material = new MeshLambertMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false });
+      materiales.set(clave, material);
+    }
+    return material;
+  }
+
   function rotuloDe(texto: string): MeshBasicMaterial {
     let material = rotulos.get(texto);
     if (!material) rotulos.set(texto, (material = crearRotulo(texto, '#ffffff', '#0b0e17')));
@@ -123,9 +135,9 @@ export function crearAutopista(contenedor: HTMLElement): Autopista {
       centro += (destino - centro) * (1 - Math.exp(-pasado * 2.5));
     }
     // En ventanas estrechas la cámara se aleja para que quepan los mismos trastes.
-    const distancia = 7.5 * Math.max(1, 1.6 / camara.aspect);
+    const distancia = 6.8 * Math.max(1, 1.6 / camara.aspect);
     camara.position.set(centro, 2.6 + distancia * 0.36, distancia);
-    camara.lookAt(centro, 1, -5);
+    camara.lookAt(centro, 0.4, -5);
   }
 
   function pintar({ notas, numeroDeCuerdas, graveArriba }: Vista): void {
@@ -147,7 +159,7 @@ export function crearAutopista(contenedor: HTMLElement): Autopista {
       const x = nota.alAire ? centro : nota.traste - 0.5;
       const y = alturaEnEscena(nota.altura);
       const z = -Math.max(nota.faltan, 0) * UNIDADES_POR_SEGUNDO;
-      const ancho = nota.alAire ? TRASTES_VISIBLES : 0.86;
+      const ancho = nota.alAire ? ANCHO_AL_AIRE : 0.86;
       const alto = nota.alAire ? 0.16 : 0.46;
 
       const cabeza = cabezas.siguiente();
@@ -165,18 +177,25 @@ export function crearAutopista(contenedor: HTMLElement): Autopista {
       if (nota.estela > 0) {
         const largo = nota.estela * UNIDADES_POR_SEGUNDO;
         const estela = estelas.siguiente();
-        estela.material = materialDe(nota.color);
+        // La de una cuerda al aire es tan ancha que, opaca, taparía las notas que vienen detrás.
+        estela.material = nota.alAire ? materialTenue(nota.color) : materialDe(nota.color);
         estela.position.set(x, y, z - largo / 2);
-        estela.scale.set(nota.alAire ? TRASTES_VISIBLES * 0.96 : 0.3, 0.06, largo);
+        estela.scale.set(nota.alAire ? ANCHO_AL_AIRE : 0.3, nota.alAire ? 0.01 : 0.06, largo);
       }
       if (!nota.alAire) {
         const pie = pies.siguiente();
         pie.position.set(x, y / 2, z);
         pie.scale.set(0.03, y, 0.03);
       }
-      if (nota.grupo !== null) ampliar(acordes, nota.grupo, x, y, ancho, z);
+      // El marco se ciñe a las notas pisadas y solo crece en altura con las cuerdas al aire.
+      if (nota.grupo !== null) ampliar(acordes, nota.grupo, x, y, ancho, z, nota.alAire);
     }
-    for (const { izquierda, derecha, abajo, arriba, z } of acordes.values()) {
+    for (const limites of acordes.values()) {
+      const { abajo, arriba, z } = limites;
+      // Un acorde solo con cuerdas al aire no tiene trastes a los que ceñirse.
+      const soloAlAire = limites.izquierda > limites.derecha;
+      const izquierda = soloAlAire ? centro - 1 : limites.izquierda;
+      const derecha = soloAlAire ? centro + 1 : limites.derecha;
       const marco = grupos.siguiente();
       marco.position.set((izquierda + derecha) / 2, (abajo + arriba) / 2, z);
       marco.scale.set(derecha - izquierda + 0.3, arriba - abajo + 0.75, 0.05);
@@ -219,13 +238,21 @@ interface Limites {
   z: number;
 }
 
-function ampliar(acordes: Map<number, Limites>, grupo: number, x: number, y: number, ancho: number, z: number): void {
-  const previo = acordes.get(grupo);
+function ampliar(
+  acordes: Map<number, Limites>,
+  grupo: number,
+  x: number,
+  y: number,
+  ancho: number,
+  z: number,
+  alAire: boolean,
+): void {
+  const previo = acordes.get(grupo) ?? { izquierda: Infinity, derecha: -Infinity, abajo: Infinity, arriba: -Infinity, z };
   acordes.set(grupo, {
-    izquierda: Math.min(previo?.izquierda ?? Infinity, x - ancho / 2),
-    derecha: Math.max(previo?.derecha ?? -Infinity, x + ancho / 2),
-    abajo: Math.min(previo?.abajo ?? Infinity, y),
-    arriba: Math.max(previo?.arriba ?? -Infinity, y),
+    izquierda: alAire ? previo.izquierda : Math.min(previo.izquierda, x - ancho / 2),
+    derecha: alAire ? previo.derecha : Math.max(previo.derecha, x + ancho / 2),
+    abajo: Math.min(previo.abajo, y),
+    arriba: Math.max(previo.arriba, y),
     z,
   });
 }

@@ -185,3 +185,29 @@ describe('Con una partitura leída de un archivo', () => {
     expect([7, 9, 17].map((segundo) => linea.compasEn(segundo))).toEqual([4, 1, 5]);
   });
 });
+
+describe('Compases que no duran cuatro negras', () => {
+  it('cada compás empieza donde acaba el anterior, dure lo que dure', () => {
+    const cancion = partitura(3, { notas: [nota(1, 0), nota(2, 0), nota(3, 0)] });
+    const linea = crearLineaDeTiempo({ ...cancion, duraciones: [1, 3, 4] });
+
+    expect(linea.eventos(0).map(({ inicio }) => inicio)).toEqual(
+      [0, 0.5, 2].map((segundo) => expect.closeTo(segundo, DECIMALES)),
+    );
+    expect(linea.duracion).toBeCloseTo(4, DECIMALES);
+    expect([0.4, 0.6, 1.9, 2.1].map((segundo) => linea.compasEn(segundo))).toEqual([1, 2, 2, 3]);
+  });
+});
+
+describe('Swing leído de un archivo', () => {
+  it('las corcheas a 120 llegan a los 0, 0,333 y 0,5 segundos', () => {
+    const cancion = leerPartitura(leerPartituraDePrueba('swing.gp'));
+    const corcheas = cancion.pistas.findIndex(({ nombre }) => nombre === 'Corcheas');
+    const inicios = crearLineaDeTiempo(cancion)
+      .eventos(corcheas)
+      .slice(0, 3)
+      .map(({ inicio }) => inicio);
+
+    expect(inicios).toEqual([0, 1 / 3, 0.5].map((segundo) => expect.closeTo(segundo, 3)));
+  });
+});

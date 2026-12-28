@@ -70,6 +70,8 @@ El orden de las cuerdas vive fuera de la partitura abierta, así que no cambia a
 
 No hay un límite en esta spec. Se mide en el navegador en la tarea 4.4 y el resultado se anota aquí. El objetivo del diseño técnico, 60 por segundo dentro de JUCE, queda para esa prueba.
 
+Medido el 28 de diciembre de 2026 con `demostracion.gp`, en Chromium sin tarjeta gráfica (dibuja el procesador) y a 1280 × 900: 60 por segundo, el máximo de la pantalla.
+
 ## Risks / Trade-offs
 
 - [`tickLookup` es un detalle de alphaTab y puede cambiar] → Solo lo usa el lector, la versión es exacta y hay tests del recorrido.

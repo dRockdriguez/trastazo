@@ -3,8 +3,8 @@ import type { Evento } from './linea-de-tiempo';
 /** Con cuánta antelación aparece una nota al fondo de la autopista. */
 export const SEGUNDOS_VISIBLES = 3;
 
-/** Las notas que duran más que esto, en segundos, llevan estela. */
-const DURACION_SIN_ESTELA = 0.3;
+/** Las notas que duran más de 0,3 segundos llevan estela. El margen absorbe los errores de redondeo. */
+const DURACION_SIN_ESTELA = 0.3 + 1e-6;
 
 export interface NotaVisible {
   /** Segundos hasta la línea: 0 es la línea, y es negativo mientras pasa la estela. */

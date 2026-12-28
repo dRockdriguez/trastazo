@@ -30,7 +30,7 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.1 exige que la pru
 - [x] 4.1 Controles: al elegir una guitarra o un bajo aparecen los botones y el compás actual, que cambia al avanzar.
 - [x] 4.2 Cambios de pista y de archivo: otra pista sigue en el mismo punto; otro archivo empieza al principio y en pausa; un archivo ilegible no cambia nada.
 - [x] 4.3 Botón del orden de las cuerdas: cambia el orden sin mover la canción, y la elección se mantiene al cambiar de pista y de archivo.
-- [ ] 4.4 Pintar la escena con Three.js 0.188.0. Se comprueba en el navegador, con `quinteto.gp` y `repeticiones.gp`, que se ve lo que dice la escena. Se miden las imágenes por segundo y se anotan en `design.md`.
+- [x] 4.4 Pintar la escena con Three.js 0.188.0. Se comprueba en el navegador, con `quinteto.gp` y `repeticiones.gp`, que se ve lo que dice la escena. Se miden las imágenes por segundo y se anotan en `design.md`.
 - [x] 4.5 Avisos en el lugar de la autopista: batería elegida y navegador sin WebGL. En los dos casos se siguen viendo la partitura, las pistas y los datos de la elegida. Se actualiza el `README.md` con lo que la app ya hace.
 
 ## 5. Comprobación

@@ -94,3 +94,30 @@ exportar('da-capo.gp', 'Da Capo al Fine', 'Trastazo', [CON_DA_CAPO]);
 exportar('anacrusa.gp', 'Con anacrusa', 'Trastazo', [CON_ANACRUSA]);
 exportar('ligadas.gp', 'Notas ligadas', 'Trastazo', LIGADAS);
 exportar('swing.gp', 'Con swing', 'Trastazo', CON_SWING);
+
+// Un ejercicio inventado con un poco de todo, para probar la autopista a mano.
+const RIFF = [
+  ':8 0.6 3.6 5.6 0.6 :4 (0.6 2.5 2.4) :8 3.6 5.6',
+  ':8 0.6 3.6 5.5 7.5 :2 (5.6 7.5 7.4)',
+  '\\ro :4 (3.6 5.5 5.4 4.3) :8 5.2 7.2 8.2 7.2 :4 5.1',
+  '\\rc 2 :4 (5.6 7.5 7.4 6.3) :8 x.5 x.4 12.1 10.1 :4 8.1',
+  ':1 (0.6 2.5 2.4 1.3 0.2 0.1)',
+  '\\tempo 90 :8 12.3 14.3 12.2 15.2 12.1 15.1 14.2 12.2',
+  ':2 14.3 :2 -.3',
+  ':1 (0.6 2.5 2.4)',
+];
+const LINEA_DE_BAJO = [
+  ':8 0.4 0.4 3.4 5.4 0.4 0.4 3.4 5.4',
+  ':8 0.4 0.4 3.4 5.4 :2 5.4',
+  '\\ro :8 3.4 3.4 5.3 3.4 3.4 3.4 5.3 2.3',
+  '\\rc 2 :8 5.4 5.4 7.3 5.4 5.4 5.4 7.3 4.3',
+  ':1 0.4',
+  ':4 0.3 2.3 3.3 5.3',
+  ':2 5.3 :2 -.3',
+  ':1 0.4',
+];
+exportar('demostracion.gp', 'Ejercicio de demostración', 'Trastazo', [
+  `\\track "Guitarra" "Gtr" \\staff{tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\instrument 29 ${RIFF.join(' | ')}`,
+  `\\track "Bajo" "Bj" \\staff{tabs} \\tuning (G2 D2 A1 E1) \\instrument 33 ${LINEA_DE_BAJO.join(' | ')}`,
+  BATERIA,
+]);

@@ -67,6 +67,8 @@ describe('Estela de las notas largas', () => {
     const estelaDe = (duracion: number) => ver([nota({ inicio: 2, duracion })], 2).map(({ estela }) => estela);
 
     expect(estelaDe(0.3)).toEqual([0]);
+    // Al pasar negras a segundos, 0,3 puede salir con un error de redondeo.
+    expect(estelaDe(0.3 + 1e-10)).toEqual([0]);
     expect(estelaDe(0.31)).toEqual([expect.closeTo(0.31, 6)]);
   });
 });
