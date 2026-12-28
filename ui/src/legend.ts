@@ -1,0 +1,91 @@
+import { KICK_COLOR, LANES } from './drum-scene';
+import type { DrumPiece } from './drums';
+import { createElementWithText } from './elements';
+import { stringColor } from './scene';
+
+export interface Legend {
+  /** Se puede plegar, y sigue como la deje el usuario al cambiar de pista. */
+  element: HTMLElement;
+  show(kind: 'strings' | 'drums'): void;
+}
+
+interface Entry {
+  /** Contenido de un SVG de 48 × 28, con la misma forma y color que en la autopista. */
+  drawing: string;
+  text: string;
+}
+
+const laneColor = (piece: DrumPiece) => LANES.find((lane) => lane.piece === piece)!.color;
+const HI_HAT_COLOR = laneColor('hiHat');
+const NOTE_COLOR = stringColor(3, 6);
+
+const BAR_LINE: Entry = {
+  drawing: '<path d="M2 14H46" stroke="#e6f7ff" stroke-width="3"/>',
+  text: 'Principio de compás',
+};
+
+const disc = (color: string) => `<ellipse cx="24" cy="14" rx="15" ry="9" fill="${color}"/>`;
+const symbol = (text: string, color = '#fff') =>
+  `<text x="24" y="19.5" text-anchor="middle" font-size="16" font-weight="700" fill="${color}" stroke="#0b0e17" stroke-width="3" paint-order="stroke">${text}</text>`;
+const note = (text: string) =>
+  `<rect x="9" y="4" width="30" height="20" fill="#122a4d" stroke="${NOTE_COLOR}" stroke-width="4"/>${symbol(text)}`;
+
+const DRUM_ENTRIES: Entry[] = [
+  { drawing: `<rect x="1" y="11" width="46" height="6" fill="${KICK_COLOR}"/>`, text: 'Bombo' },
+  { drawing: `<rect x="9" y="7" width="30" height="14" fill="${laneColor('snare')}"/>`, text: 'Caja y toms, cada uno de su color' },
+  { drawing: disc(laneColor('ride')), text: 'Platos y charles cerrado, cada uno de su color' },
+  {
+    drawing: `<ellipse cx="24" cy="14" rx="13" ry="7.5" fill="none" stroke="${HI_HAT_COLOR}" stroke-width="4"/>`,
+    text: 'Charles abierto',
+  },
+  { drawing: disc(HI_HAT_COLOR) + symbol('P'), text: 'Charles pisado con el pie' },
+  {
+    drawing:
+      '<path d="M2 14H46" stroke="#e6f7ff" stroke-width="2"/><ellipse cx="24" cy="14" rx="14" ry="9" fill="none" stroke="#fff" stroke-width="2"/>',
+    text: 'Línea: golpea cuando llegue aquí',
+  },
+  BAR_LINE,
+];
+
+const STRING_ENTRIES: Entry[] = [
+  { drawing: note('5'), text: 'Traste que se pisa, del color de su cuerda' },
+  { drawing: `<rect x="1" y="11" width="46" height="6" fill="${NOTE_COLOR}"/>${symbol('0')}`, text: 'Cuerda al aire' },
+  { drawing: note('X'), text: 'Nota muerta: toca con la cuerda apagada' },
+  {
+    drawing: `<path d="M20 20 44 3" stroke="${NOTE_COLOR}" stroke-width="5"/><rect x="5" y="13" width="18" height="12" fill="#122a4d" stroke="${NOTE_COLOR}" stroke-width="3"/>`,
+    text: 'Estela: mantén la nota',
+  },
+  {
+    drawing: `<rect x="7" y="1" width="34" height="26" fill="none" stroke="#fff"/><rect x="11" y="16" width="11" height="7" fill="${NOTE_COLOR}"/><rect x="26" y="5" width="11" height="7" fill="${stringColor(4, 6)}"/>`,
+    text: 'Marco: acorde, todas a la vez',
+  },
+  {
+    drawing: `<rect x="9" y="5" width="30" height="18" fill="none" stroke="${NOTE_COLOR}" stroke-width="2"/>`,
+    text: 'Hueco: toca cuando la nota llegue aquí',
+  },
+  { drawing: symbol('3 4 5', '#ffc94d'), text: 'Trastes donde va la mano' },
+  BAR_LINE,
+];
+
+/** Explica los símbolos de la autopista. */
+export function createLegend(): Legend {
+  const list = document.createElement('ul');
+  const element = document.createElement('details');
+  element.className = 'legend';
+  element.open = true;
+  element.append(createElementWithText('summary', 'Leyenda'), list);
+  return {
+    element,
+    show(kind) {
+      list.replaceChildren(...(kind === 'drums' ? DRUM_ENTRIES : STRING_ENTRIES).map(createEntry));
+    },
+  };
+}
+
+function createEntry({ drawing, text }: Entry): HTMLLIElement {
+  const entry = document.createElement('li');
+  // El dibujo es fijo, no sale de la partitura. El texto ya lo dice todo a quien no lo ve.
+  entry.innerHTML = `<svg viewBox="0 0 48 28" aria-hidden="true">${drawing}</svg>`;
+  entry.append(createElementWithText('span', text));
+  return entry;
+}
