@@ -1,5 +1,6 @@
 #include "AudioEngine.h"
 #include "FakeAudioDevice.h"
+#include "MemoryCounter.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -14,14 +15,8 @@
 #include <utility>
 #include <vector>
 
-// Cuenta la memoria que se pide o se libera mientras corre el callback de audio.
-// Se reemplaza operator new en todo el ejecutable de tests, pero solo cuenta en el
-// hilo y en el momento en que CountedCallback lo activa.
 namespace
 {
-thread_local bool countingMemory = false;
-thread_local int memoryOperations = 0;
-
 void noteMemoryOperation() noexcept
 {
     if (countingMemory)
@@ -34,12 +29,6 @@ void noteRelease (const void* data) noexcept
     if (data != nullptr)
         noteMemoryOperation();
 }
-
-struct CountedCallback
-{
-    CountedCallback() { memoryOperations = 0; countingMemory = true; }
-    ~CountedCallback() { countingMemory = false; }
-};
 }
 
 #if defined (__GLIBC__)
