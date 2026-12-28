@@ -37,7 +37,11 @@ La app SHALL permitir activar y desactivar cada pista, sin cambiar las demás ni
 - **THEN** queda desactivada y sigue elegida para tocar
 
 ### Requirement: Elegir la pista que se toca
-La app SHALL permitir elegir para tocar una pista de guitarra, bajo o batería, y solo de esos instrumentos.
+La app SHALL permitir elegir para tocar una pista de guitarra, bajo o batería, y solo de esos instrumentos. Al abrir un archivo no hay ninguna elegida. Toda pista de percusión cuenta como batería; el banjo y el contrabajo no se pueden elegir.
+
+#### Scenario: Ninguna pista elegida al abrir
+- **WHEN** el usuario abre una partitura
+- **THEN** ninguna pista está elegida para tocar
 
 #### Scenario: Elegir una pista que se puede tocar
 - **GIVEN** la pista de guitarra elegida para tocar
@@ -49,8 +53,13 @@ La app SHALL permitir elegir para tocar una pista de guitarra, bajo o batería, 
 - **WHEN** el usuario ve las pistas de voz y teclado
 - **THEN** la app no permite elegir ninguna de las dos para tocar
 
+#### Scenario: Instrumentos parecidos
+- **WHEN** el usuario ve una pista de congas, una de banjo y una de contrabajo
+- **THEN** puede elegir la de congas, porque es percusión
+- **AND** no puede elegir ni la de banjo ni la de contrabajo
+
 ### Requirement: Mostrar los datos de la pista elegida
-La app SHALL mostrar el número de compases y el tempo inicial de la pista elegida y, si es de guitarra o bajo, su afinación.
+La app SHALL mostrar el número de compases y el tempo inicial de la pista elegida y, si es de guitarra o bajo, su afinación. Los compases son los escritos en la partitura, sin sumar las repeticiones.
 
 #### Scenario: Guitarra
 - **WHEN** el usuario elige una guitarra con afinación estándar en una partitura de 8 compases que empieza a 120 pulsos por minuto
@@ -63,6 +72,10 @@ La app SHALL mostrar el número de compases y el tempo inicial de la pista elegi
 #### Scenario: Batería
 - **WHEN** el usuario elige la batería en esa partitura
 - **THEN** ve 8 compases y un tempo inicial de 120, sin afinación
+
+#### Scenario: Partitura con repeticiones
+- **WHEN** el usuario elige una pista de una partitura de 8 compases en la que los 4 primeros se repiten
+- **THEN** ve 8 compases
 
 ### Requirement: Avisar si no hay pistas que se puedan tocar
 Si la partitura no tiene ninguna pista de guitarra, bajo o batería, la app SHALL decirlo.

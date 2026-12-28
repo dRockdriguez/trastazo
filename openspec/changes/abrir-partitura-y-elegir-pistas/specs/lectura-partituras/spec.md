@@ -22,6 +22,11 @@ La app SHALL mostrar el título, el artista y todas las pistas de la partitura a
 - **THEN** ve el título y el artista del archivo
 - **AND** ve las cinco pistas, cada una con su nombre e instrumento
 
+#### Scenario: Archivo sin título ni artista
+- **WHEN** el usuario abre `ensayo.gp`, que no tiene título ni artista
+- **THEN** ve `ensayo.gp` como título
+- **AND** ve "Artista desconocido" como artista
+
 ### Requirement: Avisar si el archivo no se puede leer
 Si el archivo está dañado o no es de Guitar Pro, la app SHALL mostrar un aviso claro y mantener la partitura que ya estaba abierta.
 
