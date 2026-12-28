@@ -31,11 +31,21 @@ Hace falta macOS 12 o posterior. Sirve para Mac con Apple Silicon y con Intel.
 
 El menú **Medidas** copia las imágenes por segundo y los cortes de audio desde la última vez.
 
-Para compilarla hacen falta CMake 3.22 o posterior y las herramientas de Xcode:
+### Generarla en tu Mac
+
+La primera vez, instala lo necesario con [Homebrew](https://brew.sh) y descarga el código:
 
 ```sh
-cd ui && npm ci && npm run build && cd ..
-cmake -S desktop -B desktop/build -DCMAKE_BUILD_TYPE=Release
+xcode-select --install
+brew install cmake node
+git clone https://github.com/dRockdriguez/trastazo.git
+```
+
+Después, cada vez que quieras la última versión, abre con doble clic `scripts/build-mac.command`. Actualiza el código, compila la app y la abre.
+
+Los tests de `desktop/` se compilan y se pasan así:
+
+```sh
 cmake --build desktop/build --parallel
 ctest --test-dir desktop/build --output-on-failure
 ```
