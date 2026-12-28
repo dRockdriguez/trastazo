@@ -1,7 +1,10 @@
+#include "BankSynth.h"
 #include "Bridge.h"
 #include "JuceAudioDevices.h"
 #include "JucePluginHost.h"
 #include "Platform.h"
+#include "SoundBank.h"
+#include "SoundData.h"
 
 namespace trastazo
 {
@@ -82,7 +85,8 @@ struct Trastazo
 {
     Trastazo() { controller.start(); }
 
-    AudioEngine engine;
+    SoundBank sounds { SoundData::default_sf3, SoundData::default_sf3Size };
+    AudioEngine engine { AudioEngine::systemClock, [this] { return std::make_unique<BankSynth> (sounds); } };
     JuceAudioDevices devices { engine };
     JucePluginHost plugins;
     SystemPermission permission;

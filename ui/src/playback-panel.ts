@@ -1,18 +1,22 @@
 import { createDrumScene } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
-import { createButton, createPercentageSlider } from './elements';
+import { createButton, createPercentageSlider, createToggle } from './elements';
 import { createScene, visibleBoundaries } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
 import { createLegend } from './legend';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
-import type { SoundBridge } from './sound-bridge';
+import type { SoundBridge, SoundCommand } from './sound-bridge';
 
 /** Lo que la pantalla necesita del navegador. Los tests ponen el suyo. */
 export interface Environment {
-  /** Hora en segundos, desde cualquier origen. */
+  /** Hora de la canción en segundos, desde cualquier origen. En la app, la del audio que se oye. */
   now(): number;
+  /** Segundos que tarda en tomar efecto una orden. 0 en el navegador. */
+  lead(): number;
+  /** Hora de la página en segundos, sin las correcciones de `now`. */
+  frameNow(): number;
   /** Llama a `draw` en cada fotograma, sin parar. */
   onEachFrame(draw: () => void): void;
   createHighway(container: HTMLElement): Highway;
@@ -42,8 +46,15 @@ interface Song {
 /** Lo que se ve de una pista en ese segundo de la canción. */
 type ViewAt = (seconds: number) => View;
 
-/** `tracksPanel` se ve encima de la autopista, enfrente de la leyenda. */
-export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLElement): PlaybackPanel {
+/**
+ * `tracksPanel` se ve encima de la autopista, enfrente de la leyenda.
+ * `metronome` va con los demás controles, y es null en el navegador, sin la app de escritorio.
+ */
+export function createPlaybackPanel(
+  environment: Environment,
+  tracksPanel: HTMLElement,
+  metronome: HTMLElement | null,
+): PlaybackPanel {
   const minimap = createMinimap({ seek: seekToBar, setLoop });
   const highwayArea = document.createElement('div');
   highwayArea.className = 'highway';
@@ -89,6 +100,7 @@ export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLE
     restartButton,
     orderButton,
     countInButton,
+    ...(metronome ? [metronome] : []),
     speed.element,
     bar,
     clearLoopButton,
@@ -201,7 +213,12 @@ export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLE
     element,
     open(score) {
       const timeline = createTimeline(score);
-      const player = createPlayer(environment.now, timeline.duration, timeline.countInAt);
+      // Antes que las órdenes del reproductor, que ya manda alguna al prepararlo.
+      environment.sound?.send(loadSongCommand(score, timeline));
+      const player = createPlayer(environment.now, timeline.duration, timeline.countInAt, {
+        lead: environment.lead,
+        onTransport: (transport) => environment.sound?.send({ type: 'setTransport', ...transport }),
+      });
       player.setSpeed(speed.control.valueAsNumber / 100);
       player.setCountInEnabled(countInEnabled);
       song = { score, timeline, player };
@@ -232,6 +249,23 @@ export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLE
   };
 }
 
+/** Todo lo que el motor necesita para tocar la canción. */
+function loadSongCommand(score: Score, timeline: Timeline): SoundCommand {
+  return {
+    type: 'loadSong',
+    duration: timeline.duration,
+    tracks: score.tracks.map(({ program, isPercussion, gain }, index) => ({
+      program,
+      percussion: isPercussion,
+      gain,
+      notes: timeline
+        .soundEvents(index)
+        .map(({ start, duration, key, velocity }) => [start, duration, key, velocity]),
+    })),
+    clicks: timeline.clicks(),
+  };
+}
+
 /** Como `setHidden`, se llama en cada fotograma: solo toca la página si hay un cambio. */
 function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
@@ -239,21 +273,4 @@ function setText(element: HTMLElement, text: string): void {
 
 function setHidden(element: HTMLElement, hidden: boolean): void {
   if (element.hidden !== hidden) element.hidden = hidden;
-}
-
-/** Botón que se queda pulsado mientras está activado. */
-function createToggle(
-  text: string,
-  initiallyPressed: boolean,
-  onChange: (pressed: boolean) => void,
-): HTMLButtonElement {
-  let pressed = initiallyPressed;
-  const button = createButton(text);
-  button.setAttribute('aria-pressed', String(pressed));
-  button.addEventListener('click', () => {
-    pressed = !pressed;
-    button.setAttribute('aria-pressed', String(pressed));
-    onChange(pressed);
-  });
-  return button;
 }

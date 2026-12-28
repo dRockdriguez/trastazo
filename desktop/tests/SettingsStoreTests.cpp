@@ -40,9 +40,23 @@ Settings fullSettings()
     settings.pluginBlocked = true;
     settings.pendingPlugin = PendingPlugin { utf8 ("/Library/Audio/Plug-Ins/VST3/Eco.vst3"), utf8 ("Eco  Añejo") };
     settings.volume = 73;
+    settings.masterVolume = 64;
+    settings.metronomeVolume = 27;
     settings.tracksPanelOpen = false;
     return settings;
 }
+
+// Cada volumen: su nombre en el archivo, dónde se lee y lo que vale la primera vez.
+struct Volume
+{
+    const char* field;
+    int Settings::*member;
+    int initial;
+};
+
+constexpr Volume volumes[] { { "volume", &Settings::volume, 50 },
+                             { "masterVolume", &Settings::masterVolume, 100 },
+                             { "metronomeVolume", &Settings::metronomeVolume, 50 } };
 
 class SettingsStoreTests final : public juce::UnitTest
 {
@@ -75,7 +89,8 @@ public:
             expect (SettingsStore (temporary.settingsFile()).save (fullSettings()));
             const auto json = juce::JSON::parse (temporary.settingsFile());
 
-            expectKeys (json, { "version", "input", "output", "plugin", "pendingPlugin", "pluginBlocked", "volume", "tracksPanelOpen" });
+            expectKeys (json, { "version", "input", "output", "plugin", "pendingPlugin", "pluginBlocked", "volume",
+                                "masterVolume", "metronomeVolume", "tracksPanelOpen" });
             expectKeys (json["input"], { "device", "channel" });
             expectKeys (json["output"], { "device" });
             expectKeys (json["plugin"], { "id", "name", "state" });
@@ -84,7 +99,7 @@ public:
             expectEquals (json["input"]["device"].toString(), utf8 ("USB AUDIO  CODEC"));
         }
 
-        beginTest (utf8 ("Lee un archivo con el formato de design.md"));
+        beginTest (utf8 ("Ajustes de la versión anterior, sin principal ni metrónomo: valen 100 y 50, y lo demás se conserva"));
         {
             const auto settings = loadText (R"({
                 "version": 1,
@@ -102,11 +117,13 @@ public:
             const unsigned char state[] { 0x00, 0xff, 0x41 };
             expected.plugin = SavedPlugin { "uno", "ToneGrid", juce::MemoryBlock (state, sizeof (state)) };
             expected.volume = 80;
+            expected.masterVolume = 100;
+            expected.metronomeVolume = 50;
             expected.tracksPanelOpen = false;
             expectSame (settings, expected);
         }
 
-        beginTest (utf8 ("Sin archivo da los ajustes de la primera vez: volumen 50 y panel desplegado"));
+        beginTest (utf8 ("Sin archivo da los ajustes de la primera vez: instrumento y metrónomo al 50, principal al 100 y panel desplegado"));
         {
             const TemporaryFolder temporary;
             expectFirstTime (SettingsStore (temporary.settingsFile()).load(), "sin archivo");
@@ -134,7 +151,8 @@ public:
                 expect (! loadField ("pendingPlugin", pending).pendingPlugin.has_value(), juce::String ("pendingPlugin: ") + pending);
 
             for (const auto* volume : { R"("80")", "true", "null", "[]", "{}" })
-                expectEquals (loadField ("volume", volume).volume, 50, juce::String ("volume: ") + volume);
+                for (const auto& [field, member, initial] : volumes)
+                    expectEquals (loadField (field, volume).*member, initial, juce::String (field) + ": " + volume);
 
             for (const auto* open : { "0", R"("false")", "null", "[]" })
                 expect (loadField ("tracksPanelOpen", open).tracksPanelOpen, juce::String ("tracksPanelOpen: ") + open);
@@ -142,14 +160,13 @@ public:
 
         beginTest (utf8 ("Un volumen fuera de margen nunca sale de 0 a 100"));
         {
-            for (const auto* volume : { "-1", "101", "99999999999", "1e30", "-1e30" })
+            for (const auto& [field, member, initial] : volumes)
             {
-                const auto loaded = loadField ("volume", volume).volume;
-                expect (loaded >= 0 && loaded <= 100, juce::String (volume) + " se ha leído como " + juce::String (loaded));
+                juce::ignoreUnused (initial);
+                for (const auto& [text, expected] : { std::pair ("-1", 0), std::pair ("-1e30", 0), std::pair ("0", 0), std::pair ("100", 100),
+                                                      std::pair ("101", 100), std::pair ("99999999999", 100), std::pair ("1e30", 100) })
+                    expectEquals (loadField (field, text).*member, expected, juce::String (field) + ": " + text);
             }
-
-            expectEquals (loadField ("volume", "0").volume, 0);
-            expectEquals (loadField ("volume", "100").volume, 100);
         }
 
         beginTest (utf8 ("Los campos que faltan toman el valor de la primera vez y los demás se conservan"));
@@ -224,7 +241,8 @@ private:
         expect (! settings.plugin.has_value(), "plugin");
         expect (! settings.pendingPlugin.has_value(), "pendingPlugin");
         expect (! settings.pluginBlocked, "pluginBlocked");
-        expectEquals (settings.volume, 50);
+        for (const auto& [field, member, initial] : volumes)
+            expectEquals (settings.*member, initial, field);
         expect (settings.tracksPanelOpen, "tracksPanelOpen");
     }
 
@@ -255,7 +273,11 @@ private:
             expectEquals (actual.pendingPlugin->name, expected.pendingPlugin->name);
         }
 
-        expectEquals (actual.volume, expected.volume);
+        for (const auto& [field, member, initial] : volumes)
+        {
+            juce::ignoreUnused (initial);
+            expectEquals (actual.*member, expected.*member, field);
+        }
         expect (actual.tracksPanelOpen == expected.tracksPanelOpen, "tracksPanelOpen");
     }
 

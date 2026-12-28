@@ -33,7 +33,9 @@ struct Settings
     std::optional<SavedPlugin> plugin;
     std::optional<PendingPlugin> pendingPlugin; // el que se estaba cargando
     bool pluginBlocked = false;                 // el guardado cerró la app: no se carga solo
-    int volume = 50;
+    int volume = 50; // el del instrumento
+    int masterVolume = 100;
+    int metronomeVolume = 50;
     bool tracksPanelOpen = true;
 };
 

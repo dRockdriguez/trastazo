@@ -8,6 +8,8 @@ namespace
 {
 constexpr double volumeSaveDelaySeconds = 0.5;
 
+float toGain (int percentage) { return static_cast<float> (juce::jlimit (0, 100, percentage)) / 100.0f; }
+
 juce::String nameOf (const DeviceChoice& choice)
 {
     return choice.selected.has_value() ? choice.selected->name : juce::String();
@@ -29,6 +31,7 @@ SoundController::~SoundController()
 {
     onState = nullptr;
     onInputLevel = nullptr;
+    onAudioClock = nullptr;
     setGuitarOn (false);
     plugins.shutDown();
     devices.shutDown();
@@ -37,7 +40,7 @@ SoundController::~SoundController()
 void SoundController::start()
 {
     const juce::ScopedValueSetter<bool> scoped (willPublish, true);
-    applyVolume();
+    applyVolumes();
     plugins.start();
     devices.start();
 }
@@ -78,7 +81,7 @@ bool SoundController::apply (const SetOutput& command)
 
 bool SoundController::apply (const SetGuitarOn& command)
 {
-    if (devices.isOpen())
+    if (devices.canListen())
     {
         setGuitarOn (command.on);
         if (command.on)
@@ -89,9 +92,7 @@ bool SoundController::apply (const SetGuitarOn& command)
 
 bool SoundController::apply (const SetVolume& command)
 {
-    settings.volume = juce::jlimit (0, 100, command.volume);
-    applyVolume();
-    volumeChangedAt = secondsNow();
+    changeVolume (settings.volume, command.volume);
     return false;
 }
 
@@ -123,13 +124,58 @@ bool SoundController::apply (const ReportFrames& command)
     return false;
 }
 
+bool SoundController::apply (const LoadSong& command)
+{
+    engine.song().load (command);
+    return false;
+}
+
+bool SoundController::apply (const SetTransport& command)
+{
+    engine.song().send (command);
+    return false;
+}
+
+bool SoundController::apply (const SetMasterVolume& command)
+{
+    changeVolume (settings.masterVolume, command.volume);
+    return false;
+}
+
+bool SoundController::apply (const SetMetronomeVolume& command)
+{
+    changeVolume (settings.metronomeVolume, command.volume);
+    return false;
+}
+
+bool SoundController::apply (const SetMetronomeOn& command)
+{
+    engine.song().setMetronomeOn (command.on);
+    return false;
+}
+
+bool SoundController::apply (const SetTrackVolume& command)
+{
+    engine.song().setTrackVolume (command.track, toGain (command.volume));
+    return false;
+}
+
+bool SoundController::apply (const SetTrackEnabled& command)
+{
+    engine.song().setTrackEnabled (command.track, command.on);
+    return false;
+}
+
 void SoundController::tick()
 {
+    if (onAudioClock)
+        onAudioClock (engine.clockState());
+
     // Al cerrarse la entrada se manda un último 0.
-    const auto isOpen = devices.isOpen();
+    const auto hasInput = devices.canListen();
     const auto peak = engine.takeInputPeak();
-    if ((std::exchange (isSendingLevel, isOpen) || isOpen) && onInputLevel)
-        onInputLevel (isOpen ? peak : 0.0f);
+    if ((std::exchange (isSendingLevel, hasInput) || hasInput) && onInputLevel)
+        onInputLevel (hasInput ? peak : 0.0f);
 
     if (volumeChangedAt.has_value() && secondsNow() - *volumeChangedAt >= volumeSaveDelaySeconds)
         save();
@@ -142,9 +188,11 @@ SoundState SoundController::state() const
     current.output = devices.outputChoice();
     current.plugins = plugins.options();
     current.plugin = plugins.choice();
-    current.canListen = devices.isOpen();
+    current.canListen = devices.canListen();
     current.guitarOn = engine.isListening();
     current.volume = settings.volume;
+    current.masterVolume = settings.masterVolume;
+    current.metronomeVolume = settings.metronomeVolume;
     current.tracksPanelOpen = settings.tracksPanelOpen;
     devices.addNotices (current.notices);
     plugins.addNotices (current.notices);
@@ -177,7 +225,19 @@ void SoundController::setGuitarOn (bool on)
         measurements.stopCountingCuts();
 }
 
-void SoundController::applyVolume() { engine.setVolume (static_cast<float> (settings.volume) / 100.0f); }
+void SoundController::changeVolume (int& setting, int newVolume)
+{
+    setting = juce::jlimit (0, 100, newVolume);
+    applyVolumes();
+    volumeChangedAt = secondsNow();
+}
+
+void SoundController::applyVolumes()
+{
+    engine.setVolume (toGain (settings.volume));
+    engine.setMasterVolume (toGain (settings.masterVolume));
+    engine.song().setMetronomeVolume (toGain (settings.metronomeVolume));
+}
 
 void SoundController::save()
 {

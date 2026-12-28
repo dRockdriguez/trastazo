@@ -73,6 +73,26 @@ const WITH_SWING = [
   guitar('Ligada', ':8 5.4 7.4 -.4 9.4 :2 r | :1 r'),
 ];
 
+// Una pista por cada cosa que cambia cómo suena una nota. El tempo es de todas las pistas: baja a 60 en el compás 3.
+const keys = (name, content, properties = '') =>
+  `\\track "${name}" "Tec" ${properties} \\staff{score} \\instrument 0 ${content}`;
+const SOUNDS = [
+  `\\track "Cejilla" "Gtr" \\staff{tabs} \\tuning (D4 A3 F3 C3 G2 C2) \\capo 2 \\instrument 25 :4 0.1 3.6 r r | :1 r | \\tempo 60 :1 r`,
+  guitar('Armónicos', ':4 12.1{nh} 5.6{ah 12} r r'),
+  guitar(
+    'Intensidad',
+    ':8 0.1{dy ppp} 0.1{dy pp} 0.1{dy p} 0.1{dy mp} 0.1{dy mf} 0.1{dy f} 0.1{dy ff} 0.1{dy fff} | :4 0.1{dy mf ac} 0.1{dy mf g} 0.1{dy mf} 0.1{dy fff ac}',
+  ),
+  // Negra muerta y negra normal a 120, semifusa muerta a 120 y negra muerta a 60.
+  guitar('Muertas', ':4 x.4 r 5.4 r | :64 x.4 r :32 r :16 r :8 r :4 r :2 r | :4 x.4 r r r'),
+  keys('Sin intensidad', ':4 C4 D4{playbackvelocity 0} E4 r'),
+  keys('Dos voces', '\\voice :1 C4 | :2 C4{dy p} r \\voice :4 r C4 r r | :4 C4{dy ff} r r r'),
+  keys('Dos pentagramas', ':1 C4 \\staff{score} :1 E3'),
+  keys('Volumen 0', ':1 C4', '{volume 0}'),
+  keys('Volumen 8', ':1 C4', '{volume 8}'),
+  keys('Volumen 16', ':1 C4', '{volume 16}'),
+];
+
 const drums = (name, ...content) =>
   `\\track "${name}" "Bat" \\instrument percussion \\articulation defaults ${content.join(' | ')}`;
 
@@ -160,6 +180,7 @@ exportScore('da-capo.gp', 'Da Capo al Fine', 'Trastazo', [WITH_DA_CAPO]);
 exportScore('pickup.gp', 'Con anacrusa', 'Trastazo', [WITH_PICKUP]);
 exportScore('ties.gp', 'Notas ligadas', 'Trastazo', TIED);
 exportScore('swing.gp', 'Con swing', 'Trastazo', WITH_SWING);
+exportScore('sounds.gp', 'Cómo suena cada nota', 'Trastazo', SOUNDS);
 exportScore('drums.gp', 'Batería', 'Trastazo', DRUM_TRACKS, useUnnamedSound);
 exportScore('drum-kit.gp', 'Batería completa', 'Trastazo', [DRUM_KIT]);
 

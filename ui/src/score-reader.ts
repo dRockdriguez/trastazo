@@ -2,7 +2,7 @@ import { importer, midi, model, Settings } from '@coderline/alphatab';
 import type { DrumPiece, HiHatStroke } from './drums';
 import { isGuitarPro } from './format';
 import { instrumentName, instrumentKind, type InstrumentKind } from './instruments';
-import { beatsOf, readDrums, readNotes, readSwingSpans, TICKS_PER_QUARTER, type Span } from './note-reader';
+import { beatsOf, readDrums, readNotes, readSounds, readSwingSpans, TICKS_PER_QUARTER, type Span } from './note-reader';
 
 export interface Track {
   name: string;
@@ -17,6 +17,26 @@ export interface Track {
   hits: DrumHit[];
   /** Nombres, sin repetir, de los sonidos que no son de una batería normal. Vacía si no es de batería. */
   missingSounds: string[];
+  /** Programa MIDI del instrumento, desde 0. */
+  program: number;
+  isPercussion: boolean;
+  /** Volumen de la pista en el archivo, de 0 a 1. */
+  gain: number;
+  /** Lo que se oye, también en las pistas que no se dibujan. Sin un orden acordado. */
+  sounds: Sound[];
+}
+
+export interface Sound {
+  /** Número de compás escrito, desde 1. */
+  bar: number;
+  /** Posición dentro del compás, en negras. */
+  position: number;
+  /** En negras. */
+  duration: number;
+  /** Número MIDI del tono o, en las pistas de percusión, del sonido. */
+  key: number;
+  /** Intensidad MIDI, de 1 a 127. */
+  velocity: number;
 }
 
 export interface Note {
@@ -76,6 +96,9 @@ export interface Score {
 /** El canal 10 del estándar MIDI, que alphaTab numera desde 0. */
 const PERCUSSION_CHANNEL = 9;
 
+/** El volumen más alto que puede tener una pista en el archivo. */
+const MAX_VOLUME = 16;
+
 /** El archivo está dañado o no es de Guitar Pro. */
 export class UnreadableFileError extends Error {
   override name = 'UnreadableFileError';
@@ -86,6 +109,7 @@ export function parseScore(bytes: Uint8Array): Score {
   const { score } = load;
   const playedBars = readPlayedBars(score);
   const swingSpans = readSwingSpans(playedBars);
+  const tempos = readTempos(load);
   return {
     title: score.title,
     artist: score.artist,
@@ -96,8 +120,8 @@ export function parseScore(bytes: Uint8Array): Score {
       denominator: bar.timeSignatureDenominator,
     })),
     playOrder: playedBars.map(({ masterBar }) => masterBar.index + 1),
-    tracks: score.tracks.map((track) => readTrack(track, swingSpans)),
-    tempos: readTempos(load),
+    tracks: score.tracks.map((track) => readTrack(track, swingSpans, tempos)),
+    tempos,
   };
 }
 
@@ -113,7 +137,7 @@ function readPlayedBars(score: model.Score): midi.MasterBarTickLookup[] {
   return generator.tickLookup.masterBars;
 }
 
-function readTrack(track: model.Track, swingSpans: Map<model.Beat, Span>): Track {
+function readTrack(track: model.Track, swingSpans: Map<model.Beat, Span>, tempos: Tempo[]): Track {
   const program = track.playbackInfo.program;
   // alphaTab solo marca como percusión las baterías; las congas, por ejemplo, se reconocen por el canal.
   const isPercussion =
@@ -129,6 +153,10 @@ function readTrack(track: model.Track, swingSpans: Map<model.Beat, Span>): Track
     strings: isGuitarOrBass ? readStrings(track) : [],
     notes: isGuitarOrBass ? readNotes(track, swingSpans) : [],
     ...(kind === 'drums' ? readDrums(track, swingSpans) : { hits: [], missingSounds: [] }),
+    program,
+    isPercussion,
+    gain: track.playbackInfo.volume / MAX_VOLUME,
+    sounds: readSounds(track, isPercussion, swingSpans, tempos),
   };
 }
 

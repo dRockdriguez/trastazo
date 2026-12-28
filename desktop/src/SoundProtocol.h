@@ -38,6 +38,8 @@ struct PluginChoice
 enum class NoticeCode
 {
     chooseDevices,
+    chooseInput,
+    chooseOutput,
     permissionDenied,
     inputMissing,
     outputMissing,
@@ -64,8 +66,53 @@ struct SoundState
     bool canListen = false;
     bool guitarOn = false;
     int volume = 50;
+    int masterVolume = 100;
+    int metronomeVolume = 50;
     bool tracksPanelOpen = true;
     std::vector<Notice> notices;
+};
+
+struct AudioClockState
+{
+    double seconds = 0.0; // la hora de lo que se está oyendo
+    double lead = 0.0; // con cuánta antelación hay que mandar las órdenes
+    bool running = false; // hay una salida abierta
+};
+
+struct CountIn
+{
+    double beats = 0.0; // lo que falta: puede no ser entero
+    double secondsPerBeat = 0.0;
+    double total = 0.0; // la cuenta completa
+};
+
+struct SongNote
+{
+    double start = 0.0;
+    double duration = 0.0;
+    int key = 0;
+    int velocity = 0;
+};
+
+struct SongClick
+{
+    double second = 0.0;
+    bool strong = false;
+};
+
+struct SongTrack
+{
+    int program = 0;
+    bool percussion = false;
+    double gain = 1.0;
+    std::vector<SongNote> notes;
+};
+
+struct Loop
+{
+    double from = 0.0;
+    double to = 0.0;
+    CountIn countIn;
 };
 
 struct Ready {};
@@ -77,11 +124,29 @@ struct SelectPlugin { std::optional<juce::String> id; };
 struct OpenPluginWindow {};
 struct SetTracksPanelOpen { bool open; };
 struct ReportFrames { int frames; double milliseconds; int slowFrames; };
+struct LoadSong { double duration; std::vector<SongTrack> tracks; std::vector<SongClick> clicks; };
+struct SetTransport
+{
+    double startsAt; // en la hora del motor
+    bool playing;
+    double seconds; // punto de la canción en startsAt
+    CountIn countIn;
+    std::optional<Loop> loop;
+    double speed; // 1 es el 100 %
+};
+struct SetMasterVolume { int volume; };
+struct SetMetronomeVolume { int volume; };
+struct SetMetronomeOn { bool on; };
+struct SetTrackVolume { int track; int volume; };
+struct SetTrackEnabled { int track; bool on; };
 
 using SoundCommand = std::variant<Ready, SetInput, SetOutput, SetGuitarOn, SetVolume, SelectPlugin,
-                                  OpenPluginWindow, SetTracksPanelOpen, ReportFrames>;
+                                  OpenPluginWindow, SetTracksPanelOpen, ReportFrames, LoadSong, SetTransport,
+                                  SetMasterVolume, SetMetronomeVolume, SetMetronomeOn, SetTrackVolume,
+                                  SetTrackEnabled>;
 
 juce::var toVar (const SoundState& state);
+juce::var toVar (const AudioClockState& clock);
 
 // Sin valor si la orden no se conoce o no está bien formada.
 std::optional<SoundCommand> parseCommand (const juce::var& message);

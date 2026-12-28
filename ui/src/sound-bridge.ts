@@ -19,6 +19,8 @@ export interface DeviceChoice {
 
 export type NoticeCode =
   | 'chooseDevices'
+  | 'chooseInput'
+  | 'chooseOutput'
   | 'permissionDenied'
   | 'inputMissing'
   | 'outputMissing'
@@ -51,9 +53,54 @@ export interface SoundState {
   guitarOn: boolean;
   /** Entero, de 0 a 100. */
   volume: number;
+  /** Entero, de 0 a 100. */
+  masterVolume: number;
+  /** Entero, de 0 a 100. */
+  metronomeVolume: number;
   tracksPanelOpen: boolean;
   /** En el orden en que se muestran. */
   notices: Notice[];
+}
+
+export interface AudioClock {
+  /** La hora de lo que se está oyendo. */
+  seconds: number;
+  /** Con cuántos segundos de antelación hay que mandar las órdenes; 0 sin aparato. */
+  lead: number;
+  /** Hay una salida abierta. */
+  running: boolean;
+}
+
+export interface CountIn {
+  /** Lo que falta de la cuenta: puede no ser entero. 0 si no hay. */
+  beats: number;
+  secondsPerBeat: number;
+  /** Los pulsos de la cuenta completa. */
+  total: number;
+}
+
+export type SongNote = [start: number, duration: number, key: number, velocity: number];
+
+export type SongClick = [second: number, strong: boolean];
+
+export interface SongTrack {
+  program: number;
+  percussion: boolean;
+  /** El volumen de la pista en el archivo, de 0 a 1. */
+  gain: number;
+  notes: SongNote[];
+}
+
+export interface Transport {
+  /** En la hora del motor. */
+  startsAt: number;
+  playing: boolean;
+  /** Punto de la canción en `startsAt`. */
+  seconds: number;
+  countIn: CountIn;
+  loop: { from: number; to: number; countIn: CountIn } | null;
+  /** 1 es el 100 %. */
+  speed: number;
 }
 
 export type SoundCommand =
@@ -65,14 +112,25 @@ export type SoundCommand =
   | { type: 'selectPlugin'; id: string | null }
   | { type: 'openPluginWindow' }
   | { type: 'setTracksPanelOpen'; open: boolean }
-  | { type: 'reportFrames'; frames: number; milliseconds: number; slowFrames: number };
+  | { type: 'reportFrames'; frames: number; milliseconds: number; slowFrames: number }
+  | { type: 'loadSong'; duration: number; tracks: SongTrack[]; clicks: SongClick[] }
+  | ({ type: 'setTransport' } & Transport)
+  | { type: 'setMasterVolume'; volume: number }
+  | { type: 'setMetronomeVolume'; volume: number }
+  | { type: 'setMetronomeOn'; on: boolean }
+  | { type: 'setTrackVolume'; track: number; volume: number }
+  | { type: 'setTrackEnabled'; track: number; on: boolean };
 
 /** Mensajes con la app de escritorio. */
 export interface SoundBridge {
-  /** Además, pide el estado a la app, que responde a `listener`. */
+  /**
+   * Además, pide el estado a la app, que responde a `listener`. Antes deja la canción y el metrónomo como al
+   * abrirla, porque si la página se ha recargado la app sigue con lo de antes.
+   */
   onState(listener: (state: SoundState) => void): void;
   /** El nivel va de 0 a 1. */
   onInputLevel(listener: (peak: number) => void): void;
+  onAudioClock(listener: (clock: AudioClock) => void): void;
   send(command: SoundCommand): void;
 }
 
@@ -100,10 +158,15 @@ export function createSoundBridge(target: Window): SoundBridge | null {
   return {
     onState(listener) {
       backend.addEventListener('soundState', (data) => listener(data as SoundState));
+      send({ type: 'loadSong', duration: 0, tracks: [], clicks: [] });
+      send({ type: 'setMetronomeOn', on: true });
       send({ type: 'ready' });
     },
     onInputLevel(listener) {
       backend.addEventListener('inputLevel', (data) => listener((data as { peak: number }).peak));
+    },
+    onAudioClock(listener) {
+      backend.addEventListener('audioClock', (data) => listener(data as AudioClock));
     },
     send,
   };

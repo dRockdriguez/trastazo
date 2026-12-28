@@ -22,7 +22,7 @@ public:
 
     std::vector<InputDevice> inputs() override;
     std::vector<OutputDevice> outputs() override;
-    std::optional<Side> open (const juce::String& input, int channel, const juce::String& output) override;
+    std::optional<Side> open (std::optional<SavedInput> input, const juce::String& output) override;
     void close() override;
     bool isRunning() const override;
     int xRunCount() const override;
@@ -42,8 +42,12 @@ private:
     juce::uint32 blockCountAtOpen = 0;
     int checksSinceOpen = 0;
     bool stalled = false;
-    /** El aparato se abre, pero no manda nada: abrirlo otra vez enseguida daría lo mismo, sin fin. */
-    bool isSilent = false;
+    bool hasInput = false;
+    /**
+        Lo que se abre, pero no manda nada: abrirlo otra vez enseguida daría lo mismo, sin fin. Con
+        los dos abiertos se da por muda la entrada, y se puede probar la salida sola.
+    */
+    std::optional<Side> silentSide;
 
     JUCE_DECLARE_NON_COPYABLE (JuceAudioDevices)
 };

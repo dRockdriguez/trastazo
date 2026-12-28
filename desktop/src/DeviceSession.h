@@ -5,7 +5,10 @@
 
 namespace trastazo
 {
-/** Mantiene abiertos la entrada y la salida de los ajustes mientras estén conectadas y haya permiso. */
+/**
+    Mantiene abierta la salida de los ajustes mientras esté conectada y, con ella, la entrada,
+    si además hay permiso y se deja abrir.
+*/
 class DeviceSession
 {
 public:
@@ -26,7 +29,10 @@ public:
     /** Abre lo que digan ahora los ajustes, aunque sea lo mismo que ya estaba abierto. */
     void reopen();
 
+    /** Hay salida, con entrada o sin ella. */
     bool isOpen() const { return opened; }
+    /** También está abierta la entrada. */
+    bool canListen() const { return opened && inputOpened; }
     DeviceChoice inputChoice() const;
     DeviceChoice outputChoice() const;
     void addNotices (std::vector<Notice>&) const;
@@ -39,7 +45,8 @@ private:
     void updateAndNotify();
     void update();
     void openOrClose();
-    void open();
+    void open (bool withInput);
+    std::optional<AudioDevices::Side> tryToOpen (bool withInput);
     void close();
     void askPermission();
     void permissionAnswered (bool granted);
@@ -57,8 +64,12 @@ private:
     std::optional<bool> permissionGranted;
     bool askingPermission = false;
     bool opened = false;
+    bool inputOpened = false;
     bool mustReopen = false;
-    /** El que no se ha podido abrir. No se reintenta hasta que se elija o se enchufe otra vez. */
+    /**
+        El que no se ha podido abrir. No se reintenta hasta que se elija o se enchufe otra vez.
+        Si es la entrada, se usa solo la salida.
+    */
     std::optional<AudioDevices::Side> failedSide;
 
     // Los aparatos pueden avisar de un cambio mientras se abren o se cierran.

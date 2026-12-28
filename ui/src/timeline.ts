@@ -1,5 +1,6 @@
 import type { DrumPiece, HiHatStroke } from './drums';
 import type { Score } from './score-reader';
+import type { SongClick } from './sound-bridge';
 
 /** Una nota cada vez que suena. En una repetición, la misma nota da varios eventos. */
 export interface NoteEvent {
@@ -22,6 +23,18 @@ export interface DrumEvent {
   hiHatStroke: HiHatStroke | null;
 }
 
+/** Un sonido de una pista cada vez que suena. */
+export interface SoundEvent {
+  /** Segundo de la canción en el que empieza. */
+  start: number;
+  /** En segundos. */
+  duration: number;
+  /** Número MIDI del tono o, en las pistas de percusión, del sonido. */
+  key: number;
+  /** Intensidad MIDI, de 1 a 127. */
+  velocity: number;
+}
+
 /** Compás que se cuenta antes de empezar a tocar. */
 export interface CountIn {
   beats: number;
@@ -39,6 +52,10 @@ export interface Timeline {
   events(track: number): NoteEvent[];
   /** Golpes de una pista de batería en el orden en que se tocan. `track` es su índice en la partitura. */
   drumEvents(track: number): DrumEvent[];
+  /** Lo que se oye de una pista, en orden y sin dos sonidos del mismo tono a la vez. `track` es su índice. */
+  soundEvents(track: number): SoundEvent[];
+  /** Un clic por pulso, en orden. Es fuerte el primero de cada compás, salvo en una anacrusa. */
+  clicks(): SongClick[];
   /** Segundos en los que empieza cada compás, en el orden en que se tocan, y al final el fin del último. */
   barBoundaries: number[];
   /** Número del compás escrito que suena en ese segundo. */
@@ -110,6 +127,18 @@ export function createTimeline(score: Score): Timeline {
         piece,
         hiHatStroke,
       })),
+    soundEvents: (track) =>
+      withoutOverlaps(
+        inPlayOrder(score.tracks[track]!.sounds, ({ position, duration, key, velocity }, secondsAt) => {
+          const start = secondsAt(position);
+          return { start, duration: secondsAt(position + duration) - start, key, velocity };
+        }),
+      ),
+    clicks: () =>
+      inPlayOrder(writtenBeats(score), ({ position, strong }, secondsAt) => ({
+        start: secondsAt(position),
+        strong,
+      })).map(({ start, strong }) => [start, strong]),
     barAt: (seconds) => passAt(seconds).bar,
     countInAt(seconds) {
       const secondsWithMargin = seconds + ROUNDING_MARGIN;
@@ -121,10 +150,40 @@ export function createTimeline(score: Score): Timeline {
   };
 }
 
+/** Pulsos de cada compás escrito, con la posición en negras. Una anacrusa solo tiene los últimos de su compás. */
+function writtenBeats({ durations, timeSignatures }: Score): { bar: number; position: number; strong: boolean }[] {
+  return timeSignatures.flatMap(({ numerator, denominator }, index) =>
+    Array.from({ length: numerator }, (_, beat) => ({
+      bar: index + 1,
+      position: durations[index]! - (numerator - beat) * (4 / denominator),
+      strong: beat === 0,
+    })).filter(({ position }) => position >= 0),
+  );
+}
+
+/**
+ * Cada sonido termina donde empieza el siguiente del mismo tono. De los que empiezan a la vez queda uno, con la
+ * mayor duración y la mayor intensidad. Los eventos llegan en orden.
+ */
+function withoutOverlaps(events: SoundEvent[]): SoundEvent[] {
+  const lastByKey = new Map<number, SoundEvent>();
+  return events.filter((event) => {
+    const previous = lastByKey.get(event.key);
+    if (previous && event.start - previous.start < ROUNDING_MARGIN) {
+      previous.duration = Math.max(previous.duration, event.duration);
+      previous.velocity = Math.max(previous.velocity, event.velocity);
+      return false;
+    }
+    if (previous) previous.duration = Math.min(previous.duration, event.start - previous.start);
+    lastByKey.set(event.key, event);
+    return true;
+  });
+}
+
 /** Posiciones negativas del primer compás que suena, en todas las pistas para que sigan a la vez. */
 function leadingGraceNotes({ tracks, playOrder }: Score): number[] {
   return tracks
-    .flatMap(({ notes, hits }) => [...notes, ...hits])
+    .flatMap(({ notes, hits, sounds }) => [...notes, ...hits, ...sounds])
     .filter(({ bar, position }) => bar === playOrder[0] && position < 0)
     .map(({ position }) => position);
 }

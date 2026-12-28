@@ -14,7 +14,10 @@ FetchContent_MakeAvailable(JUCE)
 
 # Lo comparten la app y los tests. Main.cpp y los adaptadores de Mac no van aquí.
 set(core_sources
+    src/AudioClock.cpp
     src/AudioEngine.cpp
+    src/BankSynth.cpp
+    src/BankVoice.cpp
     src/DeviceSession.cpp
     src/Hardware.cpp
     src/JsonValues.cpp
@@ -23,8 +26,11 @@ set(core_sources
     src/PageServer.cpp
     src/PluginSession.cpp
     src/SettingsStore.cpp
+    src/SongPlayer.cpp
+    src/SoundBank.cpp
     src/SoundController.cpp
-    src/SoundProtocol.cpp)
+    src/SoundProtocol.cpp
+    src/Transport.cpp)
 
 # La página ya compilada va dentro del ejecutable.
 get_filename_component(page_dir "${CMAKE_CURRENT_SOURCE_DIR}/../ui/dist" ABSOLUTE)
@@ -53,6 +59,18 @@ ${page_paths}};
 ")
 target_include_directories(Page INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/page")
 
+# El banco de sonidos y su licencia también van dentro. Salen de alphaTab, dependencia de ui.
+get_filename_component(sound_dir
+    "${CMAKE_CURRENT_SOURCE_DIR}/../ui/node_modules/@coderline/alphatab/dist/soundfont" ABSOLUTE)
+set(sound_files "${sound_dir}/default.sf3" "${sound_dir}/default-LICENSE.txt")
+foreach(file IN LISTS sound_files)
+    if(NOT EXISTS "${file}")
+        message(FATAL_ERROR
+            "Falta el banco de sonidos o su licencia: ${file}. Ejecuta antes «npm ci» en la carpeta ui.")
+    endif()
+endforeach()
+juce_add_binary_data(Sound HEADER_NAME SoundData.h NAMESPACE SoundData SOURCES ${sound_files})
+
 juce_add_gui_app(Trastazo
     PRODUCT_NAME "Trastazo"
     COMPANY_NAME "trastazo"
@@ -79,6 +97,7 @@ target_compile_definitions(Trastazo PRIVATE
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Trastazo,JUCE_VERSION>")
 target_link_libraries(Trastazo PRIVATE
     Page
+    Sound
     juce::juce_audio_utils
     juce::juce_gui_extra
     juce::juce_recommended_config_flags
@@ -129,6 +148,7 @@ target_compile_definitions(TrastazoTests PRIVATE
 add_dependencies(TrastazoTests TrastazoHalfGain_VST3 TrastazoTestSynth_VST3)
 target_link_libraries(TrastazoTests PRIVATE
     Page
+    Sound
     juce::juce_audio_utils
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)

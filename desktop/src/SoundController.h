@@ -32,11 +32,12 @@ public:
     /** Se ponen antes de `start`. */
     std::function<void (const SoundState&)> onState;
     std::function<void (float peak)> onInputLevel;
+    std::function<void (const AudioClockState&)> onAudioClock;
 
     /** Abre lo que se guardó la última vez. */
     void start();
     void handle (const SoundCommand&);
-    /** Se llama cada 60 ms: manda el nivel y hace los guardados que estaban en espera. */
+    /** Se llama cada 60 ms: manda el reloj y el nivel, y hace los guardados que estaban en espera. */
     void tick();
 
     SoundState state() const;
@@ -55,10 +56,19 @@ private:
     bool apply (const OpenPluginWindow&);
     bool apply (const SetTracksPanelOpen&);
     bool apply (const ReportFrames&);
+    bool apply (const LoadSong&);
+    bool apply (const SetTransport&);
+    bool apply (const SetMasterVolume&);
+    bool apply (const SetMetronomeVolume&);
+    bool apply (const SetMetronomeOn&);
+    bool apply (const SetTrackVolume&);
+    bool apply (const SetTrackEnabled&);
 
     void useChosenDevices();
     void setGuitarOn (bool);
-    void applyVolume();
+    /** `setting` es uno de los volúmenes de los ajustes, de 0 a 100. */
+    void changeVolume (int& setting, int newVolume);
+    void applyVolumes();
     void save();
     void publish();
 
@@ -71,7 +81,7 @@ private:
     DeviceSession devices;
     PluginSession plugins;
 
-    /** Sin valor si el volumen ya está guardado. */
+    /** Sin valor si los volúmenes ya están guardados. */
     std::optional<double> volumeChangedAt;
     bool isSendingLevel = false;
     /** Se está atendiendo una orden: el estado se manda una vez, al terminar. */

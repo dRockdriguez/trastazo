@@ -83,6 +83,32 @@ Notice notice (NoticeCode code, std::optional<juce::String> name = std::nullopt)
     return result;
 }
 
+// Los números de los ejemplos se pueden comparar con ==: todos son exactos en binario.
+bool same (double a, double b) { return juce::exactlyEqual (a, b); }
+
+bool isCountIn (const CountIn& countIn, double beats, double secondsPerBeat, double total)
+{
+    return same (countIn.beats, beats) && same (countIn.secondsPerBeat, secondsPerBeat) && same (countIn.total, total);
+}
+
+bool isNote (const SongNote& note, double start, double duration, int key, int velocity)
+{
+    return same (note.start, start) && same (note.duration, duration) && note.key == key && note.velocity == velocity;
+}
+
+bool isClick (const SongClick& click, double second, bool strong)
+{
+    return same (click.second, second) && click.strong == strong;
+}
+
+const char* const validSong = R"({"type":"loadSong","duration":24.5,
+    "tracks":[{"program":27,"percussion":false,"gain":0.75,"notes":[[0,0.5,40,95],[2.25,1.5,47,111]]}],
+    "clicks":[[0,true],[0.5,false]]})";
+
+const char* const validTransport = R"({"type":"setTransport","startsAt":1234.5,"playing":true,"seconds":8.25,
+    "countIn":{"beats":2.5,"secondsPerBeat":0.5,"total":4},
+    "loop":{"from":4,"to":10,"countIn":{"beats":3,"secondsPerBeat":0.25,"total":3}},"speed":0.75})";
+
 SoundState exampleState()
 {
     SoundState state;
@@ -101,8 +127,12 @@ SoundState exampleState()
     state.canListen = false;
     state.guitarOn = false;
     state.volume = 50;
+    state.masterVolume = 70;
+    state.metronomeVolume = 20;
     state.tracksPanelOpen = true;
     state.notices = { notice (NoticeCode::chooseDevices),
+                      notice (NoticeCode::chooseInput),
+                      notice (NoticeCode::chooseOutput),
                       notice (NoticeCode::permissionDenied),
                       notice (NoticeCode::inputMissing, utf8 ("Interfaz de entrada")),
                       notice (NoticeCode::outputMissing, utf8 ("Interfaz desenchufada")),
@@ -127,6 +157,22 @@ public:
             const auto expected = readExample ("sound-state.json");
             expect (expected.isObject(), "No se ha podido leer sound-state.json");
             expectSameJson (toVar (exampleState()), expected);
+        }
+
+        beginTest (utf8 ("El reloj de ejemplo sale igual que en audio-clock.json, y sin aparato, parado y sin margen"));
+        {
+            const auto expected = readExample ("audio-clock.json");
+            expect (expected.isObject(), "No se ha podido leer audio-clock.json");
+
+            AudioClockState clock;
+            clock.seconds = 1234.5;
+            clock.lead = 0.046875;
+            clock.running = true;
+            expectSameJson (toVar (clock), expected);
+
+            clock.lead = 0.0;
+            clock.running = false;
+            expectSameJson (toVar (clock), juce::JSON::parse (R"({"seconds":1234.5,"lead":0,"running":false})"));
         }
 
         beginTest (utf8 ("Sin nada elegido, los campos selected salen como null"));
@@ -163,9 +209,9 @@ public:
         beginTest (utf8 ("Se leen todas las órdenes de sound-commands.json"));
         {
             const auto commands = readExample ("sound-commands.json");
-            expectEquals (commands.size(), 11);
+            expectEquals (commands.size(), 19);
 
-            if (commands.size() == 11)
+            if (commands.size() == 19)
             {
                 expectCommand<Ready> (commands[0], [] (const auto&) { return true; });
                 expectCommand<SetInput> (commands[1], [] (const auto& c) { return c.id == "USB AUDIO  CODEC#1"; });
@@ -182,7 +228,49 @@ public:
                                              { return c.frames == 118
                                                    && juce::approximatelyEqual (static_cast<double> (c.milliseconds), 1000.5)
                                                    && c.slowFrames == 2; });
+                expectCommand<LoadSong> (commands[11], [] (const auto& c)
+                                         {
+                                             return same (c.duration, 24.5) && c.tracks.size() == 3
+                                                 && c.tracks[0].program == 27 && ! c.tracks[0].percussion
+                                                 && same (c.tracks[0].gain, 0.75) && c.tracks[0].notes.size() == 2
+                                                 && isNote (c.tracks[0].notes[0], 0.0, 0.5, 40, 95)
+                                                 && isNote (c.tracks[0].notes[1], 2.25, 1.5, 47, 111)
+                                                 && c.tracks[1].program == 0 && c.tracks[1].percussion
+                                                 && same (c.tracks[1].gain, 1.0) && c.tracks[1].notes.size() == 1
+                                                 && isNote (c.tracks[1].notes[0], 0.5, 0.25, 38, 127)
+                                                 && c.tracks[2].program == 52 && ! c.tracks[2].percussion
+                                                 && same (c.tracks[2].gain, 0.5) && c.tracks[2].notes.empty()
+                                                 && c.clicks.size() == 3 && isClick (c.clicks[0], 0.0, true)
+                                                 && isClick (c.clicks[1], 0.5, false) && isClick (c.clicks[2], 1.0, false);
+                                         });
+                expectCommand<SetTransport> (commands[12], [] (const auto& c)
+                                             {
+                                                 return same (c.startsAt, 1234.5) && c.playing && same (c.seconds, 8.25)
+                                                     && isCountIn (c.countIn, 2.5, 0.5, 4.0) && c.loop.has_value()
+                                                     && same (c.loop->from, 4.0) && same (c.loop->to, 10.0)
+                                                     && isCountIn (c.loop->countIn, 3.0, 0.25, 3.0) && same (c.speed, 0.75);
+                                             });
+                expectCommand<SetTransport> (commands[13], [] (const auto& c)
+                                             {
+                                                 return same (c.startsAt, 1240.25) && ! c.playing && same (c.seconds, 9.0)
+                                                     && isCountIn (c.countIn, 0.0, 0.0, 0.0) && ! c.loop.has_value()
+                                                     && same (c.speed, 1.0);
+                                             });
+                expectCommand<SetMasterVolume> (commands[14], [] (const auto& c) { return c.volume == 70; });
+                expectCommand<SetMetronomeVolume> (commands[15], [] (const auto& c) { return c.volume == 20; });
+                expectCommand<SetMetronomeOn> (commands[16], [] (const auto& c) { return ! c.on; });
+                expectCommand<SetTrackVolume> (commands[17], [] (const auto& c) { return c.track == 2 && c.volume == 30; });
+                expectCommand<SetTrackEnabled> (commands[18], [] (const auto& c) { return c.track == 1 && ! c.on; });
             }
+        }
+
+        beginTest (utf8 ("Se leen los estados de transport-cases.json"));
+        {
+            const auto cases = readExample ("transport-cases.json");
+            expect (cases.size() > 0, "No se ha podido leer transport-cases.json");
+
+            for (int i = 0; i < cases.size(); ++i)
+                expectCommand<SetTransport> (cases[i]["transport"], [] (const auto&) { return true; });
         }
 
         beginTest (utf8 ("Un volumen fuera de 0 a 100 se ajusta al extremo"));
@@ -191,6 +279,9 @@ public:
                                       [] (const auto& c) { return c.volume == 100; });
             expectCommand<SetVolume> (juce::JSON::parse (R"({"type":"setVolume","volume":-5})"),
                                       [] (const auto& c) { return c.volume == 0; });
+            expectVolumeLimits<SetMasterVolume> (R"({"type":"setMasterVolume","volume":50})");
+            expectVolumeLimits<SetMetronomeVolume> (R"({"type":"setMetronomeVolume","volume":50})");
+            expectVolumeLimits<SetTrackVolume> (R"({"type":"setTrackVolume","track":2,"volume":50})");
         }
 
         beginTest (utf8 ("Una orden desconocida se ignora"));
@@ -233,6 +324,96 @@ public:
             expectIgnored (R"({"type":"reportFrames","frames":118,"milliseconds":1000.5,"slowFrames":true})");
         }
 
+        beginTest (utf8 ("Una orden de volumen, metrónomo o pista mal formada se ignora"));
+        {
+            for (const auto* json : { R"({"type":"setMasterVolume","volume":70})",
+                                      R"({"type":"setMetronomeVolume","volume":20})",
+                                      R"({"type":"setMetronomeOn","on":false})",
+                                      R"({"type":"setTrackVolume","track":2,"volume":30})",
+                                      R"({"type":"setTrackEnabled","track":1,"on":false})" })
+                expectEveryFieldNeeded (json, {});
+
+            expectIgnored (R"({"type":"setMetronomeOn","on":1})");
+            expectIgnored (R"({"type":"setTrackEnabled","track":1,"on":0})");
+            expectIgnored (R"({"type":"setTrackVolume","track":-1,"volume":30})");
+            expectIgnored (R"({"type":"setTrackEnabled","track":-1,"on":true})");
+        }
+
+        beginTest (utf8 ("Un setTransport mal formado se ignora entero"));
+        {
+            expectEveryFieldNeeded (validTransport, {});
+            expectEveryFieldNeeded (validTransport, { "countIn" });
+            expectEveryFieldNeeded (validTransport, { "loop" });
+            expectEveryFieldNeeded (validTransport, { "loop", "countIn" });
+
+            // Sin trozo, loop es null; la cuenta va siempre.
+            expectIgnoredWith (validTransport, { "countIn" }, juce::var());
+            expectIgnoredWith (validTransport, { "loop", "countIn" }, juce::var());
+            expectIgnoredWith (validTransport, { "playing" }, 1);
+        }
+
+        beginTest (utf8 ("Un loadSong mal formado se ignora entero, aunque solo falle una nota o un clic"));
+        {
+            expectEveryFieldNeeded (validSong, {});
+            expectEveryFieldNeeded (validSong, { "tracks", 0 });
+            expectIgnoredWith (validSong, { "tracks", 0, "percussion" }, 0);
+
+            for (const auto* note : { "[2.25,1.5,47]", "[2.25,1.5,47,111,0]", "[2.25,1.5,\"47\",111]", "[2.25,null,47,111]",
+                                      "[]", "{}", "null", "7" })
+                expectIgnoredWith (validSong, { "tracks", 0, "notes", 1 }, juce::JSON::parse (note));
+
+            for (const auto* click : { "[0.5]", "[0.5,false,0]", "[0.5,0]", "[\"0.5\",false]", "[]", "{}", "null", "7" })
+                expectIgnoredWith (validSong, { "clicks", 1 }, juce::JSON::parse (click));
+
+            const auto nan = std::numeric_limits<double>::quiet_NaN();
+            for (int i = 0; i < 4; ++i)
+                expectIgnoredWith (validSong, { "tracks", 0, "notes", 1, i }, nan);
+            expectIgnoredWith (validSong, { "clicks", 1, 0 }, nan);
+        }
+
+        beginTest (utf8 ("Un setTransport con valores imposibles se ignora entero"));
+        {
+            const auto infinity = std::numeric_limits<double>::infinity();
+
+            for (const auto speed : { 0.0, -1.0, infinity })
+                expectIgnoredWith (validTransport, { "speed" }, speed);
+
+            for (const auto& path : { Path { "seconds" }, Path { "countIn", "beats" }, Path { "countIn", "secondsPerBeat" },
+                                      Path { "countIn", "total" }, Path { "loop", "from" }, Path { "loop", "to" } })
+                for (const auto value : { -1.0, infinity })
+                    expectIgnoredWith (validTransport, path, value);
+
+            expectIgnoredWith (validTransport, { "startsAt" }, infinity);
+            expectIgnoredWith (validTransport, { "countIn", "secondsPerBeat" }, 0.0);
+            expectIgnoredWith (validTransport, { "loop", "countIn", "secondsPerBeat" }, 0.0);
+
+            // El trozo empieza en 4.
+            expectIgnoredWith (validTransport, { "loop", "to" }, 4.0);
+            expectIgnoredWith (validTransport, { "loop", "to" }, 3.0);
+        }
+
+        beginTest (utf8 ("La hora de un setTransport puede ser negativa"));
+        {
+            auto message = juce::JSON::parse (validTransport);
+            message.getDynamicObject()->setProperty ("startsAt", -2.5);
+            expectCommand<SetTransport> (message, [] (const auto& c) { return same (c.startsAt, -2.5); });
+        }
+
+        beginTest (utf8 ("Un loadSong con valores imposibles se ignora entero"));
+        {
+            const auto infinity = std::numeric_limits<double>::infinity();
+
+            for (const auto& path : { Path { "duration" }, Path { "tracks", 0, "gain" }, Path { "tracks", 0, "notes", 1, 0 },
+                                      Path { "tracks", 0, "notes", 1, 1 }, Path { "clicks", 1, 0 } })
+                for (const auto value : { -1.0, infinity })
+                    expectIgnoredWith (validSong, path, value);
+
+            for (const auto& path : { Path { "tracks", 0, "program" }, Path { "tracks", 0, "notes", 1, 2 },
+                                      Path { "tracks", 0, "notes", 1, 3 } })
+                for (const auto value : { -1, 128 })
+                    expectIgnoredWith (validSong, path, value);
+        }
+
         beginTest (utf8 ("Una orden con un número que no es un número (NaN) se ignora"));
         {
             // JSON no puede escribir NaN: se pone a mano en una orden válida.
@@ -265,6 +446,72 @@ private:
 
         if (parsed != nullptr)
             expect (hasExpectedFields (*parsed), "Campos distintos de los de: " + text);
+    }
+
+    template <typename Command>
+    void expectVolumeLimits (const juce::String& json)
+    {
+        auto message = juce::JSON::parse (json);
+        message.getDynamicObject()->setProperty ("volume", 150);
+        expectCommand<Command> (message, [] (const auto& c) { return c.volume == 100; });
+        message.getDynamicObject()->setProperty ("volume", -5);
+        expectCommand<Command> (message, [] (const auto& c) { return c.volume == 0; });
+    }
+
+    // Un sitio dentro del mensaje: nombres de campo y posiciones de lista.
+    using Path = std::vector<juce::var>;
+
+    static juce::var valueAt (juce::var value, const Path& path)
+    {
+        for (const auto& step : path)
+        {
+            const juce::var next = step.isInt() ? value[static_cast<int> (step)]
+                                                : value[juce::Identifier (step.toString())];
+            value = next;
+        }
+
+        return value;
+    }
+
+    // El mensaje es válido y deja de serlo al poner ese valor en ese sitio.
+    void expectIgnoredWith (const juce::String& json, Path path, const juce::var& replacement)
+    {
+        const auto message = juce::JSON::parse (json);
+        expect (parseCommand (message).has_value(), utf8 ("Antes de estropearla debe ser válida: ") + json);
+
+        const auto last = path.back();
+        path.pop_back();
+        auto parent = valueAt (message, path);
+
+        if (last.isInt())
+            parent.getArray()->set (static_cast<int> (last), replacement);
+        else
+            parent.getDynamicObject()->setProperty (last.toString(), replacement);
+
+        expect (! parseCommand (message).has_value(), "No se ha ignorado: " + juce::JSON::toString (message, true));
+    }
+
+    // Se ignora si a ese objeto le falta cualquiera de sus campos, o si es de otro tipo o NaN.
+    void expectEveryFieldNeeded (const juce::String& json, const Path& path)
+    {
+        const auto original = valueAt (juce::JSON::parse (json), path);
+        expect (original.isObject(), utf8 ("El test no encuentra el objeto en: ") + json);
+        if (! original.isObject())
+            return;
+
+        for (const auto& property : original.getDynamicObject()->getProperties())
+        {
+            const auto message = juce::JSON::parse (json);
+            valueAt (message, path).getDynamicObject()->removeProperty (property.name);
+            expect (! parseCommand (message).has_value(),
+                    "No se ha ignorado sin " + property.name.toString() + ": " + juce::JSON::toString (message, true));
+
+            auto field = path;
+            field.push_back (property.name.toString());
+            expectIgnoredWith (json, field, "texto");
+            if (isNumber (property.value))
+                expectIgnoredWith (json, field, std::numeric_limits<double>::quiet_NaN());
+        }
     }
 
     void expectIgnored (const juce::String& json)

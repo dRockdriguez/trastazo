@@ -13,6 +13,23 @@ export function createButton(text: string): HTMLButtonElement {
   return button;
 }
 
+/** Botón que se queda pulsado mientras está activado. */
+export function createToggle(
+  text: string,
+  initiallyPressed: boolean,
+  onChange: (pressed: boolean) => void,
+): HTMLButtonElement {
+  let pressed = initiallyPressed;
+  const button = createButton(text);
+  button.setAttribute('aria-pressed', String(pressed));
+  button.addEventListener('click', () => {
+    pressed = !pressed;
+    button.setAttribute('aria-pressed', String(pressed));
+    onChange(pressed);
+  });
+  return button;
+}
+
 /** Casilla u opción con su texto al lado. `accessibleName` dice para qué sirve sin ver lo que la rodea. */
 export function createLabeledControl(
   kind: 'checkbox' | 'radio',
@@ -53,6 +70,7 @@ export function createPercentageSlider(
   control.setAttribute('aria-label', accessibleName);
   const percentageText = document.createElement('span');
   const element = createElementWithText('label', text);
+  element.className = 'percentage-slider';
   element.append(control, percentageText);
 
   function show(percentage: number): void {

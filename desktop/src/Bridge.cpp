@@ -41,6 +41,7 @@ Bridge::Bridge (SoundController& controllerToUse)
 {
     controller.onState = [this] (const SoundState& state) { page.emitEventIfBrowserIsVisible ("soundState", toVar (state)); };
     controller.onInputLevel = [this] (float peak) { page.emitEventIfBrowserIsVisible ("inputLevel", levelMessage (peak)); };
+    controller.onAudioClock = [this] (const AudioClockState& clock) { page.emitEventIfBrowserIsVisible ("audioClock", toVar (clock)); };
 
     addAndMakeVisible (page);
     page.goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
@@ -52,6 +53,7 @@ Bridge::~Bridge()
     stopTimer();
     controller.onState = nullptr;
     controller.onInputLevel = nullptr;
+    controller.onAudioClock = nullptr;
 }
 
 void Bridge::resized() { page.setBounds (getLocalBounds()); }

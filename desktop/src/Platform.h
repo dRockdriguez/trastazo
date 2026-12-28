@@ -11,11 +11,11 @@ namespace trastazo::platform
 InputDevice describeInput (const juce::String& name);
 OutputDevice describeOutput (const juce::String& name);
 
-/** Cuenta los bloques que el sistema da por perdidos mientras los dos aparatos están abiertos. */
+/** Cuenta los bloques que el sistema da por perdidos mientras los aparatos están abiertos. Sin entrada, solo los de la salida. */
 class OverloadCounter
 {
 public:
-    OverloadCounter (const juce::String& input, const juce::String& output);
+    OverloadCounter (const std::optional<juce::String>& input, const juce::String& output);
     ~OverloadCounter();
     int count() const;
 

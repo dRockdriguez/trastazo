@@ -1,11 +1,14 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include "FakeAudioDevice.h"
+#include "FakeSynth.h"
 #include "Hardware.h"
 #include "SettingsStore.h"
 #include "SoundController.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -27,12 +30,14 @@ inline juce::MemoryBlock toSound (const juce::String& text) { return { text.toRa
 //==============================================================================
 struct OpenedDevices
 {
-    juce::String input;
+    juce::String input; // vacío si se ha abierto solo la salida
     int channel = 0;
     juce::String output;
 
     bool operator== (const OpenedDevices&) const = default;
 };
+
+inline OpenedDevices onlyOutput (const juce::String& output) { return { {}, 0, output }; }
 
 class FakeDevices final : public AudioDevices
 {
@@ -40,25 +45,36 @@ public:
     std::vector<InputDevice> inputs() override { return connectedInputs; }
     std::vector<OutputDevice> outputs() override { return connectedOutputs; }
 
-    std::optional<Side> open (const juce::String& input, int channel, const juce::String& output) override
+    std::optional<Side> open (std::optional<SavedInput> input, const juce::String& output) override
     {
         close();
-        attempts.push_back ({ input, channel, output });
+        attempts.push_back (input.has_value() ? OpenedDevices { input->device, input->channel, output } : onlyOutput (output));
 
-        if (! has (connectedInputs, input) || input == failingInput)
+        // El tope evita que un fallo deje los tests colgados.
+        if (changesWhileOpening && attempts.size() < 50)
+            changed();
+
+        if (input.has_value() && (! has (connectedInputs, input->device) || input->device == failingInput))
             return Side::input;
         if (! has (connectedOutputs, output) || output == failingOutput)
             return Side::output;
 
         current = attempts.back();
-        stopped = false;
+        stopped = output == dyingOutput || (input.has_value() && input->device == dyingInput);
         xRuns = 0;
         block = chooseBlockSize (supportedBlocks);
-        engine->prepare (44100.0, block);
+        FakeAudioDevice device (44100.0, block, outputLatency);
+        engine->audioDeviceAboutToStart (&device);
         return std::nullopt;
     }
 
-    void close() override { current.reset(); xRuns = 0; }
+    void close() override
+    {
+        if (current.has_value())
+            engine->audioDeviceStopped();
+        current.reset();
+        xRuns = 0;
+    }
     bool isRunning() const override { return current.has_value() && ! stopped; }
     int xRunCount() const override { return xRuns; }
 
@@ -70,11 +86,16 @@ public:
     std::vector<OutputDevice> connectedOutputs { { usb, false }, { speakers, true }, { headphones, false } };
     std::vector<int> supportedBlocks { 32, 64, 128 };
     juce::String failingInput, failingOutput;
+    /** Se abren sin error, pero se paran enseguida. */
+    juce::String dyingInput, dyingOutput;
+    /** Avisa de un cambio cada vez que se abre algo, como hacen algunos aparatos. */
+    bool changesWhileOpening = false;
 
     AudioEngine* engine = nullptr;
     std::vector<OpenedDevices> attempts;
     std::optional<OpenedDevices> current;
     int block = 64;
+    int outputLatency = 441;
     int xRuns = 0;
     /** El aparato sigue conectado, pero ha dejado de funcionar. */
     bool stopped = false;
@@ -340,12 +361,14 @@ public:
         closeApp();
         sent.clear();
         levels.clear();
-        engine = std::make_unique<AudioEngine> ([this] { return audioClock += audioCost; });
+        clocks.clear();
+        engine = std::make_unique<AudioEngine> ([this] { return audioClock += audioCost; }, synths.factory());
         devices.engine = engine.get();
         controller = std::make_unique<SoundController> (SoundController::Dependencies {
             devices, plugins, permission, store, *engine, [this] { return now; } });
         controller->onState = [this] (const SoundState& state) { sent.push_back (state); };
         controller->onInputLevel = [this] (float peak) { levels.push_back (peak); };
+        controller->onAudioClock = [this] (const AudioClockState& clock) { clocks.push_back (clock); };
         controller->start();
         send (Ready {});
     }
@@ -372,12 +395,14 @@ public:
 
     void send (const SoundCommand& command) { controller->handle (command); }
 
-    // El estado, comprobando que la página ha recibido lo mismo. El volumen y el panel no se mandan al cambiar.
+    // El estado, comprobando que la página ha recibido lo mismo. Los volúmenes y el panel no se mandan al cambiar.
     SoundState state()
     {
         const auto comparable = [] (SoundState value)
         {
             value.volume = 0;
+            value.masterVolume = 0;
+            value.metronomeVolume = 0;
             value.tracksPanelOpen = true;
             return juce::JSON::toString (toVar (value));
         };
@@ -432,8 +457,15 @@ public:
 
     std::pair<float, float> playBlock (const std::vector<float>& channels)
     {
+        const auto [left, right] = outputBlock (channels);
+        return left.empty() ? std::pair (0.0f, 0.0f) : std::pair (left.back(), right.back());
+    }
+
+    // Todas las muestras de un bloque, por cada lado. Vacío si no hay nada abierto.
+    std::array<std::vector<float>, 2> outputBlock (const std::vector<float>& channels)
+    {
         if (! devices.current.has_value())
-            return { 0.0f, 0.0f };
+            return {};
 
         const auto channel = static_cast<size_t> (devices.current->channel);
         const auto samples = static_cast<size_t> (devices.block);
@@ -441,8 +473,8 @@ public:
         std::vector<float> left (samples), right (samples);
         const float* const inputs[] { guitar.data() };
         float* const outputs[] { left.data(), right.data() };
-        engine->audioDeviceIOCallbackWithContext (inputs, 1, outputs, 2, devices.block, {});
-        return { left.back(), right.back() };
+        engine->audioDeviceIOCallbackWithContext (inputs, devices.current->input.isEmpty() ? 0 : 1, outputs, 2, devices.block, {});
+        return { left, right };
     }
 
     void expectSounds (float level, const std::vector<float>& channels = { 0.8f })
@@ -455,8 +487,26 @@ public:
     void expectOpened (const OpenedDevices& expected)
     {
         test.expect (devices.current == expected, "Abierto: " + (devices.current.has_value()
-            ? devices.current->input + " / " + juce::String (devices.current->channel) + " / " + devices.current->output
+            ? (devices.current->input.isEmpty() ? juce::String ("sin entrada") : devices.current->input) + " / " + juce::String (devices.current->channel) + " / " + devices.current->output
             : juce::String ("nada")));
+    }
+
+    // Lo que se oye es solo la canción: hay salida, pero la guitarra no se puede encender.
+    void expectOnlyOutput (const juce::String& output)
+    {
+        expectOpened (onlyOutput (output));
+        send (SetGuitarOn { true });
+        test.expect (! state().canListen, "Deja escuchar la guitarra sin entrada");
+        test.expect (! state().guitarOn, "Enciende la guitarra sin entrada");
+        expectSounds (0.0f);
+
+        clocks.clear();
+        levels.clear();
+        controller->tick(); // puede mandar el último 0
+        test.expect (! clocks.empty() && clocks.back().running, "El reloj no va con la salida");
+        levels.clear();
+        controller->tick();
+        test.expect (levels.empty(), "Manda el nivel sin entrada");
     }
 
     void expectPlugin (const std::optional<juce::String>& selected, PluginStatus status)
@@ -477,11 +527,15 @@ public:
     double now = 1000.0;
     /** Lo que avanza el reloj del motor cada vez que lo mira: lo que tarda un bloque. */
     double audioCost = 0.0;
+    /** La hora que ve el motor. */
+    double audioClock = 0.0;
 
+    FakeSynths synths; // antes que el motor: tiene que durar más
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<SoundController> controller;
     std::vector<SoundState> sent;
     std::vector<float> levels;
+    std::vector<AudioClockState> clocks;
 
 private:
     juce::String idOf (const std::vector<Option>& options, const juce::String& name)
@@ -493,7 +547,5 @@ private:
         test.expect (false, utf8 ("No está en la lista: ") + name);
         return {};
     }
-
-    double audioClock = 0.0;
 };
 }

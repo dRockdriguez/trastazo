@@ -15,6 +15,10 @@ interface FakeHighway {
 export let root: HTMLElement;
 /** En segundos. Solo la mueve el test, y no empieza en 0, como tampoco lo hace la del navegador. */
 let clock: number;
+/** Lo que el reloj de la canción se separa del de la página, en segundos. */
+let clockCorrection: number;
+/** Segundos que tarda en tomar efecto una orden del juego. */
+let lead: number;
 let frameCallbacks: (() => void)[];
 export let highways: FakeHighway[];
 
@@ -34,6 +38,8 @@ function createFakeHighway(container: HTMLElement): Highway {
 
 function prepareRoot(): void {
   clock = 1000;
+  clockCorrection = 0;
+  lead = 0;
   frameCallbacks = [];
   highways = [];
   root = document.createElement('main');
@@ -53,18 +59,27 @@ export function startApp(
 ): void {
   prepareRoot();
   createScreen(root, {
-    now: () => clock,
+    now: songClock,
+    lead: () => lead,
+    frameNow: () => clock,
     onEachFrame: (draw) => frameCallbacks.push(draw),
     createHighway,
     sound,
   });
 }
 
+export type SongCommand = Extract<SoundCommand, { type: 'loadSong' | 'setTransport' }>;
+
+const isSongCommand = (command: SoundCommand): command is SongCommand =>
+  command.type === 'loadSong' || command.type === 'setTransport';
+
 /** Lo que haría la app de escritorio al otro lado del puente. */
 export interface FakeDesktopApp {
   bridge: SoundBridge;
-  /** Las órdenes que ha mandado la página, sin las medidas de imágenes. */
+  /** Las órdenes que ha mandado la página, sin las medidas de imágenes ni las de la canción. */
   commands(): SoundCommand[];
+  /** Las que mueven la canción en el motor, en el orden en que han llegado. */
+  songCommands(): SongCommand[];
   frameReports(): Extract<SoundCommand, { type: 'reportFrames' }>[];
   stateSubscriptions(): number;
   /** Manda el estado completo: el anterior con estos cambios. */
@@ -81,9 +96,11 @@ export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
     bridge: {
       onState: (listener) => void stateListeners.push(listener),
       onInputLevel: (listener) => void levelListeners.push(listener),
+      onAudioClock: () => {},
       send: (command) => void sent.push(command),
     },
-    commands: () => sent.filter(({ type }) => type !== 'reportFrames'),
+    commands: () => sent.filter((command) => command.type !== 'reportFrames' && !isSongCommand(command)),
+    songCommands: () => sent.filter(isSongCommand),
     frameReports: () => sent.filter((command) => command.type === 'reportFrames'),
     stateSubscriptions: () => stateListeners.length,
     sendState(changes = {}) {
@@ -106,6 +123,19 @@ export function frame(): void {
 export function elapse(secondCount: number): void {
   clock += secondCount;
   frame();
+}
+
+/** Adelanta el reloj de la canción, como al corregirlo con el del audio, sin que pase el tiempo. */
+export function correctClock(secondCount: number): void {
+  clockCorrection += secondCount;
+}
+
+/** La hora de la canción, en segundos. */
+export const songClock = () => clock + clockCorrection;
+
+/** Como al cambiar el retardo de la salida de audio. */
+export function setLead(secondCount: number): void {
+  lead = secondCount;
 }
 
 function stage(name: string): HTMLElement {
@@ -200,6 +230,29 @@ export function findButton(name: string): HTMLButtonElement | undefined {
   return [...root.querySelectorAll('button')].find(
     (button) => isVisible(button) && (button.getAttribute('aria-label') ?? textOf(button)) === name,
   );
+}
+
+/** El nombre con el que un lector de pantalla anuncia el control. */
+export function accessibleName(element: HTMLElement): string {
+  const label = element.getAttribute('aria-label');
+  if (label !== null) return label;
+  const labelledBy = element.getAttribute('aria-labelledby');
+  const source = labelledBy
+    ? document.getElementById(labelledBy)
+    : (element as HTMLInputElement | HTMLSelectElement).labels?.[0];
+  const copy = source?.cloneNode(true) as HTMLElement | undefined;
+  // Con el control dentro de su etiqueta, sus opciones no son parte del nombre.
+  copy?.querySelectorAll('select, input').forEach((control) => control.remove());
+  return (copy?.textContent ?? '').trim();
+}
+
+export const findVisible = <E extends HTMLElement>(selector: string, name: string): E[] =>
+  [...root.querySelectorAll<E>(selector)].filter((found) => isVisible(found) && accessibleName(found) === name);
+
+export function visible<E extends HTMLElement>(selector: string, name: string): E {
+  const found = findVisible<E>(selector, name);
+  if (found.length !== 1) throw new Error(`Se esperaba un "${name}" a la vista y hay ${found.length}`);
+  return found[0]!;
 }
 
 export function button(name: string): HTMLButtonElement {

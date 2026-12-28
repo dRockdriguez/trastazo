@@ -1,6 +1,9 @@
 #include "FakeHardware.h"
 
-// Lo demás de SoundController: respuestas a la página, volumen, panel, nivel y medidas.
+#include <algorithm>
+#include <cmath>
+
+// Lo demás de SoundController: respuestas a la página, canción, volúmenes, panel, nivel y medidas.
 namespace
 {
 using namespace trastazo;
@@ -12,20 +15,23 @@ const juce::String echo = "VST3:echo";
 class SoundControllerTests final : public juce::UnitTest
 {
 public:
-    SoundControllerTests() : juce::UnitTest ("SoundController: volumen, nivel y medidas", "trastazo") {}
+    SoundControllerTests() : juce::UnitTest (utf8 ("SoundController: canción, volúmenes, nivel y medidas"), "trastazo") {}
 
     void runTest() override
     {
         testAnswers();
         testVolumeAndPanel();
+        testSongOrders();
+        testSongVolumes();
         testLevel();
+        testAudioClock();
         testMeasurements();
     }
 
 private:
     void testAnswers()
     {
-        beginTest (utf8 ("Las órdenes responden con el estado aunque no cambie; volumen, panel e imágenes, no"));
+        beginTest (utf8 ("Las órdenes responden con el estado aunque no cambie; volúmenes, panel, imágenes y canción, no"));
         {
             FakeMac mac (*this);
             mac.openApp();
@@ -44,6 +50,13 @@ private:
             expect (! answers (SetVolume { 30 }), "setVolume");
             expect (! answers (SetTracksPanelOpen { false }), "setTracksPanelOpen");
             expect (! answers (ReportFrames { 60, 1000.0, 0 }), "reportFrames");
+            expect (! answers (bassAndDrums()), "loadSong");
+            expect (! answers (SetTransport { 0.0, true, 0.0, {}, std::nullopt, 1.0 }), "setTransport");
+            expect (! answers (SetMasterVolume { 30 }), "setMasterVolume");
+            expect (! answers (SetMetronomeVolume { 30 }), "setMetronomeVolume");
+            expect (! answers (SetMetronomeOn { false }), "setMetronomeOn");
+            expect (! answers (SetTrackVolume { 0, 30 }), "setTrackVolume");
+            expect (! answers (SetTrackEnabled { 0, false }), "setTrackEnabled");
         }
     }
 
@@ -111,8 +124,207 @@ private:
             mac.settingsFile.replaceWithText ("{ \"input\": ");
             mac.openApp();
             expectEquals (mac.notices(), juce::String ("chooseDevices"));
-            expectEquals (mac.state().volume, 50);
+            expectVolumes (mac, 50, 100, 50);
             expect (mac.state().tracksPanelOpen);
+        }
+    }
+
+    void testSongOrders()
+    {
+        beginTest (utf8 ("Cada orden de la canción llega al motor: cargar, reproducir, pausar, y volumen y casilla de cada pista"));
+        {
+            FakeMac mac (*this);
+            mac.saveUsb();
+            mac.openApp();
+            mac.send (bassAndDrums());
+            mac.expectSounds (0.0f);
+            playSong (mac);
+            mac.expectSounds (bass + drums);
+
+            mac.send (SetTrackVolume { 0, 50 });
+            mac.expectSounds (bass * 0.5f + drums);
+            mac.send (SetTrackEnabled { 0, false });
+            mac.expectSounds (drums);
+            mac.send (SetTrackEnabled { 0, true });
+            mac.expectSounds (bass * 0.5f + drums);
+            mac.send (SetTrackVolume { 0, 150 });
+            mac.expectSounds (bass + drums);
+            mac.send (SetTrackVolume { 0, -5 });
+            mac.expectSounds (drums);
+
+            sendTransport (mac, false);
+            mac.expectSounds (0.0f);
+            expect (mac.synths.problem.load() == nullptr, "Se usa mal un sintetizador");
+        }
+
+        beginTest (utf8 ("Se ignora una pista que no existe, también sin ninguna canción cargada"));
+        {
+            FakeMac mac (*this);
+            mac.saveUsb();
+            mac.openApp();
+            const auto sendToMissingTracks = [&mac]
+            {
+                for (const auto track : { -1, 2, 1000000 })
+                {
+                    mac.send (SetTrackVolume { track, 0 });
+                    mac.send (SetTrackEnabled { track, false });
+                }
+            };
+            sendToMissingTracks();
+            mac.expectSounds (0.0f);
+            mac.send (bassAndDrums());
+            sendToMissingTracks();
+            playSong (mac);
+            sendToMissingTracks();
+            mac.expectSounds (bass + drums);
+        }
+
+        beginTest (utf8 ("Otra partitura: todas sus pistas están activadas y al 100 %"));
+        {
+            FakeMac mac (*this);
+            mac.saveUsb();
+            mac.openApp();
+            mac.send (bassAndDrums());
+            mac.send (SetTrackVolume { 0, 30 });
+            mac.send (SetTrackEnabled { 1, false });
+            playSong (mac);
+            mac.expectSounds (bass * 0.3f);
+
+            mac.send (bassAndDrums());
+            mac.expectSounds (0.0f);
+            playSong (mac);
+            mac.expectSounds (bass + drums);
+        }
+
+        beginTest (utf8 ("El metrónomo empieza encendido y al 50 %, y se conserva apagado al cambiar de partitura"));
+        {
+            FakeMac mac (*this);
+            mac.saveUsb();
+            mac.openApp();
+            mac.send (onlyClicks());
+            playSong (mac);
+            const auto initial = clickPeak (mac);
+            expectGreaterThan (initial, 0.01f, "No suena al abrir la app");
+            mac.send (SetMetronomeVolume { 100 });
+            expectWithinAbsoluteError (clickPeak (mac), initial * 2.0f, initial * 0.02f);
+            mac.send (SetMetronomeVolume { 50 });
+            expectWithinAbsoluteError (clickPeak (mac), initial, initial * 0.02f);
+
+            mac.send (SetMetronomeOn { false });
+            expectEquals (clickPeak (mac), 0.0f, "Suena apagado");
+            mac.send (onlyClicks());
+            playSong (mac);
+            expectEquals (clickPeak (mac), 0.0f, "Se enciende con otra partitura");
+            mac.send (SetMetronomeOn { true });
+            expectWithinAbsoluteError (clickPeak (mac), initial, initial * 0.02f);
+        }
+    }
+
+    void testSongVolumes()
+    {
+        beginTest (utf8 ("El principal y el del metrónomo se ajustan al margen de 0 a 100, y el principal cambia todo lo que suena"));
+        {
+            FakeMac mac (*this);
+            mac.saveUsb();
+            mac.openApp();
+            expectVolumes (mac, 50, 100, 50);
+            mac.send (bassAndDrums());
+            playSong (mac);
+            mac.send (SetGuitarOn { true });
+            const auto all = bass + drums + 0.4f;
+            mac.expectSounds (all);
+
+            mac.send (SetMasterVolume { 50 });
+            expectVolumes (mac, 50, 50, 50);
+            mac.expectSounds (all * 0.5f);
+            mac.send (SetMasterVolume { -5 });
+            expectVolumes (mac, 50, 0, 50);
+            mac.expectSounds (0.0f);
+            mac.send (SetMasterVolume { 150 });
+            expectVolumes (mac, 50, 100, 50);
+            mac.expectSounds (all);
+
+            mac.send (SetMetronomeVolume { 150 });
+            expectVolumes (mac, 50, 100, 100);
+            mac.send (SetMetronomeVolume { -5 });
+            expectVolumes (mac, 50, 100, 0);
+        }
+
+        beginTest (utf8 ("Cada volumen se guarda medio segundo después de su cambio"));
+        {
+            const std::vector<std::pair<SoundCommand, int Settings::*>> volumes {
+                { SetVolume { 70 }, &Settings::volume },
+                { SetMasterVolume { 70 }, &Settings::masterVolume },
+                { SetMetronomeVolume { 70 }, &Settings::metronomeVolume }
+            };
+            for (const auto& [command, member] : volumes)
+            {
+                FakeMac mac (*this);
+                mac.openApp();
+                const auto before = mac.store.load().*member;
+                mac.send (command);
+                expectEquals (savedAt (mac, 0.48).*member, before, "Se guarda antes de tiempo");
+                expectEquals (savedAt (mac, 0.52).*member, 70, "No se guarda");
+            }
+        }
+
+        beginTest (utf8 ("Si se mueven varios volúmenes, se guardan medio segundo después del último cambio"));
+        {
+            FakeMac mac (*this);
+            mac.openApp();
+            const auto expectSaved = [this, &mac] (double seconds, int instrument, int master, int metronome)
+            {
+                const auto saved = savedAt (mac, seconds);
+                const auto when = "A los " + juce::String (seconds, 2);
+                expectEquals (saved.volume, instrument, when);
+                expectEquals (saved.masterVolume, master, when);
+                expectEquals (saved.metronomeVolume, metronome, when);
+            };
+            mac.send (SetMasterVolume { 70 });
+            expectSaved (0.3, 50, 100, 50);
+            mac.send (SetMetronomeVolume { 20 });
+            expectSaved (0.6, 50, 100, 50);
+            mac.send (SetVolume { 80 });
+            expectSaved (1.08, 50, 100, 50);
+            expectSaved (1.12, 80, 70, 20);
+        }
+
+        beginTest (utf8 ("Volver a abrirla: los tres volúmenes están y suenan como se dejaron, y el metrónomo, encendido"));
+        {
+            FakeMac mac (*this);
+            mac.saveUsb();
+            mac.openApp();
+            mac.send (onlyClicks());
+            playSong (mac);
+            const auto initial = clickPeak (mac);
+            mac.send (bassAndDrums());
+            mac.send (SetTrackVolume { 0, 30 });
+            mac.send (SetVolume { 80 });
+            mac.send (SetMasterVolume { 70 });
+            mac.send (SetMetronomeVolume { 20 });
+            mac.send (SetMetronomeOn { false });
+
+            mac.openApp();
+            expectVolumes (mac, 80, 70, 20);
+            mac.send (SetGuitarOn { true });
+            mac.expectSounds (0.8f * 0.8f * 0.7f);
+            mac.send (SetGuitarOn { false });
+
+            mac.send (onlyClicks());
+            playSong (mac);
+            // Del 50 al 20 % y, con el principal, al 70 % de eso.
+            expectWithinAbsoluteError (clickPeak (mac), initial * 0.4f * 0.7f, initial * 0.02f);
+            mac.send (bassAndDrums());
+            playSong (mac);
+            mac.expectSounds ((bass + drums) * 0.7f);
+        }
+
+        beginTest (utf8 ("Ajustes de la versión anterior: principal al 100, metrónomo al 50 e instrumento al 80"));
+        {
+            FakeMac mac (*this);
+            mac.settingsFile.replaceWithText (R"({ "version": 1, "volume": 80, "tracksPanelOpen": true })");
+            mac.openApp();
+            expectVolumes (mac, 80, 100, 50);
         }
     }
 
@@ -176,6 +388,48 @@ private:
             tick (mac);
             expectEquals (static_cast<int> (mac.levels.size()), 1, "Sigue mandando el nivel");
         }
+    }
+
+    void testAudioClock()
+    {
+        beginTest (utf8 ("El reloj se manda en cada tick, con y sin aparato, sin mandar el estado"));
+        {
+            FakeMac mac (*this);
+            mac.openApp();
+            mac.sent.clear();
+            mac.audioClock = 20.0;
+            expectClock (mac, 20.0, 0.0, false);
+            mac.audioClock = 20.06;
+            expectClock (mac, 20.06, 0.0, false);
+            expect (mac.sent.empty(), "El reloj provoca un estado");
+
+            // 441 muestras de latencia y un bloque de 64, a 44100 Hz.
+            const auto lead = 0.010 + 64.0 / 44100.0 + 0.030;
+            mac.chooseUsb();
+            mac.playBlock ({ 0.8f });
+            expectClock (mac, 20.06, lead, true);
+            mac.audioClock = 20.061;
+            expectClock (mac, 20.061, lead, true);
+
+            mac.devices.unplugInput (usb);
+            mac.devices.unplugOutput (usb);
+            mac.devices.changed();
+            mac.audioClock = 30.061;
+            expectClock (mac, 30.061, 0.0, false);
+        }
+    }
+
+    void expectClock (FakeMac& mac, double seconds, double lead, bool running)
+    {
+        mac.clocks.clear();
+        tick (mac);
+        expectEquals (static_cast<int> (mac.clocks.size()), 1, "Relojes por tick");
+        if (mac.clocks.empty())
+            return;
+
+        expectWithinAbsoluteError (mac.clocks.back().seconds, seconds, 1.0e-6);
+        expectWithinAbsoluteError (mac.clocks.back().lead, lead, 1.0e-6);
+        expect (mac.clocks.back().running == running, "El reloj no dice bien si hay una salida abierta");
     }
 
     void testMeasurements()
@@ -261,6 +515,68 @@ private:
                     expect (! hasNumber (text, number), juce::String ("Sobra ") + number + " en: " + text);
             }
         }
+    }
+
+    // Lo que da cada pista de bassAndDrums en la salida, ya mezclada.
+    static constexpr float bass = 0.25f;
+    static constexpr float drums = 0.125f;
+
+    static LoadSong bassAndDrums()
+    {
+        return { 24.0, { { 33, false, 1.0, { { 0.0, 20.0, 64, 100 } } }, { 0, true, 1.0, { { 0.0, 20.0, 63, 100 } } } }, {} };
+    }
+
+    static LoadSong onlyClicks()
+    {
+        LoadSong song { 24.0, {}, {} };
+        for (int i = 0; i < 48; ++i)
+            song.clicks.push_back ({ i * 0.5, true });
+        return song;
+    }
+
+    // Manda la orden como la página: para la hora del último reloj más la antelación.
+    static void sendTransport (FakeMac& mac, bool playing)
+    {
+        mac.clocks.clear();
+        mac.controller->tick();
+        const auto clock = mac.clocks.empty() ? AudioClockState {} : mac.clocks.back();
+        mac.send (SetTransport { clock.seconds + clock.lead, playing, 0.0, {}, std::nullopt, 1.0 });
+    }
+
+    static void playSong (FakeMac& mac)
+    {
+        sendTransport (mac, true);
+        mac.play ({});
+    }
+
+    // El máximo en algo más de medio segundo, cuando ya se ha asentado el último cambio.
+    static float clickPeak (FakeMac& mac)
+    {
+        mac.play ({});
+        float peak = 0.0f;
+        for (int i = 0; i < 400; ++i)
+        {
+            const auto [left, right] = mac.outputBlock ({});
+            for (const auto sample : left)
+                peak = std::max (peak, std::abs (sample));
+        }
+        return peak;
+    }
+
+    void expectVolumes (FakeMac& mac, int instrument, int master, int metronome)
+    {
+        const auto state = mac.state();
+        expectEquals (state.volume, instrument, "Instrumento");
+        expectEquals (state.masterVolume, master, "Principal");
+        expectEquals (state.metronomeVolume, metronome, utf8 ("Metrónomo"));
+    }
+
+    // Lo que hay en el disco tras el tick de ese momento, desde que se abrió la app.
+    static Settings savedAt (FakeMac& mac, double seconds)
+    {
+        mac.now = 1000.0 + seconds;
+        mac.controller->tick();
+        return mac.store.load();
     }
 
     static void measuringApp (FakeMac& mac)
