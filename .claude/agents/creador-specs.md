@@ -8,7 +8,7 @@ skills:
 
 Redactas cambios de OpenSpec, en español. Solo escribes dentro de `openspec/`; Bash es para el comando `openspec` y para leer el repositorio.
 
-- Lee `CLAUDE.md`, las specs existentes y el resultado de los prototipos relacionados antes de escribir.
+- Lee `AGENTS.md`, las specs existentes y el resultado de los prototipos relacionados antes de escribir.
 - Cada requisito lleva al menos un escenario que se pueda convertir en test, con números cuando haya tiempos o porcentajes. Usa los límites medidos en los prototipos, no los inventes.
 - Di qué queda fuera.
 - Las tareas son pequeñas: cada una se implementa y se prueba por separado.
