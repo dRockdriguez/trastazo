@@ -79,7 +79,7 @@ bool SoundController::apply (const SetOutput& command)
 
 bool SoundController::apply (const SetGuitarOn& command)
 {
-    if (devices.isOpen())
+    if (devices.canListen())
     {
         setGuitarOn (command.on);
         if (command.on)
@@ -139,10 +139,10 @@ void SoundController::tick()
         onAudioClock (engine.clockState());
 
     // Al cerrarse la entrada se manda un último 0.
-    const auto isOpen = devices.isOpen();
+    const auto hasInput = devices.canListen();
     const auto peak = engine.takeInputPeak();
-    if ((std::exchange (isSendingLevel, isOpen) || isOpen) && onInputLevel)
-        onInputLevel (isOpen ? peak : 0.0f);
+    if ((std::exchange (isSendingLevel, hasInput) || hasInput) && onInputLevel)
+        onInputLevel (hasInput ? peak : 0.0f);
 
     if (volumeChangedAt.has_value() && secondsNow() - *volumeChangedAt >= volumeSaveDelaySeconds)
         save();
@@ -155,7 +155,7 @@ SoundState SoundController::state() const
     current.output = devices.outputChoice();
     current.plugins = plugins.options();
     current.plugin = plugins.choice();
-    current.canListen = devices.isOpen();
+    current.canListen = devices.canListen();
     current.guitarOn = engine.isListening();
     current.volume = settings.volume;
     current.tracksPanelOpen = settings.tracksPanelOpen;

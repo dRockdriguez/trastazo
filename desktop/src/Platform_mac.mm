@@ -122,7 +122,7 @@ OutputDevice describeOutput (const juce::String& name)
 // en marcha. Aquí se escucha directamente el aviso de CoreAudio.
 struct OverloadCounter::Listeners
 {
-    Listeners (const juce::String& input, const juce::String& output)
+    Listeners (const std::optional<juce::String>& input, const juce::String& output)
     {
         // JUCE junta la entrada y la salida en un aparato privado, y el aviso llega a ese.
         const auto joined = findJuceDevice();
@@ -130,8 +130,8 @@ struct OverloadCounter::Listeners
             listenTo (joined);
         else
         {
-            const auto inputDevice = findDevice (input, kAudioObjectPropertyScopeInput);
             const auto outputDevice = findDevice (output, kAudioObjectPropertyScopeOutput);
+            const auto inputDevice = input.has_value() ? findDevice (*input, kAudioObjectPropertyScopeInput) : outputDevice;
             listenTo (outputDevice);
             if (inputDevice != outputDevice)
                 listenTo (inputDevice);
@@ -171,7 +171,7 @@ struct OverloadCounter::Listeners
     std::atomic<int> overloads { 0 };
 };
 
-OverloadCounter::OverloadCounter (const juce::String& input, const juce::String& output)
+OverloadCounter::OverloadCounter (const std::optional<juce::String>& input, const juce::String& output)
     : listeners (std::make_unique<Listeners> (input, output))
 {
 }

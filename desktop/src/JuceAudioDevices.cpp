@@ -71,22 +71,24 @@ std::vector<OutputDevice> JuceAudioDevices::outputs()
     return list;
 }
 
-std::optional<AudioDevices::Side> JuceAudioDevices::open (const juce::String& input, int channel, const juce::String& output)
+std::optional<AudioDevices::Side> JuceAudioDevices::open (std::optional<SavedInput> input, const juce::String& output)
 {
     close();
-    if (isSilent)
-        return Side::input;
-    if (type == nullptr || ! type->getDeviceNames (true).contains (input))
+    if (silentSide == Side::output || type == nullptr)
+        return Side::output;
+    if (input.has_value() && (silentSide == Side::input || ! type->getDeviceNames (true).contains (input->device)))
         return Side::input;
     if (! type->getDeviceNames (false).contains (output))
         return Side::output;
 
-    device.reset (type->createDevice (output, input));
+    hasInput = input.has_value();
+    device.reset (type->createDevice (output, hasInput ? input->device : juce::String()));
     if (device == nullptr)
-        return Side::input;
+        return hasInput ? Side::input : Side::output;
 
     juce::BigInteger inputChannels, outputChannels;
-    inputChannels.setBit (channel);
+    if (hasInput)
+        inputChannels.setBit (input->channel);
     outputChannels.setRange (0, juce::jlimit (1, 2, device->getOutputChannelNames().size()), true);
 
     if (device->open (inputChannels, outputChannels, chooseSampleRate (*device),
@@ -96,10 +98,10 @@ std::optional<AudioDevices::Side> JuceAudioDevices::open (const juce::String& in
     if (! device->isPlaying())
     {
         close();
-        return canOpenAlone (output) ? Side::input : Side::output;
+        return hasInput && canOpenAlone (output) ? Side::input : Side::output;
     }
 
-    overloads = std::make_unique<platform::OverloadCounter> (input, output);
+    overloads = std::make_unique<platform::OverloadCounter> (hasInput ? std::optional (input->device) : std::nullopt, output);
     lastBlockCount = blockCountAtOpen = engine.receivedBlocks();
     checksSinceOpen = 0;
     stalled = false;
@@ -157,7 +159,8 @@ void JuceAudioDevices::timerCallback()
         return;
 
     stopTimer();
-    const juce::ScopedValueSetter<bool> scoped (isSilent, ! hasStarted);
+    const auto side = hasInput ? Side::input : Side::output;
+    const juce::ScopedValueSetter<std::optional<Side>> scoped (silentSide, hasStarted ? std::nullopt : std::optional (side));
     if (onChange)
         onChange();
 }

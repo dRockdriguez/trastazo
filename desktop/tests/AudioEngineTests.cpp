@@ -352,6 +352,15 @@ private:
             expectEquals (engine.takeInputPeak(), 0.0f);
         }
 
+        beginTest (utf8 ("Sin canales de entrada, el nivel es 0 y no el de lo último que se tocó"));
+        {
+            AudioEngine engine;
+            engine.prepare (sampleRate, blockSize);
+            processBlock (engine, 0.8f);
+            processBlock (engine, Channels {});
+            expectEquals (engine.takeInputPeak(), 0.0f);
+        }
+
         beginTest (utf8 ("Cuenta todos los bloques que llegan, para saber si la interfaz se ha parado"));
         {
             AudioEngine engine;

@@ -28,12 +28,14 @@ inline juce::MemoryBlock toSound (const juce::String& text) { return { text.toRa
 //==============================================================================
 struct OpenedDevices
 {
-    juce::String input;
+    juce::String input; // vacío si se ha abierto solo la salida
     int channel = 0;
     juce::String output;
 
     bool operator== (const OpenedDevices&) const = default;
 };
+
+inline OpenedDevices onlyOutput (const juce::String& output) { return { {}, 0, output }; }
 
 class FakeDevices final : public AudioDevices
 {
@@ -41,18 +43,22 @@ public:
     std::vector<InputDevice> inputs() override { return connectedInputs; }
     std::vector<OutputDevice> outputs() override { return connectedOutputs; }
 
-    std::optional<Side> open (const juce::String& input, int channel, const juce::String& output) override
+    std::optional<Side> open (std::optional<SavedInput> input, const juce::String& output) override
     {
         close();
-        attempts.push_back ({ input, channel, output });
+        attempts.push_back (input.has_value() ? OpenedDevices { input->device, input->channel, output } : onlyOutput (output));
 
-        if (! has (connectedInputs, input) || input == failingInput)
+        // El tope evita que un fallo deje los tests colgados.
+        if (changesWhileOpening && attempts.size() < 50)
+            changed();
+
+        if (input.has_value() && (! has (connectedInputs, input->device) || input->device == failingInput))
             return Side::input;
         if (! has (connectedOutputs, output) || output == failingOutput)
             return Side::output;
 
         current = attempts.back();
-        stopped = false;
+        stopped = output == dyingOutput || (input.has_value() && input->device == dyingInput);
         xRuns = 0;
         block = chooseBlockSize (supportedBlocks);
         FakeAudioDevice device (44100.0, block, outputLatency);
@@ -78,6 +84,10 @@ public:
     std::vector<OutputDevice> connectedOutputs { { usb, false }, { speakers, true }, { headphones, false } };
     std::vector<int> supportedBlocks { 32, 64, 128 };
     juce::String failingInput, failingOutput;
+    /** Se abren sin error, pero se paran enseguida. */
+    juce::String dyingInput, dyingOutput;
+    /** Avisa de un cambio cada vez que se abre algo, como hacen algunos aparatos. */
+    bool changesWhileOpening = false;
 
     AudioEngine* engine = nullptr;
     std::vector<OpenedDevices> attempts;
@@ -452,7 +462,7 @@ public:
         std::vector<float> left (samples), right (samples);
         const float* const inputs[] { guitar.data() };
         float* const outputs[] { left.data(), right.data() };
-        engine->audioDeviceIOCallbackWithContext (inputs, 1, outputs, 2, devices.block, {});
+        engine->audioDeviceIOCallbackWithContext (inputs, devices.current->input.isEmpty() ? 0 : 1, outputs, 2, devices.block, {});
         return { left.back(), right.back() };
     }
 
@@ -466,8 +476,26 @@ public:
     void expectOpened (const OpenedDevices& expected)
     {
         test.expect (devices.current == expected, "Abierto: " + (devices.current.has_value()
-            ? devices.current->input + " / " + juce::String (devices.current->channel) + " / " + devices.current->output
+            ? (devices.current->input.isEmpty() ? juce::String ("sin entrada") : devices.current->input) + " / " + juce::String (devices.current->channel) + " / " + devices.current->output
             : juce::String ("nada")));
+    }
+
+    // Lo que se oye es solo la canción: hay salida, pero la guitarra no se puede encender.
+    void expectOnlyOutput (const juce::String& output)
+    {
+        expectOpened (onlyOutput (output));
+        send (SetGuitarOn { true });
+        test.expect (! state().canListen, "Deja escuchar la guitarra sin entrada");
+        test.expect (! state().guitarOn, "Enciende la guitarra sin entrada");
+        expectSounds (0.0f);
+
+        clocks.clear();
+        levels.clear();
+        controller->tick(); // puede mandar el último 0
+        test.expect (! clocks.empty() && clocks.back().running, "El reloj no va con la salida");
+        levels.clear();
+        controller->tick();
+        test.expect (levels.empty(), "Manda el nivel sin entrada");
     }
 
     void expectPlugin (const std::optional<juce::String>& selected, PluginStatus status)

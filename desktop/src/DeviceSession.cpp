@@ -92,38 +92,57 @@ void DeviceSession::openOrClose()
         close();
     }
 
-    if (selectedInput() == nullptr || selectedOutput() == nullptr)
+    if (selectedOutput() == nullptr)
     {
         failedSide.reset();
         close();
         return;
     }
 
-    if (opened && devices.isRunning())
+    const auto hasInput = selectedInput() != nullptr;
+    if (! hasInput && failedSide == AudioDevices::Side::input)
+        failedSide.reset();
+
+    if (failedSide == AudioDevices::Side::output)
+        return;
+
+    // Si responde en el momento, se abren las dos de una vez.
+    if (hasInput && ! permissionGranted.value_or (false))
+        askPermission();
+
+    const auto withInput = hasInput && permissionGranted.value_or (false) && ! failedSide.has_value();
+    if (opened && inputOpened == withInput && devices.isRunning())
         return;
 
     close();
-    if (failedSide.has_value())
-        return;
-
-    if (permissionGranted.value_or (false))
-        open();
-    else
-        askPermission();
+    open (withInput);
 }
 
-void DeviceSession::open()
+void DeviceSession::open (bool withInput)
 {
-    failedSide = devices.open (settings.input->device, settings.input->channel, *settings.output);
+    auto failed = tryToOpen (withInput);
+    inputOpened = withInput && ! failed.has_value();
 
-    // Si se ha parado nada más abrirse no se insiste, para no abrirlo sin fin.
-    if (! failedSide.has_value() && ! devices.isRunning())
+    if (failed == AudioDevices::Side::input)
     {
-        devices.close();
-        failedSide = AudioDevices::Side::input;
+        failedSide = failed;
+        failed = tryToOpen (false);
     }
 
-    opened = ! failedSide.has_value();
+    opened = ! failed.has_value();
+    if (! opened)
+        failedSide = failed;
+}
+
+std::optional<AudioDevices::Side> DeviceSession::tryToOpen (bool withInput)
+{
+    const auto failed = devices.open (withInput ? settings.input : std::nullopt, *settings.output);
+    if (failed.has_value() || devices.isRunning())
+        return failed;
+
+    // Si se ha parado nada más abrirse no se insiste, para no abrirlo sin fin.
+    devices.close();
+    return withInput ? AudioDevices::Side::input : AudioDevices::Side::output;
 }
 
 void DeviceSession::close()
@@ -209,8 +228,12 @@ void DeviceSession::addNotices (std::vector<Notice>& notices) const
     const auto* input = selectedInput();
     const auto* output = selectedOutput();
 
-    if (! settings.input.has_value() || ! settings.output.has_value())
+    if (! settings.input.has_value() && ! settings.output.has_value())
         notices.push_back ({ NoticeCode::chooseDevices, {} });
+    else if (! settings.input.has_value())
+        notices.push_back ({ NoticeCode::chooseInput, {} });
+    else if (! settings.output.has_value())
+        notices.push_back ({ NoticeCode::chooseOutput, {} });
     if (permissionGranted == false)
         notices.push_back ({ NoticeCode::permissionDenied, {} });
     if (settings.input.has_value() && input == nullptr)

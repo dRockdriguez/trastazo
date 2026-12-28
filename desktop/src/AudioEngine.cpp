@@ -152,7 +152,10 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
         juce::FloatVectorOperations::clear (outputs[channel], numSamples);
 
     if (numInputs == 0)
+    {
+        inputPeak = 0.0f;
         return;
+    }
 
     const auto* guitar = inputs[0];
     updateInputPeak (guitar, numSamples);

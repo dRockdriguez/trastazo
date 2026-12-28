@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 
+#include "SettingsStore.h"
 #include "SoundProtocol.h"
 
 // Lo que SoundController necesita del ordenador. Los tests ponen el suyo.
@@ -38,10 +39,10 @@ public:
 
     enum class Side { input, output };
     /**
-        Abre los dos aparatos en lugar de los que hubiera. Si falla devuelve cuál no se ha podido
-        abrir, y no queda ninguno abierto.
+        Abre los dos aparatos, o solo la salida si no se da entrada, en lugar de lo que hubiera.
+        Si falla devuelve cuál no se ha podido abrir, y no queda ninguno abierto.
     */
-    virtual std::optional<Side> open (const juce::String& input, int channel, const juce::String& output) = 0;
+    virtual std::optional<Side> open (std::optional<SavedInput> input, const juce::String& output) = 0;
     virtual void close() = 0;
 
     /** Falso si no hay nada abierto o si lo abierto se ha parado, por ejemplo al desenchufarlo. */
