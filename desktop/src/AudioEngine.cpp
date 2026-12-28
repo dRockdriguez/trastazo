@@ -29,6 +29,15 @@ bool chooseLayout (juce::AudioProcessor& processor)
 
     return false;
 }
+
+class SilentSynth final : public SongSynth
+{
+    void prepare (double, int, int, bool) override {}
+    void noteOn (int, int) override {}
+    void noteOff (int) override {}
+    void silence() override {}
+    void addTo (juce::AudioBuffer<float>&, int, int) override {}
+};
 }
 
 struct AudioEngine::Plugin
@@ -83,10 +92,15 @@ struct AudioEngine::Plugin
     juce::MidiBuffer midi;
 };
 
-AudioEngine::AudioEngine (std::function<double()> clockToUse) : clock (std::move (clockToUse)), audioClock (clock) {}
+AudioEngine::AudioEngine (std::function<double()> clockToUse, SongPlayer::SynthFactory createSynth)
+    : clock (std::move (clockToUse)), audioClock (clock), songPlayer (std::move (createSynth))
+{
+}
+
 AudioEngine::~AudioEngine() = default;
 
 double AudioEngine::systemClock() { return juce::Time::getMillisecondCounterHiRes() * 0.001; }
+std::unique_ptr<SongSynth> AudioEngine::createSilentSynth() { return std::make_unique<SilentSynth>(); }
 
 void AudioEngine::prepare (double newSampleRate, int newMaximumBlock)
 {
@@ -98,6 +112,16 @@ void AudioEngine::prepare (double newSampleRate, int newMaximumBlock)
     // Desde aquí el callback no usa el plugin: se puede preparar sin el cerrojo.
     if (plugin != nullptr)
         plugin->prepare (newSampleRate, newMaximumBlock);
+
+    songPlayer.prepare (newSampleRate, newMaximumBlock);
+    juce::AudioBuffer<float> newMix (2, newMaximumBlock);
+    {
+        const juce::SpinLock::ScopedLockType scoped (mixLock);
+        std::swap (mix, newMix);
+        mixRate = newSampleRate;
+        masterGain.reset (newSampleRate, rampSeconds);
+        masterGain.setCurrentAndTargetValue (masterVolume);
+    }
 
     const juce::SpinLock::ScopedLockType scoped (lock);
     gain.reset (newSampleRate, rampSeconds);
@@ -144,29 +168,30 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
                                                     const juce::AudioIODeviceCallbackContext&)
 {
     const juce::ScopedNoDenormals noDenormals;
-    audioClock.beginBlock (numSamples);
+    const auto blockTime = audioClock.beginBlock (numSamples);
     const auto start = clock();
     ++blockCount;
 
     for (int channel = 0; channel < numOutputs; ++channel)
         juce::FloatVectorOperations::clear (outputs[channel], numSamples);
 
-    if (numInputs == 0)
-    {
+    const auto* guitar = numInputs > 0 ? inputs[0] : nullptr;
+    if (guitar != nullptr)
+        updateInputPeak (guitar, numSamples);
+    else
         inputPeak = 0.0f;
-        return;
-    }
 
-    const auto* guitar = inputs[0];
-    updateInputPeak (guitar, numSamples);
-
-    const juce::SpinLock::ScopedTryLockType scoped (lock);
-    if (! scoped.isLocked() || numSamples > maximumBlock)
+    const juce::SpinLock::ScopedTryLockType scoped (mixLock);
+    if (! scoped.isLocked() || numSamples > mix.getNumSamples())
         return;
 
-    render (guitar, outputs, numOutputs, numSamples);
+    mix.clear (0, numSamples);
+    songPlayer.addTo (mix, numSamples, blockTime);
+    if (guitar != nullptr)
+        addInstrument (guitar, numSamples);
+    writeOutput (outputs, numOutputs, numSamples);
 
-    if (listening && clock() - start > numSamples / sampleRate)
+    if (listening && clock() - start > numSamples / mixRate)
         ++lateBlockCount;
 }
 
@@ -179,8 +204,12 @@ void AudioEngine::updateInputPeak (const float* guitar, int numSamples)
     inputPeak = juce::jmax (inputPeak.load(), peak);
 }
 
-void AudioEngine::render (const float* guitar, float* const* outputs, int numOutputs, int numSamples)
+void AudioEngine::addInstrument (const float* guitar, int numSamples)
 {
+    const juce::SpinLock::ScopedTryLockType scoped (lock);
+    if (! scoped.isLocked() || numSamples > maximumBlock)
+        return;
+
     const float* sources[] { guitar, guitar };
 
     // También con la guitarra apagada: así, al encenderla, no sale el eco que el
@@ -199,12 +228,32 @@ void AudioEngine::render (const float* guitar, float* const* outputs, int numOut
     if (! gain.isSmoothing() && ! (gain.getTargetValue() > 0.0f))
         return;
 
-    const auto usedOutputs = juce::jmin (2, numOutputs);
     for (int i = 0; i < numSamples; ++i)
     {
         const auto currentGain = gain.getNextValue();
-        for (int side = 0; side < usedOutputs; ++side)
-            outputs[side][i] = juce::jlimit (-1.0f, 1.0f, sources[side][i] * currentGain);
+        for (int side = 0; side < 2; ++side)
+            mix.addSample (side, i, sources[side][i] * currentGain);
+    }
+}
+
+void AudioEngine::writeOutput (float* const* outputs, int numOutputs, int numSamples)
+{
+    masterGain.setTargetValue (masterVolume);
+    const auto* left = mix.getReadPointer (0);
+    const auto* right = mix.getReadPointer (1);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const auto currentGain = masterGain.getNextValue();
+        if (numOutputs == 1)
+        {
+            outputs[0][i] = juce::jlimit (-1.0f, 1.0f, 0.5f * (left[i] + right[i]) * currentGain);
+        }
+        else if (numOutputs > 1)
+        {
+            outputs[0][i] = juce::jlimit (-1.0f, 1.0f, left[i] * currentGain);
+            outputs[1][i] = juce::jlimit (-1.0f, 1.0f, right[i] * currentGain);
+        }
     }
 }
 }

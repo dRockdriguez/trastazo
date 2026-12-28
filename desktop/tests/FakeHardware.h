@@ -2,11 +2,13 @@
 
 #include "AudioEngine.h"
 #include "FakeAudioDevice.h"
+#include "FakeSynth.h"
 #include "Hardware.h"
 #include "SettingsStore.h"
 #include "SoundController.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -360,7 +362,7 @@ public:
         sent.clear();
         levels.clear();
         clocks.clear();
-        engine = std::make_unique<AudioEngine> ([this] { return audioClock += audioCost; });
+        engine = std::make_unique<AudioEngine> ([this] { return audioClock += audioCost; }, synths.factory());
         devices.engine = engine.get();
         controller = std::make_unique<SoundController> (SoundController::Dependencies {
             devices, plugins, permission, store, *engine, [this] { return now; } });
@@ -393,12 +395,14 @@ public:
 
     void send (const SoundCommand& command) { controller->handle (command); }
 
-    // El estado, comprobando que la página ha recibido lo mismo. El volumen y el panel no se mandan al cambiar.
+    // El estado, comprobando que la página ha recibido lo mismo. Los volúmenes y el panel no se mandan al cambiar.
     SoundState state()
     {
         const auto comparable = [] (SoundState value)
         {
             value.volume = 0;
+            value.masterVolume = 0;
+            value.metronomeVolume = 0;
             value.tracksPanelOpen = true;
             return juce::JSON::toString (toVar (value));
         };
@@ -453,8 +457,15 @@ public:
 
     std::pair<float, float> playBlock (const std::vector<float>& channels)
     {
+        const auto [left, right] = outputBlock (channels);
+        return left.empty() ? std::pair (0.0f, 0.0f) : std::pair (left.back(), right.back());
+    }
+
+    // Todas las muestras de un bloque, por cada lado. Vacío si no hay nada abierto.
+    std::array<std::vector<float>, 2> outputBlock (const std::vector<float>& channels)
+    {
         if (! devices.current.has_value())
-            return { 0.0f, 0.0f };
+            return {};
 
         const auto channel = static_cast<size_t> (devices.current->channel);
         const auto samples = static_cast<size_t> (devices.block);
@@ -463,7 +474,7 @@ public:
         const float* const inputs[] { guitar.data() };
         float* const outputs[] { left.data(), right.data() };
         engine->audioDeviceIOCallbackWithContext (inputs, devices.current->input.isEmpty() ? 0 : 1, outputs, 2, devices.block, {});
-        return { left.back(), right.back() };
+        return { left, right };
     }
 
     void expectSounds (float level, const std::vector<float>& channels = { 0.8f })
@@ -519,6 +530,7 @@ public:
     /** La hora que ve el motor. */
     double audioClock = 0.0;
 
+    FakeSynths synths; // antes que el motor: tiene que durar más
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<SoundController> controller;
     std::vector<SoundState> sent;

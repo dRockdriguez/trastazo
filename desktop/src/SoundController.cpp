@@ -8,6 +8,8 @@ namespace
 {
 constexpr double volumeSaveDelaySeconds = 0.5;
 
+float toGain (int percentage) { return static_cast<float> (juce::jlimit (0, 100, percentage)) / 100.0f; }
+
 juce::String nameOf (const DeviceChoice& choice)
 {
     return choice.selected.has_value() ? choice.selected->name : juce::String();
@@ -38,7 +40,7 @@ SoundController::~SoundController()
 void SoundController::start()
 {
     const juce::ScopedValueSetter<bool> scoped (willPublish, true);
-    applyVolume();
+    applyVolumes();
     plugins.start();
     devices.start();
 }
@@ -90,9 +92,7 @@ bool SoundController::apply (const SetGuitarOn& command)
 
 bool SoundController::apply (const SetVolume& command)
 {
-    settings.volume = juce::jlimit (0, 100, command.volume);
-    applyVolume();
-    volumeChangedAt = secondsNow();
+    changeVolume (settings.volume, command.volume);
     return false;
 }
 
@@ -125,13 +125,47 @@ bool SoundController::apply (const ReportFrames& command)
 }
 
 // Aún no hacen nada: falta el motor de la canción.
-bool SoundController::apply (const LoadSong&) { return false; }
-bool SoundController::apply (const SetTransport&) { return false; }
-bool SoundController::apply (const SetMasterVolume&) { return false; }
-bool SoundController::apply (const SetMetronomeVolume&) { return false; }
-bool SoundController::apply (const SetMetronomeOn&) { return false; }
-bool SoundController::apply (const SetTrackVolume&) { return false; }
-bool SoundController::apply (const SetTrackEnabled&) { return false; }
+bool SoundController::apply (const LoadSong& command)
+{
+    engine.song().load (command);
+    return false;
+}
+
+bool SoundController::apply (const SetTransport& command)
+{
+    engine.song().send (command);
+    return false;
+}
+
+bool SoundController::apply (const SetMasterVolume& command)
+{
+    changeVolume (settings.masterVolume, command.volume);
+    return false;
+}
+
+bool SoundController::apply (const SetMetronomeVolume& command)
+{
+    changeVolume (settings.metronomeVolume, command.volume);
+    return false;
+}
+
+bool SoundController::apply (const SetMetronomeOn& command)
+{
+    engine.song().setMetronomeOn (command.on);
+    return false;
+}
+
+bool SoundController::apply (const SetTrackVolume& command)
+{
+    engine.song().setTrackVolume (command.track, toGain (command.volume));
+    return false;
+}
+
+bool SoundController::apply (const SetTrackEnabled& command)
+{
+    engine.song().setTrackEnabled (command.track, command.on);
+    return false;
+}
 
 void SoundController::tick()
 {
@@ -158,6 +192,8 @@ SoundState SoundController::state() const
     current.canListen = devices.canListen();
     current.guitarOn = engine.isListening();
     current.volume = settings.volume;
+    current.masterVolume = settings.masterVolume;
+    current.metronomeVolume = settings.metronomeVolume;
     current.tracksPanelOpen = settings.tracksPanelOpen;
     devices.addNotices (current.notices);
     plugins.addNotices (current.notices);
@@ -190,7 +226,19 @@ void SoundController::setGuitarOn (bool on)
         measurements.stopCountingCuts();
 }
 
-void SoundController::applyVolume() { engine.setVolume (static_cast<float> (settings.volume) / 100.0f); }
+void SoundController::changeVolume (int& setting, int newVolume)
+{
+    setting = juce::jlimit (0, 100, newVolume);
+    applyVolumes();
+    volumeChangedAt = secondsNow();
+}
+
+void SoundController::applyVolumes()
+{
+    engine.setVolume (toGain (settings.volume));
+    engine.setMasterVolume (toGain (settings.masterVolume));
+    engine.song().setMetronomeVolume (toGain (settings.metronomeVolume));
+}
 
 void SoundController::save()
 {

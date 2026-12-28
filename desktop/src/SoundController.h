@@ -66,7 +66,9 @@ private:
 
     void useChosenDevices();
     void setGuitarOn (bool);
-    void applyVolume();
+    /** `setting` es uno de los volúmenes de los ajustes, de 0 a 100. */
+    void changeVolume (int& setting, int newVolume);
+    void applyVolumes();
     void save();
     void publish();
 
@@ -79,7 +81,7 @@ private:
     DeviceSession devices;
     PluginSession plugins;
 
-    /** Sin valor si el volumen ya está guardado. */
+    /** Sin valor si los volúmenes ya están guardados. */
     std::optional<double> volumeChangedAt;
     bool isSendingLevel = false;
     /** Se está atendiendo una orden: el estado se manda una vez, al terminar. */

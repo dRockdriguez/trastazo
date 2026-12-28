@@ -41,6 +41,12 @@ std::optional<SavedInput> readInput (const juce::var& value)
     return SavedInput { *device, *channel };
 }
 
+std::optional<int> readVolume (const juce::var& value)
+{
+    const auto volume = readNumber (value);
+    return volume.has_value() ? std::optional (juce::roundToInt (juce::jlimit (0.0, 100.0, *volume))) : std::nullopt;
+}
+
 std::optional<PendingPlugin> readPendingPlugin (const juce::var& value)
 {
     const auto id = readString (value["id"]);
@@ -77,8 +83,9 @@ Settings SettingsStore::load() const
 
     settings.pluginBlocked = readBool (json["pluginBlocked"]).value_or (false);
 
-    if (const auto volume = readNumber (json["volume"]))
-        settings.volume = juce::roundToInt (juce::jlimit (0.0, 100.0, *volume));
+    settings.volume = readVolume (json["volume"]).value_or (settings.volume);
+    settings.masterVolume = readVolume (json["masterVolume"]).value_or (settings.masterVolume);
+    settings.metronomeVolume = readVolume (json["metronomeVolume"]).value_or (settings.metronomeVolume);
 
     settings.tracksPanelOpen = readBool (json["tracksPanelOpen"]).value_or (settings.tracksPanelOpen);
     return settings;
@@ -93,6 +100,8 @@ bool SettingsStore::save (const Settings& settings) const
                                     { "pendingPlugin", toVar (settings.pendingPlugin) },
                                     { "pluginBlocked", settings.pluginBlocked },
                                     { "volume", settings.volume },
+                                    { "masterVolume", settings.masterVolume },
+                                    { "metronomeVolume", settings.metronomeVolume },
                                     { "tracksPanelOpen", settings.tracksPanelOpen } });
 
     if (file.getParentDirectory().createDirectory().failed())
