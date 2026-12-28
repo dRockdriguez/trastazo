@@ -15,6 +15,7 @@ Diseño técnico: https://claude.ai/artifact/G8XXGVp2p814TREX72LeEL
 
 - App propia desde cero. feedBack es solo referencia de producto: no se copia su código (AGPL).
 - Motor de audio en C++ con JUCE e interfaz en TypeScript.
+- La interfaz se muestra en la ventana web de JUCE, sin Electron. Medido en `prototipos/003-autopista-mac`.
 - El detector analiza la señal limpia y comprueba las notas que pide la partitura; no transcribe.
 - El reloj es la posición del audio. Se puntúa el instante del ataque, no el momento en que se reconoce la nota.
 - Mac primero es una suposición, pendiente de que David la confirme.
