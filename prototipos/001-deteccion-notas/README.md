@@ -21,7 +21,7 @@ Los límites de aceptaciones falsas son necesarios: un detector que siempre dije
 
 ## Cómo funciona
 
-`detector.py` busca el ataque y analiza los 120 ms siguientes (150 ms en bajo). En las notas sueltas mira si la onda se repite con el periodo esperado y descarta la octava. En los acordes reparte el espectro entre notas y mira cuánto corresponde a las pedidas.
+`detector.py` busca los ataques cercanos al momento esperado y analiza lo que suena después de cada uno: 120 ms en guitarra, 150 ms en bajo y 160 ms en acordes. En las notas sueltas mira si la onda se repite con el periodo esperado y descarta la octava. En los acordes reparte el espectro entre notas y mira cuánto corresponde a las pedidas.
 
 ```bash
 uv sync
@@ -34,26 +34,54 @@ uv run python evaluar.py --sintetico cuerda --primera 100
 
 ## Resultado
 
-**Provisional: faltan las grabaciones de David, que son las que deciden.**
+**Cumple los límites con las grabaciones de David** (28 de diciembre de 2026, 8 tomas en MP3 a 256 kbps), después de corregir el detector con esas mismas grabaciones.
 
-Audio artificial, 5 versiones de cada toma. `cuerda` es una cuerda simulada; `muestras` monta las tomas con notas sueltas grabadas de instrumentos eléctricos.
+| Medida | Límite | Primera pasada | Corregido | Casos |
+| --- | --- | --- | --- | --- |
+| Notas sueltas reconocidas | ≥ 95 % | 92,4 % | 97,1 % | 170 |
+| Acordes reconocidos | ≥ 85 % | 50,0 % | 90,9 % | 22 |
+| Notas equivocadas aceptadas | ≤ 5 % | 0,5 % | 0,4 % | 1700 |
+| Acordes equivocados aceptados | ≤ 10 % | 0,0 % | 5,5 % | unos 200 |
+| Notas no repetidas aceptadas | ≤ 5 % | 24,0 % | 2,0 % | 50 |
+| Ruidos aceptados | ≤ 5 % | 0,7 % | 1,0 % | unos 5000 |
+
+La cifra corregida es optimista: los ajustes se eligieron viendo estas tomas. Falta repetirla con una grabación que el detector no haya visto.
+
+**La toma de acordes** se grabó con la serie completa dos veces, no con dos rasgueos seguidos por acorde. La tabla usa el orden que se tocó y `tomas.py` ya lo recoge. Con el orden equivocado la primera pasada daba 4,5 %.
+
+**Qué falló en la primera pasada y cómo se corrigió**
+
+- Antes de casi cada nota hay un roce de púa o de dedo. El detector tomaba ese roce por la nota. Ahora prueba todos los ataques cercanos.
+- El volumen cambiaba cuántos ataques se veían. Ahora se miden respecto a lo que ha sonado en el último segundo.
+- Los acordes se confundían con graves que la guitarra no puede dar, y se analizaban antes de que terminara el rasgueo.
+
+**Qué falla todavía**
+
+- De las 5 notas sueltas perdidas, 4 se tocaron a más de 100 ms del clic y se reconocen al ampliar el margen. Solo una es un fallo del detector. De los 2 acordes perdidos, uno también es por tiempo.
+- Ligados: 2 notas sin picar no se detectan, porque no tienen ataque.
+- Acordes que comparten casi todas las notas: La5 se acepta si se pide La menor.
+
+**Audio artificial** (semillas 100 a 104)
 
 | Medida | Límite | cuerda | muestras |
 | --- | --- | --- | --- |
-| Notas sueltas reconocidas | ≥ 95 % | 98,2 % | 96,0 % |
-| Acordes reconocidos | ≥ 85 % | 92,7 % | 98,2 % |
-| Notas equivocadas aceptadas | ≤ 5 % | 0,3 % | 0,5 % |
-| Acordes equivocados aceptados | ≤ 10 % | 3,4 % | 2,2 % |
-| Notas no repetidas aceptadas | ≤ 5 % | 0,4 % | 3,2 % |
-| Ruidos aceptados | ≤ 5 % | 0,1 % | 0,1 % |
+| Notas sueltas reconocidas | ≥ 95 % | 97,9 % | 92,2 % |
+| Acordes reconocidos | ≥ 85 % | 95,5 % | 99,1 % |
+| Notas equivocadas aceptadas | ≤ 5 % | 0,3 % | 0,4 % |
+| Acordes equivocados aceptados | ≤ 10 % | 6,2 % | 2,9 % |
+| Notas no repetidas aceptadas | ≤ 5 % | 0,0 % | 0,0 % |
+| Ruidos aceptados | ≤ 5 % | 1,0 % | 1,0 % |
 
-Los umbrales se ajustaron con estas mismas dos fuentes (semillas 0 a 3) y se midieron con semillas nuevas, así que las cifras son optimistas. Las técnicas no se simulan: en audio artificial todas las notas llevan ataque.
-
-Puntos débiles ya visibles:
-
-- Notas rápidas de bajo: 90 % con muestras.
-- Acordes que comparten casi todas las notas: con muestras, Mi menor se acepta en 7 de cada 10 Do. Con cuerda simulada, un Mi5 pasa por Mi o Mi menor en 8 de cada 10.
+Las notas rápidas de bajo con muestras bajan al 80 %, frente al 98,4 % en la grabación real. Se dio prioridad a la grabación real.
 
 ## Decisión
 
-Pendiente de las grabaciones.
+Seguir con este enfoque. Queda abierto hasta medirlo con una grabación nueva, a ser posible un fragmento de una canción.
+
+## Para la spec
+
+- Comprobar todos los ataques dentro del margen, no solo el más cercano.
+- El resultado se puede mostrar entre 120 y 160 ms después del ataque.
+- Con el margen de 100 ms del diseño, parte de los fallos serán del músico. En estas tomas el 95 % de las notas cae a menos de 110 ms del clic.
+- Los ligados necesitan otra regla: cambio de tono sin ataque.
+- Un acorde se da por bueno con el 70 % de sus notas; así no distingue La5 de La menor.

@@ -3,7 +3,7 @@ import pytest
 import soundfile as sf
 
 import evaluar
-from detector import GUITARRA, suena_acorde, suena_nota
+from detector import GUITARRA, ataques, comprobar, suena_acorde, suena_nota
 from sintetizar import FS, cuerda, generar
 from tomas import AFINACION, POR_ID, TOMAS
 
@@ -46,3 +46,22 @@ def test_grabacion_real_se_alinea_sola(tmp_path, monkeypatch, capsys, retardo):
     assert "bien" in fila
     desfase = float(salida.split("Desfase (s): g1-notas ")[1].split()[0])
     assert desfase == pytest.approx(retardo, abs=0.012)
+
+
+def test_un_roce_antes_de_la_nota_no_la_estropea():
+    """Lo que hizo fallar la primera medición con grabaciones reales."""
+    rng = np.random.default_rng(0)
+    y = 0.001 * rng.standard_normal(FS)
+    y[int(0.42 * FS):int(0.43 * FS)] += 0.05 * rng.standard_normal(int(0.43 * FS) - int(0.42 * FS))
+    y[FS // 2:] += 0.5 * cuerda(45, 0.5, rng)
+    det = ataques(y, FS, GUITARRA)
+    parte, ataque = comprobar(y, FS, [0.42, *det], 0.45, GUITARRA, (45,), 0.1)
+    assert parte == 1 and ataque == pytest.approx(0.5, abs=0.015)
+    assert comprobar(y, FS, [0.42, *det], 0.45, GUITARRA, (46,), 0.1)[0] == 0
+
+
+def test_los_ataques_no_dependen_del_volumen():
+    y, _ = generar(POR_ID["g2-rapida"], "cuerda", 1)
+    fuerte, flojo = ataques(y, FS, GUITARRA), ataques(y / 5, FS, GUITARRA)
+    assert len(fuerte) == len(flojo)
+    assert np.allclose(fuerte, flojo, atol=0.006)
