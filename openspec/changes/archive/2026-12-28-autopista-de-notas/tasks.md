@@ -35,4 +35,4 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.1 exige que la pru
 
 ## 5. Comprobación
 
-- [ ] 5.1 **Comprobación de David, sin instrumento:** en el navegador, con un archivo suyo, confirma que las notas, los trastes y las cuerdas son los de su partitura, que los acordes, las estelas y las repeticiones se ven bien, y que funcionan los botones, el compás, el cambio de pista y el orden de las cuerdas. El archivo no se sube al repositorio.
+- [x] 5.1 **Comprobación de David, sin instrumento:** en el navegador, con un archivo suyo, confirma que las notas, los trastes y las cuerdas son los de su partitura, que los acordes, las estelas y las repeticiones se ven bien, y que funcionan los botones, el compás, el cambio de pista y el orden de las cuerdas. El archivo no se sube al repositorio.
