@@ -5,9 +5,9 @@ import type { DrumHit, Note, Sound, Tempo } from './score-reader';
 /** alphaTab mide el tiempo en ticks. */
 export const TICKS_PER_QUARTER = 960;
 
+const MAX_KEY = 127;
 /** Intensidad MIDI de ppp y de fff, y lo que sube de una dinámica a la siguiente. */
 const MIN_VELOCITY = 15;
-const MAX_KEY = 127;
 const MAX_VELOCITY = 127;
 const VELOCITY_STEP = 16;
 
