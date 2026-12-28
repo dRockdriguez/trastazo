@@ -74,6 +74,9 @@ Se leen con lo que ya hay en `note-reader.ts`: los compases con %, el swing y la
 - El bombo tiene un color propio, distinto de los siete, y no enciende ningún carril.
 - Los golpes no llevan estela ni marco de grupo, y desaparecen al pasar la línea.
 - Dos platos distintos del carril del crash en el mismo instante se ven como un golpe.
+- Si el charles se toca de dos formas en el mismo instante, se ve una: la del pie antes que el abierto, y el abierto antes que el cerrado.
+- Una ligada sin nota de origen no suena, así que no da un golpe ni un aviso.
+- En las pistas de percusión que alphaTab no reconoce no hay `elementType`: la excepción de los otros instrumentos no se puede aplicar.
 - Un plato que se apaga con la mano se dibuja como un golpe normal, y el plato invertido («Reverse Cymbal»), como un crash, porque usa su número MIDI.
 - Sin 3D, con la batería se ve el mismo aviso que con la guitarra y no el de los sonidos que faltan.
 

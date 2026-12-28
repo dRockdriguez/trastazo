@@ -57,6 +57,18 @@ describe('Ver los golpes de la pista de batería', () => {
     expect(hitsOf('Repetidos')).toEqual(hits([1, 0, 'kick'], [1, 1, 'crash'], [1, 2, 'kick']));
   });
 
+  it('dos formas del charles a la vez dan un golpe, sin depender del orden: manda el pie y después el abierto', () => {
+    expect(hitsOf('Charles a la vez')).toEqual(
+      hits([1, 0, 'hiHat', 'pedal'], [1, 1, 'hiHat', 'pedal'], [1, 2, 'hiHat', 'open'], [1, 3, 'hiHat', 'open']),
+    );
+  });
+
+  it.each(['gp3', 'gp4', 'gp5'])('una ligada sin nota de origen no da un golpe ni un aviso: .%s', (extension) => {
+    const { hits: drumHits, missingSounds } = trackOf(`orphan-ties.${extension}`, 'Batería');
+    expect(drumHits).toEqual(hits([1, 0, 'snare'], [1, 2, 'snare']));
+    expect(missingSounds).toEqual([]);
+  });
+
   it('los compases con % repiten los golpes del anterior o de los dos anteriores', () => {
     expect(hitsOf('Con %')).toEqual(
       hits(

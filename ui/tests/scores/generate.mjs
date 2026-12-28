@@ -102,6 +102,10 @@ const DRUM_TRACKS = [
     ':4 "Hi-Hat (open)" "Hi-Hat (half)" "Hi-Hat (closed)" "Pedal Hi-Hat (hit)"',
   ),
   drums('A la vez', ':4 ("Hi-Hat (closed)" "Snare (hit)") ("Snare (hit)" "Kick (hit)") r r'),
+  drums(
+    'Charles a la vez',
+    ':4 ("Hi-Hat (closed)" "Pedal Hi-Hat (hit)") ("Pedal Hi-Hat (hit)" "Hi-Hat (closed)") ("Hi-Hat (closed)" "Hi-Hat (open)") ("Hi-Hat (open)" "Hi-Hat (closed)")',
+  ),
   drums('Repetidos', ':4 ("Kick (hit)" "Kick (hit) 2") ("Crash high (hit)" "Crash medium (hit)") "Kick (hit)" r'),
   drums(
     'Con %',

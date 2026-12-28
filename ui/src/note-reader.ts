@@ -1,5 +1,5 @@
 import { model, type midi } from '@coderline/alphatab';
-import { drumStroke, missingSoundName, type PercussionSound } from './drums';
+import { dominantStroke, drumStroke, missingSoundName, type PercussionSound } from './drums';
 import type { DrumHit, Note } from './score-reader';
 
 /** alphaTab mide el tiempo en ticks. */
@@ -20,13 +20,20 @@ export function readDrums(
   const hits = new Map<string, DrumHit>();
   const missingSounds = new Set<string>();
   const sounds = attacksOf(track)
+    // alphaTab oculta las ligadas de batería que no tienen nota de origen: no suenan.
+    .filter(({ note }) => note.isVisible)
     .map(({ note, bar }) => ({ bar, position: positionOf(note, swingSpans), sound: soundOf(note, track) }))
     .sort((a, b) => a.bar - b.bar || a.position - b.position);
 
   for (const { bar, position, sound } of sounds) {
     const stroke = drumStroke(sound);
-    if (stroke) hits.set(`${bar}:${position}:${stroke.piece}`, { bar, position, ...stroke });
-    else missingSounds.add(missingSoundName(sound));
+    if (!stroke) {
+      missingSounds.add(missingSoundName(sound));
+      continue;
+    }
+    const key = `${bar}:${position}:${stroke.piece}`;
+    const previousStroke = hits.get(key)?.hiHatStroke ?? null;
+    hits.set(key, { bar, position, piece: stroke.piece, hiHatStroke: dominantStroke(previousStroke, stroke.hiHatStroke) });
   }
   return { hits: [...hits.values()], missingSounds: [...missingSounds] };
 }

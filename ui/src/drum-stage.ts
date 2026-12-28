@@ -78,7 +78,7 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
   strikeLine.scale.set(ROAD_WIDTH, 0.02, 0.06);
   object.add(strikeLine);
 
-  const barMaterial = new MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.45 });
+  const barMaterial = new MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.85 });
   const barLines = createPool(() => new Mesh(box, barMaterial), object);
   const solidPool = (geometry: BufferGeometry) => createPool(() => new Mesh(geometry, new MeshLambertMaterial()), object);
   const drums = solidPool(box);
@@ -142,7 +142,7 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
       for (const timeLeft of barBoundaries) {
         const barLine = barLines.nextItem();
         barLine.position.set(0, 0.01, -timeLeft * unitsPerSecond);
-        barLine.scale.set(ROAD_WIDTH, 0.02, 0.12);
+        barLine.scale.set(ROAD_WIDTH, 0.02, 0.3);
       }
       barLines.finish();
       for (const pool of hitPools) pool.begin();

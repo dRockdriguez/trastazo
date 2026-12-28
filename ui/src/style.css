@@ -238,10 +238,6 @@ h2 {
   outline-offset: -2px;
 }
 
-.minimap[hidden] {
-  display: none;
-}
-
 .minimap svg {
   display: block;
   opacity: 0.4;

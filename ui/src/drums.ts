@@ -75,6 +75,8 @@ const NAMES_BY_MIDI: Record<number, string> = {
   80: 'triángulo',
   81: 'triángulo',
   82: 'shaker',
+  83: 'cascabel',
+  84: 'árbol de campanas',
   85: 'castañuelas',
   86: 'surdo',
   87: 'surdo',
@@ -93,4 +95,12 @@ export function drumStroke({
 /** Nombre que ve el usuario de un sonido que no es de una batería normal. */
 export function missingSoundName({ midi, elementType = '' }: PercussionSound): string {
   return NAMES_BY_ELEMENT.get(elementType) ?? NAMES_BY_MIDI[midi] ?? `sonido MIDI ${midi}`;
+}
+
+/** De menos a más: el pie y el abierto son lo que distingue un golpe de charles de los demás. */
+const STROKE_PRIORITY = [null, 'closed', 'open', 'pedal'] as const;
+
+/** Lo que se dibuja si el charles se toca de dos formas a la vez, porque las dos caen en el mismo sitio. */
+export function dominantStroke(a: HiHatStroke | null, b: HiHatStroke | null): HiHatStroke | null {
+  return STROKE_PRIORITY.indexOf(a) > STROKE_PRIORITY.indexOf(b) ? a : b;
 }
