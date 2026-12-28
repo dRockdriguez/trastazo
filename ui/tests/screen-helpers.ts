@@ -232,6 +232,29 @@ export function findButton(name: string): HTMLButtonElement | undefined {
   );
 }
 
+/** El nombre con el que un lector de pantalla anuncia el control. */
+export function accessibleName(element: HTMLElement): string {
+  const label = element.getAttribute('aria-label');
+  if (label !== null) return label;
+  const labelledBy = element.getAttribute('aria-labelledby');
+  const source = labelledBy
+    ? document.getElementById(labelledBy)
+    : (element as HTMLInputElement | HTMLSelectElement).labels?.[0];
+  const copy = source?.cloneNode(true) as HTMLElement | undefined;
+  // Con el control dentro de su etiqueta, sus opciones no son parte del nombre.
+  copy?.querySelectorAll('select, input').forEach((control) => control.remove());
+  return (copy?.textContent ?? '').trim();
+}
+
+export const findVisible = <E extends HTMLElement>(selector: string, name: string): E[] =>
+  [...root.querySelectorAll<E>(selector)].filter((found) => isVisible(found) && accessibleName(found) === name);
+
+export function visible<E extends HTMLElement>(selector: string, name: string): E {
+  const found = findVisible<E>(selector, name);
+  if (found.length !== 1) throw new Error(`Se esperaba un "${name}" a la vista y hay ${found.length}`);
+  return found[0]!;
+}
+
 export function button(name: string): HTMLButtonElement {
   const found = findButton(name);
   if (!found) throw new Error(`No se ve ningún botón "${name}"`);

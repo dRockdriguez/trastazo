@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace trastazo
 {
@@ -159,6 +160,8 @@ void Transport::process (double blockTime, int numSamples, double sampleRate, Si
 
     advance (numSamples, block.timeAt (numSamples), block);
 }
+
+double Transport::endOfPass() const { return route.loops ? route.end : std::numeric_limits<double>::infinity(); }
 
 void Transport::apply (const SetTransport& state, double latest, const Block& block)
 {

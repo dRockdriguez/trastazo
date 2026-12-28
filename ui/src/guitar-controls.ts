@@ -1,5 +1,6 @@
-import { createButton, createElementWithText, createPercentageSlider } from './elements';
+import { createButton, createElementWithText } from './elements';
 import type { SoundCommand, SoundState } from './sound-bridge';
+import { createVolume } from './volume';
 
 export interface GuitarControls {
   /** Los de la preparación y los del juego, siempre con los mismos valores. */
@@ -12,42 +13,23 @@ export interface GuitarControls {
 /** El botón, el volumen y el nivel de la guitarra. */
 export function createGuitarControls(send: (command: SoundCommand) => void): GuitarControls {
   let guitarOn = false;
-  let isDraggingVolume = false;
+  const volume = createVolume(
+    { text: 'Mi instrumento', accessibleName: 'Volumen de mi instrumento', value: 50, places: 2 },
+    (percentage) => send({ type: 'setVolume', volume: percentage }),
+  );
 
-  const createSet = () => {
+  const createSet = (volumeSlider: HTMLElement) => {
     const button = createButton('Escuchar mi guitarra');
     button.disabled = true;
     button.addEventListener('click', () => send({ type: 'setGuitarOn', on: !guitarOn }));
 
-    const volume = createPercentageSlider(
-      { text: 'Volumen', accessibleName: 'Volumen de mi guitarra', min: 0, step: 1, value: 50 },
-      (percentage) => {
-        showVolume(percentage);
-        send({ type: 'setVolume', volume: percentage });
-      },
-    );
-    volume.control.addEventListener('pointerdown', () => {
-      isDraggingVolume = true;
-    });
-
     const meter = createMeter();
     const element = document.createElement('div');
     element.className = 'guitar';
-    element.append(button, volume.element, meter.element);
-    return { element, button, volume, meter };
+    element.append(button, volumeSlider, meter.element);
+    return { element, button, meter };
   };
-  const sets = [createSet(), createSet()] as const;
-
-  // En toda la ventana, porque se puede soltar fuera del control.
-  for (const release of ['pointerup', 'pointercancel']) {
-    window.addEventListener(release, () => {
-      isDraggingVolume = false;
-    });
-  }
-
-  function showVolume(percentage: number): void {
-    for (const { volume } of sets) volume.show(percentage);
-  }
+  const sets = [createSet(volume.elements[0]!), createSet(volume.elements[1]!)] as const;
 
   return {
     elements: [sets[0].element, sets[1].element],
@@ -57,7 +39,7 @@ export function createGuitarControls(send: (command: SoundCommand) => void): Gui
         button.setAttribute('aria-pressed', String(guitarOn));
         button.disabled = !state.canListen;
       }
-      if (!isDraggingVolume) showVolume(state.volume);
+      volume.show(state.volume);
     },
     showLevel(peak) {
       for (const { meter } of sets) meter.show(peak);

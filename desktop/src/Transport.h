@@ -40,6 +40,10 @@ public:
     /** `blockTime` es la hora de la primera muestra. */
     void process (double blockTime, int numSamples, double sampleRate, Sink& sink);
 
+    /** El segundo de la canción en el que se da la vuelta, o infinito si no se repite nada. Para
+        usar desde `Sink::song`. */
+    double endOfPass() const;
+
 private:
     struct Order
     {

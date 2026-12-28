@@ -25,6 +25,7 @@ set(core_sources
     src/PageServer.cpp
     src/PluginSession.cpp
     src/SettingsStore.cpp
+    src/SongPlayer.cpp
     src/SoundBank.cpp
     src/SoundController.cpp
     src/SoundProtocol.cpp

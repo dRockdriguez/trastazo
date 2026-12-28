@@ -1,21 +1,38 @@
+import { createToggle } from './elements';
 import { createGuitarControls } from './guitar-controls';
 import type { SoundBridge } from './sound-bridge';
 import { createSoundNotices } from './sound-notices';
 import { createSoundPanel } from './sound-panel';
 import type { TracksPanel } from './tracks-panel';
+import { createVolume } from './volume';
 
 export interface Sound {
   /** El apartado Sonido, para la preparación. */
   panel: HTMLElement;
   gameControls: HTMLElement;
+  /** El botón y el volumen, para los controles del juego. */
+  metronome: HTMLElement;
   gameNotices: HTMLElement;
 }
 
 /** Todo lo que solo existe dentro de la app de escritorio. Reparte su estado entre las piezas que lo enseñan. */
 export function createSound(bridge: SoundBridge, tracksPanel: TracksPanel): Sound {
   const guitar = createGuitarControls(bridge.send);
+  const masterVolume = createVolume(
+    { text: 'Principal', accessibleName: 'Volumen principal', value: 100, places: 2 },
+    (volume) => bridge.send({ type: 'setMasterVolume', volume }),
+  );
+  const metronomeVolume = createVolume(
+    { text: '', accessibleName: 'Volumen del metrónomo', value: 50, places: 1 },
+    (volume) => bridge.send({ type: 'setMetronomeVolume', volume }),
+  );
+  const metronomeButton = createToggle('Metrónomo', true, (on) => bridge.send({ type: 'setMetronomeOn', on }));
+  const metronome = createGroup('metronome', metronomeButton, ...metronomeVolume.elements);
+
   const notices = createSoundNotices();
-  const [preparationControls, gameControls] = guitar.elements;
+  const [preparationControls, gameControls] = guitar.elements.map((element, place) =>
+    createGroup('sound-controls', masterVolume.elements[place]!, element),
+  ) as [HTMLElement, HTMLElement];
   const [preparationNotices, gameNotices] = notices.elements;
   const panel = createSoundPanel(bridge.send, preparationNotices, preparationControls);
 
@@ -24,10 +41,19 @@ export function createSound(bridge: SoundBridge, tracksPanel: TracksPanel): Soun
   bridge.onState((state) => {
     panel.show(state);
     guitar.show(state);
+    masterVolume.show(state.masterVolume);
+    metronomeVolume.show(state.metronomeVolume);
     notices.show(state.notices);
     if (isFirstState) tracksPanel.setOpen(state.tracksPanelOpen);
     isFirstState = false;
   });
 
-  return { panel: panel.element, gameControls, gameNotices };
+  return { panel: panel.element, gameControls, gameNotices, metronome };
+}
+
+function createGroup(className: string, ...children: HTMLElement[]): HTMLElement {
+  const element = document.createElement('div');
+  element.className = className;
+  element.append(...children);
+  return element;
 }

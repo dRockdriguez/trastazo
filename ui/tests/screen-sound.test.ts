@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DeviceChoice, Notice, Option, PluginOption, SoundState } from '../src/sound-bridge';
 import {
+  accessibleName,
   button,
   click,
   correctClock,
@@ -8,6 +9,7 @@ import {
   disableCountIn,
   elapse,
   findButton,
+  findVisible,
   foldingPanel,
   frame,
   game,
@@ -22,6 +24,7 @@ import {
   seconds,
   select,
   startApp,
+  visible,
   type FakeDesktopApp,
 } from './screen-helpers';
 
@@ -93,35 +96,13 @@ function inBothStages(check: (stage: HTMLElement) => void): void {
   check(game());
 }
 
-function accessibleName(element: HTMLElement): string {
-  const label = element.getAttribute('aria-label');
-  if (label !== null) return label;
-  const labelledBy = element.getAttribute('aria-labelledby');
-  const source = labelledBy
-    ? document.getElementById(labelledBy)
-    : (element as HTMLInputElement | HTMLSelectElement).labels?.[0];
-  const copy = source?.cloneNode(true) as HTMLElement | undefined;
-  // Con el control dentro de su etiqueta, sus opciones no son parte del nombre.
-  copy?.querySelectorAll('select, input').forEach((control) => control.remove());
-  return (copy?.textContent ?? '').trim();
-}
-
-const findVisible = <E extends HTMLElement>(selector: string, name: string): E[] =>
-  [...root.querySelectorAll<E>(selector)].filter((found) => isVisible(found) && accessibleName(found) === name);
-
-function visible<E extends HTMLElement>(selector: string, name: string): E {
-  const found = findVisible<E>(selector, name);
-  if (found.length !== 1) throw new Error(`Se esperaba un "${name}" a la vista y hay ${found.length}`);
-  return found[0]!;
-}
-
 const LISTEN = 'Escuchar mi guitarra';
 const PLUGIN_WINDOW = 'Abrir la ventana del plugin';
 
 const findSoundSection = () => findVisible('section', 'Sonido');
 const soundSection = () => visible('section', 'Sonido');
 const list = (name: 'Entrada' | 'Salida' | 'Plugin') => visible<HTMLSelectElement>('select', name);
-const volume = () => visible<HTMLInputElement>('input[type="range"]', 'Volumen de mi guitarra');
+const volume = () => visible<HTMLInputElement>('input[type="range"]', 'Volumen de mi instrumento');
 const meter = () => visible('[role="meter"]', 'Nivel de entrada');
 const level = () => Number(meter().getAttribute('aria-valuenow'));
 const guitar = () => ({
@@ -158,13 +139,13 @@ describe('3.1 Entrada y salida', () => {
   it('Página de prueba: Sonido y los controles de la guitarra se ven en la app, y en el navegador no hay nada', async () => {
     const guitarControls = () => [
       ...(findButton(LISTEN) ? [LISTEN] : []),
-      ...findVisible('input[type="range"]', 'Volumen de mi guitarra').map(accessibleName),
+      ...findVisible('input[type="range"]', 'Volumen de mi instrumento').map(accessibleName),
       ...findVisible('[role="meter"]', 'Nivel de entrada').map(accessibleName),
     ];
     startInDesktopApp();
     await chooseSong();
     expect(preparation().contains(soundSection())).toBe(true);
-    inBothStages(() => expect(guitarControls()).toEqual([LISTEN, 'Volumen de mi guitarra', 'Nivel de entrada']));
+    inBothStages(() => expect(guitarControls()).toEqual([LISTEN, 'Volumen de mi instrumento', 'Nivel de entrada']));
 
     startApp();
     await chooseSong();
@@ -494,7 +475,13 @@ describe('3.3 Plugin', () => {
 
 describe('3.4 Avisos', () => {
   const NOTICES: { scenario: string; notice: Notice; words: RegExp[] }[] = [
-    { scenario: 'Primera vez', notice: { code: 'chooseDevices' }, words: [/eli[gj]/i, /entrada/i, /salida/i] },
+    {
+      scenario: 'Primera vez',
+      notice: { code: 'chooseDevices' },
+      words: [/eli[gj]/i, /salida/i, /canción/i, /entrada/i, /guitarra/i],
+    },
+    { scenario: 'Solo la salida', notice: { code: 'chooseInput' }, words: [/eli[gj]/i, /entrada/i, /guitarra/i] },
+    { scenario: 'Solo la entrada', notice: { code: 'chooseOutput' }, words: [/eli[gj]/i, /salida/i, /canción/i] },
     {
       scenario: 'Permiso denegado',
       notice: { code: 'permissionDenied' },
@@ -530,6 +517,16 @@ describe('3.4 Avisos', () => {
       });
     },
   );
+
+  it.each([
+    { scenario: 'Solo la salida', code: 'chooseInput', other: /salida|canción/i },
+    { scenario: 'Solo la entrada', code: 'chooseOutput', other: /entrada/i },
+  ] as const)('$scenario: el aviso $code solo dice lo que falta', ({ code, other }) => {
+    startInDesktopApp({ canListen: false, notices: [{ code }] });
+
+    expect(notices()).not.toBe('');
+    expect(notices()).not.toMatch(other);
+  });
 
   it('No se puede abrir: se puede volver a intentar con la misma interfaz', async () => {
     const app = startInDesktopApp();

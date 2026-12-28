@@ -1,6 +1,6 @@
 import { createDrumScene } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
-import { createButton, createPercentageSlider } from './elements';
+import { createButton, createPercentageSlider, createToggle } from './elements';
 import { createScene, visibleBoundaries } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
@@ -46,8 +46,15 @@ interface Song {
 /** Lo que se ve de una pista en ese segundo de la canción. */
 type ViewAt = (seconds: number) => View;
 
-/** `tracksPanel` se ve encima de la autopista, enfrente de la leyenda. */
-export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLElement): PlaybackPanel {
+/**
+ * `tracksPanel` se ve encima de la autopista, enfrente de la leyenda.
+ * `metronome` va con los demás controles, y es null en el navegador, sin la app de escritorio.
+ */
+export function createPlaybackPanel(
+  environment: Environment,
+  tracksPanel: HTMLElement,
+  metronome: HTMLElement | null,
+): PlaybackPanel {
   const minimap = createMinimap({ seek: seekToBar, setLoop });
   const highwayArea = document.createElement('div');
   highwayArea.className = 'highway';
@@ -93,6 +100,7 @@ export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLE
     restartButton,
     orderButton,
     countInButton,
+    ...(metronome ? [metronome] : []),
     speed.element,
     bar,
     clearLoopButton,
@@ -265,21 +273,4 @@ function setText(element: HTMLElement, text: string): void {
 
 function setHidden(element: HTMLElement, hidden: boolean): void {
   if (element.hidden !== hidden) element.hidden = hidden;
-}
-
-/** Botón que se queda pulsado mientras está activado. */
-function createToggle(
-  text: string,
-  initiallyPressed: boolean,
-  onChange: (pressed: boolean) => void,
-): HTMLButtonElement {
-  let pressed = initiallyPressed;
-  const button = createButton(text);
-  button.setAttribute('aria-pressed', String(pressed));
-  button.addEventListener('click', () => {
-    pressed = !pressed;
-    button.setAttribute('aria-pressed', String(pressed));
-    onChange(pressed);
-  });
-  return button;
 }

@@ -39,14 +39,16 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   const { sound: bridge } = environment;
   let current: OpenScore | null = null;
 
-  const tracksPanel = createTracksPanel(
-    (trackIndex, enabled) => {
+  const tracksPanel = createTracksPanel({
+    setEnabled(trackIndex, enabled) {
       if (current) current.selection = setTrackEnabled(current.selection, trackIndex, enabled);
+      bridge?.send({ type: 'setTrackEnabled', track: trackIndex, on: enabled });
     },
-    (open) => bridge?.send({ type: 'setTracksPanelOpen', open }),
-  );
-  const playback = createPlaybackPanel(environment, tracksPanel.element);
+    setVolume: bridge && ((trackIndex, volume) => bridge.send({ type: 'setTrackVolume', track: trackIndex, volume })),
+    fold: (open) => bridge?.send({ type: 'setTracksPanelOpen', open }),
+  });
   const sound = bridge && createSound(bridge, tracksPanel);
+  const playback = createPlaybackPanel(environment, tracksPanel.element, sound?.metronome ?? null);
   if (bridge) {
     const reportFrame = createFrameReport(environment.frameNow, bridge.send);
     environment.onEachFrame(() => reportFrame(playback.isSongMoving()));
