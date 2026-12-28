@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: interfaz
+        working-directory: ui
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: interfaz/package-lock.json
+          cache-dependency-path: ui/package-lock.json
       - name: Instalar dependencias
         run: npm ci
       # Cada comprobación se ejecuta aunque falle otra, para ver todos los fallos a la vez.

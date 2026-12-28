@@ -24,7 +24,7 @@ La autopista necesita un navegador con WebGL 2.
 Hace falta [Node.js](https://nodejs.org) 22 o posterior:
 
 ```sh
-cd interfaz
+cd ui
 npm install
 npm run dev
 ```

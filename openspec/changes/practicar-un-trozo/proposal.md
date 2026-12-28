@@ -31,6 +31,6 @@ Ninguna.
 
 ## Impact
 
-- `interfaz/src`: `lector.ts`, `linea-de-tiempo.ts`, `reproductor.ts`, `minimapa.ts`, `panel-de-reproduccion.ts` y `estilo.css`.
+- `ui/src`: `score-reader.ts`, `timeline.ts`, `player.ts`, `minimap.ts`, `playback-panel.ts` y `style.css`.
 - Los tests de pantalla que reproducen tienen que contar con la cuenta atrás, que ahora está activada al principio.
 - Sin dependencias nuevas. No toca audio, detección ni JUCE.

@@ -1,0 +1,276 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+  background: #0a121b;
+  color: #e8f1f8;
+}
+
+/* El contenido va en la columna central; la autopista ocupa las tres. */
+#app,
+.score {
+  display: grid;
+  grid-template-columns: minmax(1rem, 1fr) minmax(0, 40rem) minmax(1rem, 1fr);
+}
+
+#app {
+  margin: 2rem 0;
+}
+
+#app > *,
+.score > * {
+  grid-column: 2;
+}
+
+#app > .score,
+.score > .playback {
+  grid-column: 1 / -1;
+}
+
+:focus-visible {
+  outline: 3px solid;
+  outline-offset: 2px;
+}
+
+button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid;
+  border-radius: 0.5rem;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+  cursor: pointer;
+}
+
+button[aria-pressed='true'] {
+  background: CanvasText;
+  color: Canvas;
+}
+
+label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+h1 {
+  margin: 2rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+p {
+  margin: 0;
+}
+
+[role='alert']:not(:empty) {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid;
+  overflow-wrap: anywhere;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid GrayText;
+}
+
+li strong,
+h2 {
+  overflow-wrap: anywhere;
+}
+
+li strong {
+  flex: 1 1 10rem;
+}
+
+li span {
+  width: 6rem;
+}
+
+li label {
+  gap: 0.375rem;
+}
+
+li label:has(:disabled) {
+  color: GrayText;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+[role='status'] {
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+.playback {
+  margin-top: 1rem;
+}
+
+.highway {
+  position: relative;
+  height: min(56vh, 40rem);
+  min-height: 18rem;
+  overflow: hidden;
+  background: #0b1d2a;
+}
+
+/* Fuera del flujo, para que su tamaño no impida encoger la ventana. */
+.highway canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.view-notice {
+  margin: 0;
+  padding: 4rem 1rem;
+  background: #0b1d2a;
+  color: #fff;
+  text-align: center;
+}
+
+/* La autopista o el aviso, con la cuenta atrás encima. */
+.view {
+  position: relative;
+}
+
+.count-in {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: clamp(6rem, 20vmin, 10rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  /* El borde oscuro la separa de las notas claras. */
+  -webkit-text-stroke: 0.1em #07111b;
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
+.count-in[hidden] {
+  display: none;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+/* Para que los demás no se muevan al cambiar entre "Reproducir" y "Pausar". */
+.controls button:first-child {
+  min-width: 8rem;
+}
+
+/* "Quitar repetición" guarda su sitio, para que los demás no se muevan cuando aparece. */
+.controls button[hidden] {
+  display: inline-block;
+  visibility: hidden;
+}
+
+.controls label {
+  flex-wrap: nowrap;
+  align-items: center;
+  min-height: 44px;
+}
+
+.controls input {
+  width: 8rem;
+}
+
+/* Cabe "100 %", para que nada se mueva al cambiar la velocidad. */
+.controls label span {
+  min-width: 3.25rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.controls p {
+  font-variant-numeric: tabular-nums;
+}
+
+.minimap {
+  position: relative;
+  height: 3.5rem;
+  padding: 0.5rem 0;
+  background: #07111b;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Por dentro, porque ocupa todo el ancho y fuera se cortaría. */
+.minimap:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+.minimap[hidden] {
+  display: none;
+}
+
+.minimap svg {
+  display: block;
+  opacity: 0.4;
+  width: 100%;
+  height: 100%;
+}
+
+.minimap rect {
+  fill: #b43cf0;
+}
+
+.minimap .past {
+  fill: #4b2a63;
+}
+
+.minimap .current {
+  fill: #ff7bf5;
+}
+
+/* El trozo que se repite: ámbar, con los mismos tres tonos. */
+.minimap .in-loop {
+  fill: #d98a1f;
+}
+
+.minimap .in-loop.past {
+  fill: #8f5a14;
+}
+
+.minimap .in-loop.current {
+  fill: #ffd27a;
+}
+
+/* La marca de por dónde va. */
+.minimap::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: min(var(--progress, 0%), 100% - 2px);
+  width: 2px;
+  background: #fff;
+  opacity: 0.7;
+}

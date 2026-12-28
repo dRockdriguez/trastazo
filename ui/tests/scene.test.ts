@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest';
+import { createScene, stringsInUse, VISIBLE_SECONDS, handZone, type VisibleNote } from '../src/scene';
+
+const LOW_AT_BOTTOM = false;
+const LOW_ON_TOP = true;
+
+/** Una nota corta en la cuerda más grave, salvo lo que diga el test. Tiempos en segundos. */
+const note = (changes: { start: number; duration?: number; string?: number; fret?: number; dead?: boolean }) => ({
+  duration: 0.25,
+  string: 1,
+  fret: 5,
+  dead: false,
+  ...changes,
+});
+
+type NoteEvent = ReturnType<typeof note>;
+
+const view = (events: NoteEvent[], seconds: number, { strings = 6, order = LOW_AT_BOTTOM } = {}) =>
+  createScene(events, strings).at(seconds, order);
+
+/** Una nota en cada cuerda, todas a la vez. */
+const onePerString = (strings: number) =>
+  Array.from({ length: strings }, (_, i) => note({ start: 2, string: i + 1, fret: i + 1 }));
+
+/** Lo que se ve de cada cuerda, de la 1 (la más grave) a la más aguda. */
+const byString = (events: NoteEvent[], strings: number, order: boolean) =>
+  view(events, 2, { strings, order }).sort((a, b) => a.string - b.string);
+
+describe('Las notas se acercan a la línea', () => {
+  it('nota en el segundo 2: del 1,000 al 1,500 está más cerca, sin haber llegado', () => {
+    const events = [note({ start: 2 })];
+
+    expect(view(events, 1)).toEqual([expect.objectContaining({ timeLeft: expect.closeTo(1, 6) })]);
+    expect(view(events, 1.5)).toEqual([expect.objectContaining({ timeLeft: expect.closeTo(0.5, 6) })]);
+  });
+
+  it('está en la línea en su instante y, si es corta, desaparece al pasarla', () => {
+    const events = [note({ start: 2, duration: 0.25 })];
+
+    expect(view(events, 2)).toEqual([expect.objectContaining({ timeLeft: expect.closeTo(0, 6) })]);
+    expect(view(events, 2.01)).toEqual([]);
+  });
+
+  it('solo se ve cuando le faltan VISIBLE_SECONDS o menos', () => {
+    const start = VISIBLE_SECONDS + 10;
+    const events = [note({ start })];
+
+    expect(view(events, 9.99)).toEqual([]);
+    expect(view(events, 10.01)).toHaveLength(1);
+  });
+});
+
+describe('Estela de las notas largas', () => {
+  it('Nota larga: empieza en 2,000, dura un segundo y su estela termina de pasar en 3,000', () => {
+    const events = [note({ start: 2, duration: 1 })];
+    const moment = (seconds: number) => view(events, seconds).map(({ timeLeft, tail }) => [timeLeft, tail]);
+    const near = (value: number) => expect.closeTo(value, 6);
+
+    expect(moment(1.5)).toEqual([[near(0.5), near(1)]]);
+    expect(moment(2)).toEqual([[near(0), near(1)]]);
+    expect(moment(2.25)).toEqual([[near(-0.25), near(0.75)]]);
+    expect(moment(2.99)).toEqual([[near(-0.99), near(0.01)]]);
+    expect(moment(3.01)).toEqual([]);
+  });
+
+  it('solo la llevan las que duran más de 0,3 segundos', () => {
+    const tailOf = (duration: number) => view([note({ start: 2, duration })], 2).map(({ tail }) => tail);
+
+    expect(tailOf(0.3)).toEqual([0]);
+    // Al pasar negras a segundos, 0,3 puede salir con un error de redondeo.
+    expect(tailOf(0.3 + 1e-10)).toEqual([0]);
+    expect(tailOf(0.31)).toEqual([expect.closeTo(0.31, 6)]);
+  });
+});
+
+describe.each([4, 5, 6, 7])('Número de cuerdas: instrumento de %i cuerdas', (strings) => {
+  const numbers = Array.from({ length: strings }, (_, i) => i + 1);
+
+  it('Orden inicial: cada nota está en su cuerda, con la más grave abajo y la más aguda arriba', () => {
+    const views = byString(onePerString(strings), strings, LOW_AT_BOTTOM);
+
+    expect(views.map(({ string, fret, level }) => ({ string, fret, level }))).toEqual(
+      numbers.map((n) => ({ string: n, fret: n, level: n - 1 })),
+    );
+  });
+
+  it('cada cuerda tiene un color distinto', () => {
+    const colors = byString(onePerString(strings), strings, LOW_AT_BOTTOM).map(({ color }) => color);
+
+    expect(colors).toHaveLength(strings);
+    expect(colors.every((color) => typeof color === 'string' && color !== '')).toBe(true);
+    expect(new Set(colors).size).toBe(strings);
+  });
+
+  it('Cambiar el orden: la más grave pasa arriba y cada cuerda conserva su color', () => {
+    const before = byString(onePerString(strings), strings, LOW_AT_BOTTOM);
+    const after = byString(onePerString(strings), strings, LOW_ON_TOP);
+
+    expect(after.map(({ string, level }) => ({ string, level }))).toEqual(
+      numbers.map((n) => ({ string: n, level: strings - n })),
+    );
+    expect(after.map(({ color }) => color)).toEqual(before.map(({ color }) => color));
+  });
+});
+
+describe('Cuerda y traste de cada nota', () => {
+  it('Notas en dos cuerdas: muestran 3 y 12, cada una con el color de su cuerda', () => {
+    const events = [
+      note({ start: 2, string: 1, fret: 3 }),
+      note({ start: 2.25, string: 6, fret: 12 }),
+      note({ start: 2.5, string: 1, fret: 7 }),
+    ];
+    const views = view(events, 2).sort((a, b) => a.timeLeft - b.timeLeft);
+
+    expect(views.map(({ text, fret, open }) => ({ text, fret, open }))).toEqual([
+      { text: '3', fret: 3, open: false },
+      { text: '12', fret: 12, open: false },
+      { text: '7', fret: 7, open: false },
+    ]);
+    const [lowest, highest, otherLowest] = views.map(({ color }) => color);
+    expect(highest).not.toBe(lowest);
+    expect(otherLowest).toBe(lowest);
+  });
+
+  it('Cuerda al aire: muestra un 0 y se marca para ocupar todo el ancho', () => {
+    expect(view([note({ start: 2, fret: 0 })], 2)).toEqual([expect.objectContaining({ text: '0', open: true })]);
+  });
+
+  it('Nota muerta: muestra una X en lugar del traste', () => {
+    expect(view([note({ start: 2, fret: 5, dead: true })], 2)).toEqual([expect.objectContaining({ text: 'X' })]);
+  });
+});
+
+describe('Acordes', () => {
+  const chord = (start: number) => [
+    note({ start, string: 2, fret: 7 }),
+    note({ start, string: 3, fret: 5 }),
+    note({ start, string: 4, fret: 4 }),
+  ];
+
+  it('Acorde de tres notas: llegan a la vez, en un solo grupo, cada una con su cuerda y su traste', () => {
+    const views = view(chord(2), 1.5).sort((a, b) => a.string - b.string);
+
+    expect(views.map(({ string, text }) => [string, text])).toEqual([
+      [2, '7'],
+      [3, '5'],
+      [4, '4'],
+    ]);
+    expect(new Set(views.map(({ timeLeft }) => timeLeft)).size).toBe(1);
+    expect(views[0]!.group).toEqual(expect.any(Number));
+    expect(new Set(views.map(({ group }) => group)).size).toBe(1);
+  });
+
+  it('dos acordes seguidos son dos grupos distintos', () => {
+    const views = view([...chord(2), ...chord(2.5)], 2);
+    const groupsOf = (timeLeft: number) => new Set(views.filter((n) => n.timeLeft === timeLeft).map(({ group }) => group));
+
+    expect(groupsOf(0).size).toBe(1);
+    expect(groupsOf(0.5).size).toBe(1);
+    expect(new Set(views.map(({ group }) => group)).size).toBe(2);
+  });
+
+  it.each([
+    { testCase: 'separadas medio segundo', second: 2.5 },
+    { testCase: 'muy próximas, a 0,05 segundos', second: 2.05 },
+  ])('Notas sueltas: $testCase, no forman grupo', ({ second }) => {
+    const events = [note({ start: 2, string: 2 }), note({ start: second, string: 3 })];
+
+    expect(view(events, 1.5).map(({ group }) => group)).toEqual([null, null]);
+  });
+});
+
+describe('Qué se ilumina', () => {
+  type NoteData = { timeLeft: number; string?: number; fret?: number; group?: number };
+  const visibleNotes = (...notes: NoteData[]): VisibleNote[] =>
+    notes.map(({ timeLeft, string = 1, fret = 5, group = null }) => ({
+      timeLeft,
+      string,
+      fret,
+      group,
+      tail: 0,
+      level: string - 1,
+      color: '#ffffff',
+      text: String(fret),
+      open: fret === 0,
+    }));
+
+  it('las cuerdas en uso son las que suenan o se tocan en el próximo segundo y medio', () => {
+    const notes = visibleNotes(
+      { timeLeft: -0.5, string: 1 },
+      { timeLeft: 0, string: 2 },
+      { timeLeft: 1.5, string: 5 },
+      { timeLeft: 1.6, string: 6 },
+    );
+    expect(stringsInUse(notes)).toEqual(new Set([1, 2, 5]));
+    expect(stringsInUse([])).toEqual(new Set());
+  });
+
+  it.each([
+    { testCase: 'una nota suelta abre cuatro trastes', notes: visibleNotes({ timeLeft: 1, fret: 5 }), zone: [5, 8] },
+    {
+      testCase: 'reúne las notas seguidas que caben en cuatro trastes',
+      notes: visibleNotes({ timeLeft: 0, fret: 7 }, { timeLeft: 1, fret: 5 }, { timeLeft: 2, fret: 8 }),
+      zone: [5, 8],
+    },
+    {
+      testCase: 'no cuenta con las que aún obligan a mover la mano',
+      notes: visibleNotes({ timeLeft: 0, fret: 3 }, { timeLeft: 1, fret: 12 }, { timeLeft: 2, fret: 1 }),
+      zone: [3, 6],
+    },
+    {
+      testCase: 'un acorde más ancho cabe entero',
+      notes: visibleNotes({ timeLeft: 0, fret: 2, group: 0 }, { timeLeft: 0, fret: 7, group: 0 }),
+      zone: [2, 7],
+    },
+    { testCase: 'las cuerdas al aire no cuentan', notes: visibleNotes({ timeLeft: 0, fret: 0 }, { timeLeft: 1, fret: 9 }), zone: [9, 12] },
+    {
+      testCase: 'una nota que se mantiene no retiene la mano si ya se ha tocado otra',
+      notes: visibleNotes({ timeLeft: -2, fret: 3 }, { timeLeft: -0.5, fret: 12 }, { timeLeft: 1, fret: 14 }),
+      zone: [12, 15],
+    },
+    {
+      testCase: 'mientras se mantiene la última nota tocada, la mano sigue ahí',
+      notes: visibleNotes({ timeLeft: -1, fret: 3 }, { timeLeft: 2, fret: 12 }),
+      zone: [3, 6],
+    },
+    { testCase: 'no se sale del mástil', notes: visibleNotes({ timeLeft: 0, fret: 24 }), zone: [21, 24] },
+  ])('zona de la mano: $testCase', ({ notes, zone }) => {
+    expect(handZone(notes)).toEqual({ from: zone[0], to: zone[1] });
+  });
+
+  it('sin notas pisadas no hay zona de la mano', () => {
+    expect(handZone(visibleNotes({ timeLeft: 0, fret: 0 }))).toBeNull();
+  });
+
+  it('la mano sigue a una melodía de notas cortas aunque se mantenga un bajo', () => {
+    const event = (start: number, duration: number, string: number, fret: number) => ({
+      start,
+      duration,
+      string,
+      fret,
+      dead: false,
+    });
+    const scene = createScene([event(0, 4, 1, 3), event(1, 0.2, 6, 12), event(1.5, 0.2, 6, 12), event(2, 0.2, 6, 13)], 6);
+
+    for (const seconds of [0.9, 1, 1.02, 1.4, 1.5]) {
+      expect(handZone(scene.at(seconds, false)), `segundo ${seconds}`).toMatchObject({ from: 12 });
+    }
+    // Pasada la última nota del 12, lo próximo es el 13.
+    expect(handZone(scene.at(1.52, false))).toMatchObject({ from: 13 });
+    expect(handZone(scene.at(3, false))).toMatchObject({ from: 3 });
+  });
+});
