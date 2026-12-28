@@ -112,6 +112,18 @@ La autopista SHALL marcar con una raya el inicio de cada compás y el final del 
 - **WHEN** la canción está en el segundo 7
 - **THEN** se ve una raya a 1 segundo, donde vuelve a empezar el compás 1, y otra a 3 segundos
 
+### Requirement: Minimapa de la canción
+Encima de la autopista SHALL verse la canción entera, con un bloque por cada compás en el orden en que se toca y una marca de por dónde va. Cada bloque SHALL ser más alto cuanto más se toque en ese compás de la pista elegida. El minimapa solo informa: no sirve para moverse por la canción.
+
+#### Scenario: Canción con repetición
+- **GIVEN** una canción de 8 compases iguales de largo que repite los 4 primeros
+- **WHEN** David elige una pista de guitarra y la canción va por la mitad
+- **THEN** el minimapa tiene 12 bloques y la marca está en el centro
+
+#### Scenario: Pista de batería
+- **WHEN** David elige la batería
+- **THEN** el minimapa no se ve
+
 ### Requirement: Acordes
 Las notas de un acorde SHALL llegar juntas a la línea y verse como un grupo.
 

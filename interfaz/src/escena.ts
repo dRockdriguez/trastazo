@@ -105,7 +105,10 @@ export interface ZonaDeLaMano {
 
 /** Los trastes que se alcanzan sin mover la mano para tocar lo más próximo, o null si no hay nada que pisar. */
 export function zonaDeLaMano(notas: NotaVisible[]): ZonaDeLaMano | null {
-  const pisadas = notas.filter(({ alAire }) => !alAire);
+  const todas = notas.filter(({ alAire }) => !alAire);
+  // La mano está en lo último que se ha tocado, aunque suene aún algo anterior. Si no suena nada, en lo próximo.
+  const ultimoAtaque = todas.filter(({ faltan }) => faltan <= 0).at(-1)?.faltan;
+  const pisadas = ultimoAtaque === undefined ? todas : todas.filter(({ faltan }) => faltan >= ultimoAtaque);
   const primera = pisadas[0];
   if (!primera) return null;
 

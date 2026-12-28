@@ -214,6 +214,16 @@ describe('Qué se ilumina', () => {
       zona: [2, 7],
     },
     { caso: 'las cuerdas al aire no cuentan', notas: visibles({ faltan: 0, traste: 0 }, { faltan: 1, traste: 9 }), zona: [9, 12] },
+    {
+      caso: 'una nota que se mantiene no retiene la mano si ya se ha tocado otra',
+      notas: visibles({ faltan: -2, traste: 3 }, { faltan: -0.5, traste: 12 }, { faltan: 1, traste: 14 }),
+      zona: [12, 15],
+    },
+    {
+      caso: 'mientras se mantiene la última nota tocada, la mano sigue ahí',
+      notas: visibles({ faltan: -1, traste: 3 }, { faltan: 2, traste: 12 }),
+      zona: [3, 6],
+    },
     { caso: 'no se sale del mástil', notas: visibles({ faltan: 0, traste: 24 }), zona: [21, 24] },
   ])('zona de la mano: $caso', ({ notas, zona }) => {
     expect(zonaDeLaMano(notas)).toEqual({ desde: zona[0], hasta: zona[1] });

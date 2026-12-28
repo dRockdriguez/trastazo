@@ -162,3 +162,43 @@ h2 {
 .controles p {
   font-variant-numeric: tabular-nums;
 }
+
+.minimapa {
+  position: relative;
+  height: 3.5rem;
+  padding: 0.5rem 0;
+  background: #0a1a29;
+}
+
+.minimapa[hidden] {
+  display: none;
+}
+
+.minimapa svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.minimapa rect {
+  fill: #b43cf0;
+}
+
+.minimapa .pasado {
+  fill: #4b2a63;
+}
+
+.minimapa .actual {
+  fill: #ff7bf5;
+}
+
+/* La marca de por dónde va. */
+.minimapa::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: var(--avance, 0%);
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 8px #8fe6ff;
+}

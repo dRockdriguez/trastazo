@@ -447,3 +447,27 @@ it('las rayas de compás se acercan con las notas, también al repetir', async (
   pasan(16);
   expect(vista().limitesDeCompas).toEqual([expect.closeTo(1, 3)]);
 });
+
+describe('Minimapa de la canción', () => {
+  const minimapa = () => raiz.querySelector<HTMLElement>('[role="progressbar"]')!;
+
+  it('muestra los compases en el orden en que se tocan y avanza con la canción', async () => {
+    await abrirRepeticiones();
+    elegir('Guitarra');
+    expect(minimapa().querySelectorAll('rect')).toHaveLength(12);
+
+    pulsar('Reproducir');
+    pasan(12);
+    expect(minimapa().getAttribute('aria-valuenow')).toBe('50');
+    pulsar('Volver al principio');
+    expect(minimapa().getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  it('no se ve con la batería', async () => {
+    await abrirQuinteto();
+    elegir('Guitarra solista');
+    expect(seVe(minimapa())).toBe(true);
+    elegir('Batería');
+    expect(seVe(minimapa())).toBe(false);
+  });
+});

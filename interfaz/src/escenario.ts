@@ -69,9 +69,8 @@ export function crearMastil(fondo: number): Mastil {
   return {
     objeto,
     iluminar(zona, avance) {
-      // Sin nada que pisar, se quedan como estaban.
       const destino = (previa: number, dentro: (zona: ZonaDeLaMano) => boolean) =>
-        zona ? previa + ((dentro(zona) ? ENCENDIDO : APAGADO) - previa) * avance : previa;
+        previa + ((zona && dentro(zona) ? ENCENDIDO : APAGADO) - previa) * avance;
 
       rayas.forEach((raya, indice) => {
         raya.luz = destino(raya.luz, ({ desde, hasta }) => indice >= desde - 1 && indice <= hasta);
