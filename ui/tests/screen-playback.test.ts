@@ -203,7 +203,7 @@ describe('4.2 Cambios de pista y de archivo', () => {
     expect(new Set(drumsView().hits.map(({ piece }) => piece))).toEqual(new Set(['kick']));
     expect(root.textContent).not.toMatch(/aún no existe/i);
     expect(visibleButtons()).toEqual(expect.arrayContaining(['Pausar', 'Volver al principio']));
-    expect(root.querySelectorAll('li')).toHaveLength(5);
+    expect(root.querySelectorAll('li input[type="checkbox"]')).toHaveLength(5);
     expect(root.querySelector('section[aria-label="Pista que tocas"]')?.textContent).toContain('Batería');
 
     elapse(1.5);
@@ -326,7 +326,7 @@ describe('4.5 Avisos en el lugar de la autopista', () => {
 
     expect(root.textContent).toMatch(NO_3D);
     expect(root.querySelector('h1')?.textContent).toBe('Ejercicio de prueba');
-    expect(root.querySelectorAll('li')).toHaveLength(5);
+    expect(root.querySelectorAll('li input[type="checkbox"]')).toHaveLength(5);
     expect(playOption('Guitarra solista').checked).toBe(true);
     const data = root.querySelector('section[aria-label="Pista que tocas"]')?.textContent;
     expect(data).toContain('8 compases');

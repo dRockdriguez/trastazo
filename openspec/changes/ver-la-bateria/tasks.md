@@ -27,6 +27,8 @@ Ninguna tarea exige que David pruebe con el instrumento. La 6.1 exige que la pru
 
 - [x] 5.1 Autopista de batería en `drum-stage.ts` y `highway.ts`: carriles con nombre y brillo, bombo, platos, tambores y las tres formas del charles, con el fondo, las rayas y la línea de la guitarra. Es aspecto y no lleva test previo: se comprueba en el navegador con `demo.gp`, que pasa a tener una batería completa, cambiando varias veces entre guitarra y batería sin que quede nada de la otra vista ni haya errores en la consola. Se actualiza el `README.md`, que dice que no hay vista de batería.
 
+- [x] 5.2 Leyenda de los símbolos, pedida por David al probar la vista: una para batería y otra para guitarra y bajo; se puede plegar y sigue plegada al cambiar de pista y de archivo; sin 3D no se ve.
+
 ## 6. Comprobación
 
 - [ ] 6.1 **Comprobación de David, sin instrumento:** en el navegador, con un archivo suyo, confirma que reconoce cada pieza y las tres formas del charles, que los nombres se leen, que el bombo se ve junto a otros golpes y que puede saltar y repetir un trozo. El archivo no se sube al repositorio.
