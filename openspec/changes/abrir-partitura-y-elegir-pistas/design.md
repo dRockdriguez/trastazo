@@ -57,6 +57,6 @@ Si un formato no se puede generar, no se sube un archivo ajeno ni se da el forma
 
 ## Risks / Trade-offs
 
-- [alphaTab puede leer un archivo cortado sin dar error] → Se prueba con archivos cortados por varios puntos y el lector rechaza resultados sin pistas o sin compases.
+- [alphaTab puede leer un archivo cortado sin dar error] → Antes de usar alphaTab, el lector comprueba por la firma que el archivo es de Guitar Pro. En un `.gp`, que es un ZIP, exige además la entrada `score.gpif` y el registro final completo, que falta si el archivo está cortado. Después convierte en `ArchivoIlegible` cualquier error de alphaTab y los resultados sin pistas o sin compases. Se prueba con un `.gp` cortado por varios puntos. En `.gpx` y `.gp3` a `.gp5` solo se mira la firma inicial: sus cortes dependen de lo que detecte alphaTab y están sin probar.
 - [Una voz puede llevar un sonido MIDI de guitarra y aparecer como guitarra] → Se acepta; el archivo no siempre da un dato mejor.
 - [Un formato puede quedarse sin archivo de prueba propio] → Se comprueba pronto si hay vía y, si no, se decide con David.

@@ -14,13 +14,14 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.3 exige que abra u
 - [ ] 2.1 Mostrar los datos: al abrir el `.gp` desde la página se ven el título, el artista y las cinco pistas con su nombre e instrumento. Sin título ni artista se ven el nombre del archivo y "Artista desconocido".
 - [x] 2.2 Distinguir las pistas que se pueden tocar: guitarra, bajo y cualquier percusión sí; voz, teclado, banjo y contrabajo no.
 - [x] 2.3 Conservar los cambios de tempo: 120 al empezar, 90 al principio del compás 3 y 140 en la mitad del 5, cada uno en su posición.
-- [ ] 2.4 Rechazar lo que no se puede leer: archivo cortado, texto con el nombre cambiado a `.gp5` y MusicXML dan error.
+- [x] 2.4 Rechazar lo que no se puede leer: archivo cortado, texto con el nombre cambiado a `.gp5` y MusicXML dan error.
 
 ## 3. Elegir pistas
 
 - [x] 3.1 Interruptores: todas las pistas empiezan activadas; desactivar o volver a activar una, también voz y teclado, no cambia las demás.
 - [x] 3.2 Elegir la pista que se toca: ninguna al abrir; solo una a la vez; voz y teclado no se pueden elegir; elegir no cambia los interruptores; desactivar cualquier pista, incluida la que se toca, no cambia la elegida.
 - [ ] 3.3 Datos de la pista elegida: compases y tempo inicial; afinación de grave a aguda en guitarra y bajo; sin afinación en batería; las repeticiones no suman compases.
+- [ ] 3.4 Controles en la pantalla: cada pista tiene su interruptor y su opción de tocarla, que aparece desactivada en las que no se pueden tocar; al elegir una se ven sus datos.
 
 ## 4. Avisos
 
