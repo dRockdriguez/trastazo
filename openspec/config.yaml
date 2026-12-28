@@ -1,0 +1,14 @@
+schema: spec-driven
+
+context: |
+  Language: Spanish
+  All artifacts must be written in Spanish.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+skillsScope: project
+
+rules:
+  specs:
+    - Cada requisito lleva un escenario comprobable, con números si hay tiempos o porcentajes.
+    - Los límites de audio y detección salen de un prototipo medido.
+  tasks:
+    - Marcar qué tareas exigen una prueba de David con el instrumento.
