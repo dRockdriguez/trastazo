@@ -163,6 +163,22 @@ describe('4.3 Saltar y repetir', () => {
     expect(estado()).toEqual(en(5, true));
   });
 
+  it('Trozo sobre una repetición de la partitura: se ven los compases escritos 4, 1 y otra vez 4', async () => {
+    await abrirRepeticiones();
+    elegir('Guitarra');
+    desactivarCuenta();
+    // El cuarto y el quinto que se tocan, de 2 segundos cada uno.
+    arrastrar(7, 9, REPETICIONES);
+    pulsar('Reproducir');
+
+    const vistos = [compasVisible()];
+    for (let vuelta = 0; vuelta < 2; vuelta++) {
+      pasan(2);
+      vistos.push(compasVisible());
+    }
+    expect(vistos).toEqual(['Compás 4 de 8', 'Compás 1 de 8', 'Compás 4 de 8']);
+  });
+
   it('Quitar el trozo: en el segundo 9 no mueve la canción, 2 segundos después está en 11 y el botón no se ve', async () => {
     await abrirRepeticiones();
     elegir('Guitarra');

@@ -264,3 +264,52 @@ describe('Minimapa con teclado y lector de pantalla', () => {
     expect(saltar).not.toHaveBeenCalled();
   });
 });
+
+describe('Gestos que se cruzan o se quedan a medias', () => {
+  const conPuntero = (elemento: HTMLElement, tipo: string, pointerId: number, x: number) =>
+    elemento.dispatchEvent(
+      Object.assign(new MouseEvent(tipo, { clientX: IZQUIERDA + x, button: tipo === 'pointermove' ? -1 : 0, bubbles: true }), { pointerId }),
+    );
+
+  it('un segundo dedo no cambia ni corta el gesto del primero', () => {
+    const { elemento, saltar, marcarTrozo } = montar(compasesDeDosSegundos(8));
+    conPuntero(elemento, 'pointerdown', 1, 100);
+    conPuntero(elemento, 'pointerdown', 2, 300);
+    conPuntero(elemento, 'pointermove', 2, 340);
+    conPuntero(elemento, 'pointercancel', 2, 0);
+    conPuntero(elemento, 'pointerup', 1, 100);
+
+    expect(saltar.mock.calls).toEqual([[2]]);
+    expect(marcarTrozo).not.toHaveBeenCalled();
+  });
+
+  it('mostrar otra canción descarta el gesto a medias', () => {
+    const { minimapa, apretar, mover, soltar, enTrozo, saltar, marcarTrozo } = montar(compasesDeDosSegundos(8));
+    apretar(100);
+    mover(180);
+    minimapa.mostrar([0, 2, 4, 6], []);
+    mover(220);
+    soltar(220);
+
+    expect(enTrozo()).toEqual([]);
+    expect(saltar).not.toHaveBeenCalled();
+    expect(marcarTrozo).not.toHaveBeenCalled();
+  });
+
+  it('perder la captura del puntero descarta el gesto', () => {
+    const { elemento, apretar, mover, enTrozo } = montar(compasesDeDosSegundos(8));
+    apretar(100);
+    mover(180);
+    conPuntero(elemento, 'lostpointercapture', 1, 0);
+
+    expect(enTrozo()).toEqual([]);
+  });
+});
+
+it('la flecha izquierda pasa de largo los compases sin duración', () => {
+  const { minimapa, tecla, saltar } = montar([0, 0, 2, 2, 4, 6]);
+  minimapa.avanzar(2, 'Compás 3 de 5');
+  tecla('ArrowLeft');
+
+  expect(saltar.mock.calls).toEqual([[1]]);
+});

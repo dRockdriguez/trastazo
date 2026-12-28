@@ -57,6 +57,7 @@ const ALTURA_MINIMA = 0.06;
 const DISTANCIA_DE_ARRASTRE = 5;
 
 interface Gesto {
+  puntero: number;
   x: number;
   y: number;
   pulsado: number;
@@ -89,6 +90,13 @@ export function crearMinimapa({ saltar, marcarTrozo }: AccionesDelMinimapa): Min
     return indice === -1 ? compases.length - 1 : indice;
   }
 
+  /** El último que empieza antes: un compás sin duración empieza a la vez que el siguiente. */
+  function anteriorAlActual(): number {
+    let indice = actual;
+    while (indice > 0 && compases[indice]!.inicio === compases[actual]!.inicio) indice--;
+    return indice;
+  }
+
   function compasBajoElPuntero({ clientX }: PointerEvent): number {
     const { left, width } = elemento.getBoundingClientRect();
     return compasEn(((clientX - left) / width) * total);
@@ -103,7 +111,7 @@ export function crearMinimapa({ saltar, marcarTrozo }: AccionesDelMinimapa): Min
   }
 
   function seguirGesto(evento: PointerEvent): void {
-    if (!gesto) return;
+    if (gesto?.puntero !== evento.pointerId) return;
     const distancia = Math.hypot(evento.clientX - gesto.x, evento.clientY - gesto.y);
     if (!gesto.trozo && distancia < DISTANCIA_DE_ARRASTRE) return;
     const bajoElPuntero = compasBajoElPuntero(evento);
@@ -120,22 +128,33 @@ export function crearMinimapa({ saltar, marcarTrozo }: AccionesDelMinimapa): Min
   }
 
   elemento.addEventListener('pointerdown', (evento) => {
-    if (evento.button !== 0) return;
+    // Mientras dura un gesto, los demás dedos no cuentan.
+    if (evento.button !== 0 || (gesto && gesto.puntero !== evento.pointerId)) return;
     elemento.setPointerCapture(evento.pointerId);
-    gesto = { x: evento.clientX, y: evento.clientY, pulsado: compasBajoElPuntero(evento) };
+    gesto = {
+      puntero: evento.pointerId,
+      x: evento.clientX,
+      y: evento.clientY,
+      pulsado: compasBajoElPuntero(evento),
+    };
   });
   elemento.addEventListener('pointermove', seguirGesto);
   elemento.addEventListener('pointerup', (evento) => {
     seguirGesto(evento);
-    if (!gesto) return;
+    if (gesto?.puntero !== evento.pointerId) return;
     const { pulsado, trozo } = gesto;
     terminarGesto();
     if (trozo) marcarTrozo(trozo.desde, trozo.hasta);
     else saltar(pulsado);
   });
-  elemento.addEventListener('pointercancel', terminarGesto);
+  // La captura se pierde, por ejemplo, si el minimapa se oculta a mitad del gesto.
+  for (const tipo of ['pointercancel', 'lostpointercapture'] as const) {
+    elemento.addEventListener(tipo, ({ pointerId }) => {
+      if (gesto?.puntero === pointerId) terminarGesto();
+    });
+  }
   elemento.addEventListener('keydown', ({ key }) => {
-    if (key === 'ArrowLeft') saltar(Math.max(actual - 1, 0));
+    if (key === 'ArrowLeft') saltar(anteriorAlActual());
     if (key === 'ArrowRight' && actual < compases.length - 1) saltar(actual + 1);
   });
 
@@ -156,7 +175,7 @@ export function crearMinimapa({ saltar, marcarTrozo }: AccionesDelMinimapa): Min
         return bloque;
       });
       dibujo.replaceChildren(...bloques);
-      pintarTrozo();
+      terminarGesto();
     },
     avanzar(segundo, texto) {
       const avance = `${total === 0 ? 0 : (segundo / total) * 100}%`;
