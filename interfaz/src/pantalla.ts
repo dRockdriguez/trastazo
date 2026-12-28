@@ -94,8 +94,8 @@ function mostrarPartitura(zona: HTMLElement, partitura: Partitura, nombreDeArchi
   actualizar();
 
   zona.replaceChildren(
-    crearElemento('h1', partitura.titulo || nombreDeArchivo),
-    crearElemento('p', partitura.artista || 'Artista desconocido'),
+    crearElemento('h1', partitura.titulo.trim() || nombreDeArchivo),
+    crearElemento('p', partitura.artista.trim() || 'Artista desconocido'),
     ...(partitura.pistas.every(({ tipo }) => tipo === 'otro') ? [crearMensajeSinPistasTocables()] : []),
     pistas,
     zonaPistaElegida,

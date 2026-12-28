@@ -23,9 +23,11 @@ PISTAS = [
 ]
 # (compás, negra dentro del compás): tempo
 CAMBIOS = {(3, 0): 90, (5, 2): 140}
+# La cabecera dice 120 y la primera nota lo cambia; en el compás 4 se vuelve a un tempo ya usado.
+CAMBIOS_DIFICILES = {(1, 0): 90, (4, 0): 100, (4, 1): 80, (4, 2): 100}
 
 
-def crear() -> gp.Song:
+def crear(cambios: dict[tuple[int, int], int]) -> gp.Song:
     cancion = gp.Song(title="Ejercicio de prueba", artist="Trastazo", tempo=120)
     cancion.measureHeaders = [
         gp.MeasureHeader(number=n + 1, start=960 * (1 + 4 * n)) for n in range(COMPASES)
@@ -43,7 +45,7 @@ def crear() -> gp.Song:
                 pulso = gp.Beat(voz, status=gp.BeatStatus.normal)
                 traste = 36 if canal == 9 else 1
                 pulso.notes = [gp.Note(pulso, value=traste, string=1, type=gp.NoteType.normal)]
-                tempo = CAMBIOS.get((compas.header.number, negra))
+                tempo = cambios.get((compas.header.number, negra))
                 if numero == 1 and tempo:
                     pulso.effect.mixTableChange = gp.MixTableChange(tempo=gp.MixTableItem(value=tempo))
                 voz.beats.append(pulso)
@@ -52,4 +54,5 @@ def crear() -> gp.Song:
 
 
 for extension, version in {"gp3": (3, 0, 0), "gp4": (4, 0, 6), "gp5": (5, 1, 0)}.items():
-    gp.write(crear(), str(CARPETA / f"quinteto.{extension}"), version=version)
+    gp.write(crear(CAMBIOS), str(CARPETA / f"quinteto.{extension}"), version=version)
+    gp.write(crear(CAMBIOS_DIFICILES), str(CARPETA / f"tempos-dificiles.{extension}"), version=version)

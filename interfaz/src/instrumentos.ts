@@ -35,5 +35,5 @@ export function nombreDeInstrumento(programaMidi: number, esPercusion: boolean):
   if (programaMidi === 32) return 'Contrabajo';
   if (programaMidi >= 52 && programaMidi <= 54) return 'Voz';
   if (programaMidi === 105) return 'Banjo';
-  return FAMILIAS[Math.floor(programaMidi / 8)]!;
+  return FAMILIAS[Math.floor(programaMidi / 8)] ?? 'Otro instrumento';
 }

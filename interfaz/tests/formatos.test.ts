@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ArchivoIlegible, leerPartitura } from '../src/lector';
 import { leerPartituraDePrueba } from './ayudas';
 
-describe.each(['quinteto.gp3', 'quinteto.gp4', 'quinteto.gp5', 'quinteto.gpx', 'quinteto.gp'])(
+describe.each(['quinteto.gp3', 'quinteto.gp4', 'quinteto.gp5', 'quinteto.gpx', 'quinteto-comprimido.gpx', 'quinteto.gp'])(
   'Cada formato admitido: %s',
   (archivo) => {
     const abrir = () => leerPartitura(leerPartituraDePrueba(archivo));
@@ -55,6 +55,25 @@ describe.each(['quinteto.gp3', 'quinteto.gp4', 'quinteto.gp5', 'quinteto.gpx'])(
       { corte: 'por la mitad', bytes: Math.floor(completo.length / 2) },
     ])('$corte da ArchivoIlegible', ({ bytes }) => {
       expect(() => leerPartitura(completo.slice(0, bytes))).toThrow(ArchivoIlegible);
+    });
+  },
+);
+
+describe.each(['tempos-dificiles.gp3', 'tempos-dificiles.gp4', 'tempos-dificiles.gp5'])(
+  'Conservar los cambios de tempo: %s',
+  (archivo) => {
+    const { tempos } = leerPartitura(leerPartituraDePrueba(archivo));
+
+    it('la primera nota cambia el tempo de la cabecera: el inicial es el de la nota', () => {
+      expect(tempos[0]).toEqual({ compas: 1, posicion: 0, pulsosPorMinuto: 90 });
+    });
+
+    it('volver a un tempo ya usado en el mismo compás también cuenta', () => {
+      expect(tempos.filter((tempo) => tempo.compas === 4)).toEqual([
+        { compas: 4, posicion: 0, pulsosPorMinuto: 100 },
+        { compas: 4, posicion: 0.25, pulsosPorMinuto: 80 },
+        { compas: 4, posicion: 0.5, pulsosPorMinuto: 100 },
+      ]);
     });
   },
 );

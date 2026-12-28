@@ -1,4 +1,4 @@
-import { importer, type model } from '@coderline/alphatab';
+import { importer, model } from '@coderline/alphatab';
 import { esGuitarPro } from './formato';
 import { nombreDeInstrumento, tipoDeInstrumento, type TipoDeInstrumento } from './instrumentos';
 
@@ -25,9 +25,12 @@ export interface Partitura {
   /** Número de compases escritos, sin sumar las repeticiones. */
   compases: number;
   pistas: Pista[];
-  /** Nunca está vacía: el primero es el tempo inicial, en el compás 1. */
+  /** En orden. El primero es el tempo inicial: alphaTab pone 120 si el archivo no trae ninguno. */
   tempos: Tempo[];
 }
+
+/** El canal 10 del estándar MIDI, que alphaTab numera desde 0. */
+const CANAL_DE_PERCUSION = 9;
 
 /** El archivo está dañado o no es de Guitar Pro. */
 export class ArchivoIlegible extends Error {
@@ -35,19 +38,23 @@ export class ArchivoIlegible extends Error {
 }
 
 export function leerPartitura(bytes: Uint8Array): Partitura {
-  const partitura = cargarConAlphaTab(bytes);
+  const carga = cargarConAlphaTab(bytes);
+  const { partitura } = carga;
   return {
     titulo: partitura.title,
     artista: partitura.artist,
     compases: partitura.masterBars.length,
     pistas: partitura.tracks.map(leerPista),
-    tempos: leerTempos(partitura),
+    tempos: leerTempos(carga),
   };
 }
 
 function leerPista(pista: model.Track): Pista {
   const programa = pista.playbackInfo.program;
-  const esPercusion = pista.staves.some((pentagrama) => pentagrama.isPercussion);
+  // alphaTab solo marca como percusión las baterías; las congas, por ejemplo, se reconocen por el canal.
+  const esPercusion =
+    pista.playbackInfo.primaryChannel === CANAL_DE_PERCUSION ||
+    pista.staves.some((pentagrama) => pentagrama.isPercussion);
   const tipo = tipoDeInstrumento(programa, esPercusion);
   return {
     nombre: pista.name,
@@ -64,34 +71,72 @@ function leerCuerdas(pista: model.Track, tipo: TipoDeInstrumento): number[] {
   return [...pista.staves[0]!.tuning].reverse();
 }
 
-function leerTempos(partitura: model.Score): Tempo[] {
-  const tempos = partitura.masterBars.flatMap((compas) =>
-    compas.tempoAutomations
-      // Si hay varios en la misma posición, vale el último.
-      .filter((cambio, i, todos) => !todos.slice(i + 1).some((otro) => otro.ratioPosition === cambio.ratioPosition))
-      .map((cambio) => ({
-        compas: compas.index + 1,
-        posicion: cambio.ratioPosition,
-        pulsosPorMinuto: cambio.value,
-      })),
-  );
-  // Si el compás 1 no trae tempo, `score.tempo` da el que usa alphaTab por defecto: 120.
-  if (tempos[0]?.compas !== 1) tempos.unshift({ compas: 1, posicion: 0, pulsosPorMinuto: partitura.tempo });
-  return tempos;
+function leerTempos({ partitura, temposDeNotas }: Carga): Tempo[] {
+  // Compás y posición (redondeada, para que dos cálculos del mismo punto coincidan) de cada cambio.
+  const cambios = new Map<string, Tempo>();
+  const anotar = (tempo: Tempo) => cambios.set(`${tempo.compas}:${tempo.posicion.toFixed(6)}`, tempo);
+
+  for (const compas of partitura.masterBars) {
+    for (const cambio of compas.tempoAutomations) {
+      anotar({ compas: compas.index + 1, posicion: cambio.ratioPosition, pulsosPorMinuto: cambio.value });
+    }
+  }
+  // Los de las notas están completos, así que mandan sobre los de la lista de cada compás.
+  for (const { nota, pulsosPorMinuto } of temposDeNotas) {
+    const compas = nota.voice.bar.masterBar;
+    anotar({ compas: compas.index + 1, posicion: nota.playbackStart / compas.calculateDuration(), pulsosPorMinuto });
+  }
+  return [...cambios.values()].sort((a, b) => a.compas - b.compas || a.posicion - b.posicion);
 }
 
-function cargarConAlphaTab(bytes: Uint8Array): model.Score {
+interface Carga {
+  partitura: model.Score;
+  temposDeNotas: { nota: model.Beat; pulsosPorMinuto: number }[];
+}
+
+/**
+ * En .gp3, .gp4 y .gp5 el tempo cambia en una nota. Al leerlos, alphaTab 1.10 pierde los que repiten un valor
+ * dentro del mismo compás y pone el de la cabecera por encima del de la primera nota. Las notas aún tienen los
+ * datos completos justo antes de `Score.finish`, que los borra, así que se copian en ese momento.
+ */
+function cargarCopiandoTempos(bytes: Uint8Array): Carga {
+  const temposDeNotas: Carga['temposDeNotas'] = [];
+  const finishOriginal = model.Score.prototype.finish;
+  model.Score.prototype.finish = function (...argumentos) {
+    for (const nota of notasDe(this)) {
+      for (const cambio of nota.automations) {
+        if (cambio.type === model.AutomationType.Tempo) temposDeNotas.push({ nota, pulsosPorMinuto: cambio.value });
+      }
+    }
+    return finishOriginal.apply(this, argumentos);
+  };
+  try {
+    return { partitura: importer.ScoreLoader.loadScoreFromBytes(bytes), temposDeNotas };
+  } finally {
+    model.Score.prototype.finish = finishOriginal;
+  }
+}
+
+function notasDe(partitura: model.Score): model.Beat[] {
+  return partitura.tracks
+    .flatMap((pista) => pista.staves)
+    .flatMap((pentagrama) => pentagrama.bars)
+    .flatMap((compas) => compas.voices)
+    .flatMap((voz) => voz.beats);
+}
+
+function cargarConAlphaTab(bytes: Uint8Array): Carga {
   // alphaTab también lee formatos que no son de Guitar Pro y archivos cortados.
   if (!esGuitarPro(bytes)) throw new ArchivoIlegible('El archivo no es de Guitar Pro o está cortado');
 
-  let partitura: model.Score;
+  let carga: Carga;
   try {
-    partitura = importer.ScoreLoader.loadScoreFromBytes(bytes);
+    carga = cargarCopiandoTempos(bytes);
   } catch (error) {
     throw new ArchivoIlegible('alphaTab no ha podido leer el archivo', { cause: error });
   }
-  if (partitura.tracks.length === 0 || partitura.masterBars.length === 0) {
+  if (carga.partitura.tracks.length === 0 || carga.partitura.masterBars.length === 0) {
     throw new ArchivoIlegible('La partitura no tiene pistas o no tiene compases');
   }
-  return partitura;
+  return carga;
 }

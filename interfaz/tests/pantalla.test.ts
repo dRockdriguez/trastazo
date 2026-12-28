@@ -84,6 +84,14 @@ describe('Mostrar los datos de la partitura', () => {
     });
   });
 
+  it('Instrumentos parecidos: se puede tocar la pista de congas, pero no las de banjo y contrabajo', async () => {
+    abrir('parecidos.gp');
+    await vi.waitFor(() => expect(tituloVisible()).toBe('Instrumentos parecidos'));
+
+    const opciones = [...raiz.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(opciones.map((opcion) => opcion.disabled)).toEqual([false, true, true]);
+  });
+
   it('Archivo sin título ni artista: se ven "ensayo.gp" y "Artista desconocido"', async () => {
     abrir('sin-titulo.gp', 'ensayo.gp');
 

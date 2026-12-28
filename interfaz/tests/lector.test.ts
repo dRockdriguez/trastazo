@@ -125,4 +125,16 @@ describe('Avisar si el archivo no se puede leer', () => {
 
     expect(errorAlLeer(enBytes(musicXml))).toBeInstanceOf(ArchivoIlegible);
   });
+
+  it('Archivo que no es de Guitar Pro: un MusicXML comprimido, que también es un ZIP, da ArchivoIlegible', () => {
+    expect(errorAlLeer(leerPartituraDePrueba('partitura.mxl'))).toBeInstanceOf(ArchivoIlegible);
+  });
+});
+
+describe('Instrumentos parecidos', () => {
+  it('las congas que el archivo no marca como batería cuentan como batería por su canal MIDI', () => {
+    const [congas] = leerPartitura(leerPartituraDePrueba('congas.gp')).pistas;
+
+    expect(congas).toMatchObject({ nombre: 'Congas', tipo: 'bateria', instrumento: 'Batería', cuerdas: [] });
+  });
 });

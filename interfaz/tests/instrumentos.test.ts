@@ -30,3 +30,7 @@ describe('Mostrar los datos de la partitura: nombre visible del instrumento', ()
     expect(nombreDeInstrumento(programa, true)).toBe('Batería');
   });
 });
+
+it.each([-1, 128])('un programa fuera del estándar MIDI (%i) se ve como "Otro instrumento"', (programa) => {
+  expect(nombreDeInstrumento(programa, false)).toBe('Otro instrumento');
+});
