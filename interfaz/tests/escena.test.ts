@@ -243,9 +243,11 @@ describe('Qué se ilumina', () => {
     });
     const escena = crearEscena([evento(0, 4, 1, 3), evento(1, 0.2, 6, 12), evento(1.5, 0.2, 6, 12), evento(2, 0.2, 6, 13)], 6);
 
-    for (const segundo of [0.9, 1, 1.02, 1.4, 1.5, 1.52]) {
+    for (const segundo of [0.9, 1, 1.02, 1.4, 1.5]) {
       expect(zonaDeLaMano(escena.en(segundo, false)), `segundo ${segundo}`).toMatchObject({ desde: 12 });
     }
+    // Pasada la última nota del 12, lo próximo es el 13.
+    expect(zonaDeLaMano(escena.en(1.52, false))).toMatchObject({ desde: 13 });
     expect(zonaDeLaMano(escena.en(3, false))).toMatchObject({ desde: 3 });
   });
 });
