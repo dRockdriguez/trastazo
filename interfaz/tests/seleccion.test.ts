@@ -1,15 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { leerPartitura } from '../src/lector';
-import { cambiarActivada, crearSeleccion } from '../src/seleccion';
+import { cambiarActivada, crearSeleccion, elegirPista } from '../src/seleccion';
 import { leerPartituraDePrueba } from './ayudas';
 
 // Orden de las pistas en quinteto.gp: guitarra, bajo, batería, voz y teclado.
+const GUITARRA = 0;
 const BAJO = 1;
+const BATERIA = 2;
 const VOZ = 3;
 const TECLADO = 4;
 
+function abrir(archivo: string) {
+  const partitura = leerPartitura(leerPartituraDePrueba(archivo));
+  return { partitura, seleccion: crearSeleccion(partitura) };
+}
+
 function seleccionRecienAbierta() {
-  return crearSeleccion(leerPartitura(leerPartituraDePrueba('quinteto.gp')));
+  return abrir('quinteto.gp').seleccion;
+}
+
+function conGuitarraElegida() {
+  const { partitura, seleccion } = abrir('quinteto.gp');
+  return { partitura, seleccion: elegirPista(seleccion, partitura, GUITARRA) };
 }
 
 describe('Todas las pistas empiezan activadas', () => {
@@ -41,5 +53,55 @@ describe('Activar y desactivar cada pista', () => {
     const seleccion = cambiarActivada(sinVozNiTeclado, VOZ, true);
 
     expect(seleccion.activadas).toEqual([true, true, true, true, false]);
+  });
+
+  it('Desactivar una pista: al desactivar el bajo, la guitarra sigue elegida para tocar', () => {
+    const seleccion = cambiarActivada(conGuitarraElegida().seleccion, BAJO, false);
+
+    expect(seleccion).toEqual({ activadas: [true, false, true, true, true], pistaQueSeToca: GUITARRA });
+  });
+
+  it('Desactivar la pista que se toca: queda desactivada y sigue elegida para tocar', () => {
+    const seleccion = cambiarActivada(conGuitarraElegida().seleccion, GUITARRA, false);
+
+    expect(seleccion).toEqual({ activadas: [false, true, true, true, true], pistaQueSeToca: GUITARRA });
+  });
+});
+
+describe('Elegir la pista que se toca', () => {
+  it('Ninguna pista elegida al abrir', () => {
+    expect(seleccionRecienAbierta().pistaQueSeToca).toBeNull();
+  });
+
+  it('Elegir una pista que se puede tocar: la batería sustituye a la guitarra y ningún interruptor cambia', () => {
+    const { partitura, seleccion: conGuitarra } = conGuitarraElegida();
+    expect(conGuitarra.pistaQueSeToca).toBe(GUITARRA);
+    const sinBajo = cambiarActivada(conGuitarra, BAJO, false);
+
+    const seleccion = elegirPista(sinBajo, partitura, BATERIA);
+
+    expect(seleccion).toEqual({ activadas: [true, false, true, true, true], pistaQueSeToca: BATERIA });
+  });
+
+  it.each([
+    { nombre: 'voz', pista: VOZ },
+    { nombre: 'teclado', pista: TECLADO },
+  ])('Voz y teclado no se pueden elegir: al intentarlo con $nombre, la guitarra sigue elegida', ({ pista }) => {
+    const { partitura, seleccion: conGuitarra } = conGuitarraElegida();
+
+    const seleccion = elegirPista(conGuitarra, partitura, pista);
+
+    expect(seleccion).toEqual({ activadas: [true, true, true, true, true], pistaQueSeToca: GUITARRA });
+  });
+
+  // Orden de las pistas en parecidos.gp: congas, banjo y contrabajo.
+  it.each([
+    { nombre: 'las congas se pueden elegir', pista: 0, elegida: 0 },
+    { nombre: 'el banjo no se puede elegir', pista: 1, elegida: null },
+    { nombre: 'el contrabajo no se puede elegir', pista: 2, elegida: null },
+  ])('Instrumentos parecidos: $nombre', ({ pista, elegida }) => {
+    const { partitura, seleccion } = abrir('parecidos.gp');
+
+    expect(elegirPista(seleccion, partitura, pista).pistaQueSeToca).toBe(elegida);
   });
 });

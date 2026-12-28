@@ -1,7 +1,9 @@
 import { importer } from '@coderline/alphatab';
+import { tipoDeInstrumento, type TipoDeInstrumento } from './instrumentos';
 
 export interface Pista {
   nombre: string;
+  tipo: TipoDeInstrumento;
 }
 
 export interface Tempo {
@@ -24,7 +26,13 @@ export function leerPartitura(bytes: Uint8Array): Partitura {
   return {
     titulo: partitura.title,
     artista: partitura.artist,
-    pistas: partitura.tracks.map((pista) => ({ nombre: pista.name })),
+    pistas: partitura.tracks.map((pista) => ({
+      nombre: pista.name,
+      tipo: tipoDeInstrumento(
+        pista.playbackInfo.program,
+        pista.staves.some((pentagrama) => pentagrama.isPercussion),
+      ),
+    })),
     tempos: partitura.masterBars.flatMap((compas) =>
       compas.tempoAutomations.map((cambio) => ({
         compas: compas.index + 1,
