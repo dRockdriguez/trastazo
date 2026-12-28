@@ -7,6 +7,7 @@ export const TICKS_PER_QUARTER = 960;
 
 /** Intensidad MIDI de ppp y de fff, y lo que sube de una dinámica a la siguiente. */
 const MIN_VELOCITY = 15;
+const MAX_KEY = 127;
 const MAX_VELOCITY = 127;
 const VELOCITY_STEP = 16;
 
@@ -71,10 +72,16 @@ export function readSounds(
         duration: note.isDead
           ? Math.min(duration, MAX_DEAD_SECONDS / secondsPerQuarterAt(tempos, bar, position / barDuration))
           : duration,
-        key: isPercussion ? soundOf(note, track).midi : note.realValue,
+        key: isPercussion ? soundOf(note, track).midi : withinMidiRange(note.realValue),
         velocity: velocityOf(note),
       };
     });
+}
+
+/** Cambia de octava las notas que MIDI no admite, como algunos armónicos muy agudos. */
+function withinMidiRange(key: number): number {
+  if (key > MAX_KEY) return key - 12 * Math.ceil((key - MAX_KEY) / 12);
+  return key < 0 ? key + 12 * Math.ceil(-key / 12) : key;
 }
 
 /** La escrita en el archivo, si la hay, o la de su dinámica con su acento. */

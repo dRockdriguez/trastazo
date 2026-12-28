@@ -172,7 +172,7 @@ describe('Puente de sonido con la app de escritorio', () => {
     expect(app.sent).toEqual([{ name: 'soundCommand', data: command }]);
   });
 
-  it('al cargar pide el estado una vez, cuando la página ya escucha la respuesta', () => {
+  it('al cargar, también si es una recarga, calla la canción anterior, enciende el metrónomo y pide el estado una vez', () => {
     const app = openAppWindow();
     const received: SoundState[] = [];
     app.onMessage = () => app.emit('soundState', STATE);
@@ -181,8 +181,12 @@ describe('Puente de sonido con la app de escritorio', () => {
 
     bridge.onState((state) => received.push(state));
 
-    expect(app.sent).toEqual([READY]);
-    expect(received).toEqual([STATE]);
+    const start = [
+      { type: 'loadSong', duration: 0, tracks: [], clicks: [] },
+      { type: 'setMetronomeOn', on: true },
+    ].map((data) => ({ name: 'soundCommand', data }));
+    expect(app.sent).toEqual([...start, READY]);
+    expect(received.at(-1)).toEqual(STATE);
   });
 
   it('vuelve a pedir el estado cada vez que la página vuelve a estar visible, y no al ocultarse', () => {

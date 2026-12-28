@@ -2,6 +2,8 @@ import type { SoundBridge } from './sound-bridge';
 
 const WINDOW_SECONDS = 2;
 const JUMP_SECONDS = 0.05;
+/** Lo que tiene que durar un salto hacia atrás para no confundirlo con mensajes atrasados. */
+const LATE_SECONDS = 0.15;
 
 export interface SongClock {
   /** Hora de lo que se está oyendo, en segundos. Desde el primer mensaje, nunca retrocede. */
@@ -18,11 +20,18 @@ export function createSongClock(bridge: Pick<SoundBridge, 'onAudioClock'>, frame
   let offset: number | null = null;
   let latest = -Infinity;
   let lead = 0;
+  /** Cuándo llegó el primero de los últimos mensajes muy atrasados, o null si el último no lo es. */
+  let lateSince: number | null = null;
 
   bridge.onAudioClock((clock) => {
     const receivedAt = frameNow();
     const sample = { receivedAt, offset: clock.seconds - receivedAt };
-    const jumped = offset !== null && Math.abs(sample.offset - offset) > JUMP_SECONDS;
+    const difference = offset === null ? 0 : sample.offset - offset;
+    if (difference >= -JUMP_SECONDS) lateSince = null;
+    else lateSince ??= receivedAt;
+    const jumpedBack = lateSince !== null && receivedAt - lateSince >= LATE_SECONDS;
+    if (jumpedBack) lateSince = null;
+    const jumped = difference > JUMP_SECONDS || jumpedBack;
     const recent = jumped ? [] : samples.filter((previous) => receivedAt - previous.receivedAt <= WINDOW_SECONDS);
     samples = [...recent, sample];
     offset = Math.max(...samples.map((each) => each.offset));

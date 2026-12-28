@@ -170,6 +170,14 @@ describe('Intensidad de cada nota', () => {
     expect(velocities(2)).toEqual([95, 63, 79, 127]);
   });
 
+  it('una nota fuera de lo que admite MIDI suena en la octava más cercana, para no perder la canción', () => {
+    const { sounds } = pianoFromTex('\\staff{score} \\instrument 0 :4 C9 G9 A9 B9');
+
+    const keys = sounds.map(({ key }) => key);
+    expect(Math.max(...keys)).toBeLessThanOrEqual(127);
+    expect(keys.map((key) => key % 12)).toEqual([0, 7, 9, 11]);
+  });
+
   it('sube dos pasos en las de acento fuerte', () => {
     const { sounds } = pianoFromTex('\\staff{score} \\instrument 0 :4 C4{dy mf} C4{dy mf hac} r r');
 

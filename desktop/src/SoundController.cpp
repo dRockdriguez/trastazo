@@ -124,7 +124,6 @@ bool SoundController::apply (const ReportFrames& command)
     return false;
 }
 
-// Aún no hacen nada: falta el motor de la canción.
 bool SoundController::apply (const LoadSong& command)
 {
     engine.song().load (command);

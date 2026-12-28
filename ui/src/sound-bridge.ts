@@ -123,7 +123,10 @@ export type SoundCommand =
 
 /** Mensajes con la app de escritorio. */
 export interface SoundBridge {
-  /** Además, pide el estado a la app, que responde a `listener`. */
+  /**
+   * Además, pide el estado a la app, que responde a `listener`. Antes deja la canción y el metrónomo como al
+   * abrirla, porque si la página se ha recargado la app sigue con lo de antes.
+   */
   onState(listener: (state: SoundState) => void): void;
   /** El nivel va de 0 a 1. */
   onInputLevel(listener: (peak: number) => void): void;
@@ -155,6 +158,8 @@ export function createSoundBridge(target: Window): SoundBridge | null {
   return {
     onState(listener) {
       backend.addEventListener('soundState', (data) => listener(data as SoundState));
+      send({ type: 'loadSong', duration: 0, tracks: [], clicks: [] });
+      send({ type: 'setMetronomeOn', on: true });
       send({ type: 'ready' });
     },
     onInputLevel(listener) {

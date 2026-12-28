@@ -82,13 +82,29 @@ describe('Cada nota suena al llegar a la línea: el reloj de la app', () => {
     run(0, 3, (elapsed) => ENGINE_START + elapsed);
     const before = clock.now();
 
-    send(message(ENGINE_START + 3 - 0.2));
-    expect(clock.now()).toBe(before);
-    page += 0.1;
-    expect(clock.now()).toBe(before);
+    for (let elapsed = 3; elapsed < 3.19; elapsed += MESSAGE_SECONDS) {
+      page = PAGE_START + elapsed;
+      send(message(ENGINE_START + elapsed - 0.5));
+    }
+    const waiting = clock.now();
+    expect(waiting).toBeGreaterThanOrEqual(before);
+    page = PAGE_START + 3.3;
+    expect(clock.now()).toBe(waiting);
 
-    page += 0.4;
-    expect(clock.now()).toBeCloseTo(ENGINE_START + 3.3, 6);
+    page = PAGE_START + 4;
+    expect(clock.now()).toBeCloseTo(ENGINE_START + 3.5, 6);
+  });
+
+  it('si la página se atasca y llegan juntos varios mensajes atrasados, la hora no cambia', () => {
+    run(0, 3, (elapsed) => ENGINE_START + elapsed);
+    page = PAGE_START + 3.25;
+    const expected = clock.now();
+
+    for (const sentAt of [3, 3.06, 3.12, 3.18]) send(message(ENGINE_START + sentAt));
+
+    expect(clock.now()).toBe(expected);
+    page += 0.1;
+    expect(clock.now()).toBeCloseTo(expected + 0.1, 6);
   });
 
   it('una corrección hacia atrás de menos de 50 ms no lo hace retroceder, y acaba en la hora nueva', () => {

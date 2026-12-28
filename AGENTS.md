@@ -80,6 +80,7 @@ No llevan test previo la documentación, la configuración ni los retoques de as
 - Nada se escribe directamente en `main`. Cada cambio va en su rama, `feature/nombre-corto`, creada desde `main` al día.
 - Cada rama se cierra con un pull request que cuenta qué cambia y qué se ha comprobado. Un pull request, un tema.
 - En cada pull request, GitHub ejecuta el linter, los tests, la compilación con tipos y la validación de OpenSpec (`.github/workflows/checks.yml`). No se fusiona si algo falla, si aún no ha terminado o si la rama no está al día con `main`. Las reglas de `main` en GitHub no se quitan ni se rodean para fusionar.
+- «App para Mac» (`app-mac.yml`) no se ejecuta en los pull requests. Si uno toca algo propio de Mac (`*_mac.mm`, el empaquetado o ese workflow), se lanza a mano en su rama y se espera a que pase antes de fusionar.
 - Una comprobación nueva se añade a ese workflow y al `needs` de `all-checks`, que resume todas y es la que exigen las reglas de `main`.
 - La sesión principal lo fusiona sin pedir permiso a David cuando esas comprobaciones pasan, la revisión que toque está resuelta y no hay conflictos. Fusión con squash, y después se borra la rama.
 - Fusionar no sustituye a las aprobaciones de arriba: David sigue aceptando las specs y decidiendo qué issue se implementa.

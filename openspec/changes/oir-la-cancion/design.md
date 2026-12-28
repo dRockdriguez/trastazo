@@ -37,7 +37,7 @@ interface AudioClock {
 }
 ```
 
-La página calcula el desfase entre `seconds` y `performance.now()`, y toma el máximo de los últimos 2 segundos, porque un mensaje solo puede llegar tarde. Si un desfase nuevo se separa más de 50 ms, empieza de cero con él. La hora que da nunca retrocede: si la corrección es hacia atrás, espera quieta.
+La página calcula el desfase entre `seconds` y `performance.now()`, y toma el máximo de los últimos 2 segundos, porque un mensaje solo puede llegar tarde. Si un desfase nuevo se adelanta más de 50 ms, empieza de cero con él. Si se atrasa más de 50 ms, espera a que dure 150 ms, para no confundirlo con mensajes que llegan tarde porque la página se ha atascado. Tras una pérdida de audio de entre 10 y 50 ms, la autopista puede ir ese tiempo por delante durante 2 segundos. La hora que da nunca retrocede: si la corrección es hacia atrás, espera quieta.
 
 En `Environment`, `now()` pasa a ser este reloj en la app y sigue siendo `performance.now()` en el navegador. Se añaden dos funciones: `lead()`, que en el navegador da 0, y `frameNow()`, siempre `performance.now()`. La usa la medida de imágenes, para que las correcciones del reloj no cuenten como imágenes lentas.
 
@@ -80,7 +80,7 @@ Al abrir una partitura, la página manda:
   clicks: [second: number, strong: boolean][] }
 ```
 
-Va antes que cualquier `setTransport` de esa canción. Deja el motor en pausa en el segundo 0, con las pistas activadas y al 100 %. La canción nueva se prepara fuera del hilo de audio y la anterior se borra también fuera.
+Va antes que cualquier `setTransport` de esa canción. Al cargarse la página se manda uno vacío, y el metrónomo encendido, por si es una recarga con la canción en marcha. Deja el motor en pausa en el segundo 0, con las pistas activadas y al 100 %. La canción nueva se prepara fuera del hilo de audio y la anterior se borra también fuera.
 
 - Los tiempos salen de `timeline.ts`, como los de la autopista, no del MIDI de alphaTab. Sus notas nuevas son de todas las pistas, así que un adorno de piano antes del primer compás también retrasa el principio de la canción, para todos a la vez.
 - `Track` gana una lista de sonidos aparte de `notes` y `hits`, que siguen siendo lo que se dibuja. El tono es `realValue` de alphaTab, que incluye afinación, cejilla y armónicos; el de percusión es el número MIDI de `soundOf`.
@@ -166,7 +166,7 @@ Alternativa: TinySoundFont (MIT). Ahorra código propio, pero es una dependencia
 ## Risks / Trade-offs
 
 - [El retardo que declara el aparato puede no ser el real, sobre todo por Bluetooth] → Lo escucha David en la tarea 4.2. Calibrarlo es otra issue.
-- [Muchas pistas con ToneGrid pueden pasarse del tiempo de un bloque de 64 muestras] → «Copiar medidas» cuenta los cortes con la canción sonando. Se comprueba en la 4.2.
+- [Muchas pistas con ToneGrid pueden pasarse del tiempo de un bloque de 64 muestras] → «Copiar medidas» cuenta los cortes de la canción y la guitarra juntas, siempre que la guitarra esté encendida. Se comprueba en la 4.2.
 - [macOS puede pedir el micrófono al abrir solo la salida de un aparato que también tiene entradas, aunque la app no lo pida] → No se puede ver en Linux. Se comprueba en la 4.2.
 - [Un cambio de guitarra limpia a distorsionada a mitad de pista no se oye] → Se acepta en esta versión y se cuenta a David.
 - [La app ocupa 4,3 MB más por el banco] → Se acepta.
