@@ -9,6 +9,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from 'three';
+import { FLOOR_ORDER } from './fade';
 import { FRETS, type HandZone } from './scene';
 
 /** El color al que se funden el suelo y las notas a lo lejos. */
@@ -35,6 +36,7 @@ export function createFretboard(farZ: number): Fretboard {
   // La raya 0 es la cejuela; la raya n cierra el traste n.
   const dividers = Array.from({ length: FRETS + 1 }, (_, divider) => {
     const onFloor = new Mesh(box, new MeshBasicMaterial({ transparent: true, depthWrite: false }));
+    onFloor.renderOrder = FLOOR_ORDER;
     onFloor.position.set(divider, 0, farZ / 2);
     onFloor.scale.set(0.035, 0.01, -farZ);
     const post = new Mesh(box, new MeshBasicMaterial({ transparent: true }));
@@ -50,6 +52,7 @@ export function createFretboard(farZ: number): Fretboard {
       plane,
       new MeshBasicMaterial({ color: marked ? 0x2a7fd0 : 0x1c5aa6, transparent: true, depthWrite: false }),
     );
+    lane.renderOrder = FLOOR_ORDER;
     lane.rotation.x = -Math.PI / 2;
     lane.position.set(fret - 0.5, -0.02, farZ / 2);
     lane.scale.set(1, -farZ, 1);

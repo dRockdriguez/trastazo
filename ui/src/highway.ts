@@ -28,6 +28,7 @@ import {
   handZone,
   type VisibleNote,
 } from './scene';
+import { opacityAt } from './fade';
 import {
   HORIZON_COLOR,
   createBackdrop,
@@ -74,12 +75,16 @@ const VISIBLE_FRETS = 12;
 /** Más ancho que la ventana: una cuerda al aire se toca sin pisar ningún traste. */
 const OPEN_STRING_WIDTH = 40;
 const WHITE = new Color(0xffffff);
-const UNITS_PER_SECOND = 9;
+/** Cuánto se separan en la carretera dos notas seguidas. */
+const UNITS_PER_SECOND = 15;
 const STRING_SPACING = 0.62;
 const FIRST_STRING_Y = 0.55;
 const FAR_Z = -VISIBLE_SECONDS * UNITS_PER_SECOND;
 /** Con cuánta antelación se marca en la cuerda el hueco donde caerá una nota. */
 const SLOT_LEAD_TIME = 1;
+// Las notas se pintan de lejos a cerca, y en cada una, el frente y después el número.
+const FACE_ORDER = 0.001;
+const TEXT_ORDER = 0.002;
 
 /** Solo pinta lo que dice la escena: no decide qué notas se ven ni dónde. */
 export function createHighway(container: HTMLElement): Highway {
@@ -115,7 +120,7 @@ export function createHighway(container: HTMLElement): Highway {
   const plane = new PlaneGeometry(1, 1);
   const materials = new Map<string, MeshLambertMaterial>();
   const labels = new Map<string, MeshBasicMaterial>();
-  const groupMaterial = new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
+  const groupMaterials = new Map<number, LineBasicMaterial>();
   const plates = new Map<string, MeshBasicMaterial>();
   const noteGlow = drawNoteGlow();
   const stringGlow = drawStringGlow();
@@ -132,7 +137,7 @@ export function createHighway(container: HTMLElement): Highway {
   const tails = createPool(() => new Mesh(box), stringStage);
   const feet = createPool(() => new Mesh(box), stringStage);
   const texts = createPool(() => new Mesh(plane), stringStage);
-  const groups = createPool(() => new LineSegments(edges, groupMaterial), stringStage);
+  const groups = createPool(() => new LineSegments(edges), stringStage);
 
   const notePools = [heads, faces, noteGlows, slots, tails, feet, texts, groups];
 
@@ -153,9 +158,13 @@ export function createHighway(container: HTMLElement): Highway {
     fitBackdrop(backdrop, camera.aspect);
   }
 
-  function materialFor(color: string): MeshLambertMaterial {
-    let material = materials.get(color);
-    if (!material) materials.set(color, (material = new MeshLambertMaterial({ color })));
+  function materialFor(color: string, opacity: number): MeshLambertMaterial {
+    const cacheKey = `${color} ${opacity}`;
+    let material = materials.get(cacheKey);
+    if (!material) {
+      material = new MeshLambertMaterial({ color, transparent: true, opacity });
+      materials.set(cacheKey, material);
+    }
     return material;
   }
 
@@ -169,15 +178,16 @@ export function createHighway(container: HTMLElement): Highway {
     return material;
   }
 
-  function plateFor(color: string): MeshBasicMaterial {
-    let material = plates.get(color);
-    if (!material) plates.set(color, (material = createPlate(color)));
-    return material;
-  }
+  const plateFor = (color: string, opacity: number) => fadedMaterial(plates, color, opacity, () => createPlate(color));
+  const labelFor = (text: string, opacity: number) =>
+    fadedMaterial(labels, text, opacity, () => createLabel(text, '#ffffff', '#0b0e17'));
 
-  function labelFor(text: string): MeshBasicMaterial {
-    let material = labels.get(text);
-    if (!material) labels.set(text, (material = createLabel(text, '#ffffff', '#0b0e17')));
+  function groupMaterialFor(opacity: number): LineBasicMaterial {
+    let material = groupMaterials.get(opacity);
+    if (!material) {
+      material = new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 * opacity ** 2 });
+      groupMaterials.set(opacity, material);
+    }
     return material;
   }
 
@@ -189,10 +199,10 @@ export function createHighway(container: HTMLElement): Highway {
       center += (target - center) * (1 - Math.exp(-elapsed * 2.5));
     }
     // En ventanas estrechas la cámara se aleja para que quepan los mismos trastes.
-    const distance = 6.8 * Math.max(1, 1.6 / camera.aspect);
+    const distance = 6.3 * Math.max(1, 1.6 / camera.aspect);
     // Un poco de lado, para que el mástil no se vea plano.
-    camera.position.set(center + 1.4, 2.4 + distance * 0.36, distance);
-    camera.lookAt(center + 0.2, 0.3, -5);
+    camera.position.set(center + 1.4, 2.4 + distance * 0.62, distance);
+    camera.lookAt(center + 0.2, 0.3, -5.5);
   }
 
   function drawStrings(
@@ -273,21 +283,25 @@ export function createHighway(container: HTMLElement): Highway {
       const width = note.open ? OPEN_STRING_WIDTH : 0.86;
       const height = note.open ? 0.16 : 0.46;
 
+      const opacity = opacityAt(note.timeLeft);
+
       const head = heads.nextItem();
-      head.material = materialFor(note.color);
+      head.material = materialFor(note.color, opacity);
+      head.renderOrder = z;
       head.position.set(x, y, z);
       head.scale.set(width, height, 0.16);
 
       // Se apaga a lo lejos y brilla más al llegar a la línea.
       const proximity = 1 - Math.max(note.timeLeft, 0) / VISIBLE_SECONDS;
       const glowMesh = noteGlows.nextItem();
-      glowMesh.material.color.set(note.color).multiplyScalar(note.timeLeft <= 0 ? 1 : 0.5 * proximity);
+      glowMesh.material.color.set(note.color).multiplyScalar(note.timeLeft <= 0 ? 1 : 0.5 * proximity * opacity);
       glowMesh.position.set(x, y, z - 0.1);
       glowMesh.scale.set(width * 2.1, height * 3, 1);
 
       if (!note.open) {
         const face = faces.nextItem();
-        face.material = plateFor(note.color);
+        face.material = plateFor(note.color, opacity);
+        face.renderOrder = z + FACE_ORDER;
         face.position.set(x, y, z + 0.085);
         face.scale.set(width, height, 1);
         if (note.timeLeft > 0 && note.timeLeft < SLOT_LEAD_TIME) {
@@ -299,36 +313,40 @@ export function createHighway(container: HTMLElement): Highway {
       }
 
       const text = texts.nextItem();
-      text.material = labelFor(note.text);
+      text.material = labelFor(note.text, opacity);
       text.position.set(x, y, z + 0.1);
       text.scale.set(0.5, 0.5, 1);
       // Las notas cercanas se pintan encima de las lejanas; sin esto el número de detrás asoma.
-      text.renderOrder = z;
+      text.renderOrder = z + TEXT_ORDER;
 
       if (note.tail > 0) {
         const length = note.tail * UNITS_PER_SECOND;
         const tail = tails.nextItem();
         // La de una cuerda al aire es tan ancha que, opaca, taparía las notas que vienen detrás.
-        tail.material = note.open ? faintMaterial(note.color) : materialFor(note.color);
+        tail.material = note.open ? faintMaterial(note.color) : materialFor(note.color, opacity);
+        tail.renderOrder = z;
         tail.position.set(x, y, z - length / 2);
         tail.scale.set(note.open ? OPEN_STRING_WIDTH : 0.3, note.open ? 0.01 : 0.06, length);
       }
       if (!note.open) {
         const foot = feet.nextItem();
         foot.material = faintMaterial(note.color);
+        foot.renderOrder = z;
         foot.position.set(x, y / 2, z);
         foot.scale.set(0.03, y, 0.03);
       }
       // El marco se ciñe a las notas pisadas y solo crece en altura con las cuerdas al aire.
-      if (note.group !== null) expand(chords, note.group, x, y, width, z, note.open);
+      if (note.group !== null) expand(chords, note.group, x, y, width, z, note.open, opacity);
     }
     for (const bounds of chords.values()) {
-      const { bottom, top, z } = bounds;
+      const { bottom, top, z, opacity } = bounds;
       // Un acorde solo con cuerdas al aire no tiene trastes a los que ceñirse.
       const openOnly = bounds.left > bounds.right;
       const left = openOnly ? center - 1 : bounds.left;
       const right = openOnly ? center + 1 : bounds.right;
       const border = groups.nextItem();
+      border.material = groupMaterialFor(opacity);
+      border.renderOrder = z;
       border.position.set((left + right) / 2, (bottom + top) / 2, z);
       border.scale.set(right - left + 0.3, top - bottom + 0.75, 0.05);
     }
@@ -347,7 +365,7 @@ export function createHighway(container: HTMLElement): Highway {
       }
     });
     drumStage.destroy();
-    for (const material of materials.values()) material.dispose();
+    for (const material of [...materials.values(), ...groupMaterials.values()]) material.dispose();
     for (const texture of [backdrop, noteGlow, stringGlow, slot]) texture.dispose();
     for (const material of [...labels.values(), ...plates.values()]) {
       material.map?.dispose();
@@ -362,12 +380,33 @@ export function createHighway(container: HTMLElement): Highway {
   return { draw, destroy };
 }
 
+/** Guarda un material por opacidad. Los de un mismo dibujo comparten la textura. */
+function fadedMaterial(
+  cache: Map<string, MeshBasicMaterial>,
+  name: string,
+  opacity: number,
+  create: () => MeshBasicMaterial,
+): MeshBasicMaterial {
+  const cacheKey = `${name} ${opacity}`;
+  let material = cache.get(cacheKey);
+  if (!material) {
+    const original = cache.get(name) ?? create();
+    cache.set(name, original);
+    material = original.clone();
+    material.transparent = true;
+    material.opacity = opacity;
+    cache.set(cacheKey, material);
+  }
+  return material;
+}
+
 interface Bounds {
   left: number;
   right: number;
   bottom: number;
   top: number;
   z: number;
+  opacity: number;
 }
 
 function expand(
@@ -378,13 +417,15 @@ function expand(
   width: number,
   z: number,
   open: boolean,
+  opacity: number,
 ): void {
-  const previous = chords.get(group) ?? { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity, z };
+  const previous = chords.get(group) ?? { left: Infinity, right: -Infinity, bottom: Infinity, top: -Infinity, z, opacity };
   chords.set(group, {
     left: open ? previous.left : Math.min(previous.left, x - width / 2),
     right: open ? previous.right : Math.max(previous.right, x + width / 2),
     bottom: Math.min(previous.bottom, y),
     top: Math.max(previous.top, y),
     z,
+    opacity,
   });
 }
