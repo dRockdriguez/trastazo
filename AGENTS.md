@@ -20,20 +20,29 @@ La sesión principal coordina y es la única que habla con David. Antes de empez
 | --- | --- | --- |
 | **Prototipo** | Hay que medir algo del audio o de la sensación al tocar antes de poder decidir | Skill `prototipo`: código desechable, sin spec |
 | **Cambio pequeño** | Corregir un error, retocar textos o aspecto, ordenar código, configuración o documentación | TDD en la sesión principal, sin spec. Si toca código, lo revisa `revisor` |
-| **Cambio grande** | Función nueva, cambio en cómo se detecta, se puntúa o se sincroniza, cambio en los datos que se guardan, o varias partes de la app a la vez | Spec aceptada y después TDD |
+| **Cambio grande** | Función nueva, cambio en cómo se detecta, se puntúa o se sincroniza, cambio en los datos que se guardan, o varias partes de la app a la vez | Spec aceptada, issue en GitHub y, cuando David lo pida, plan y TDD |
 
 Si un cambio pequeño crece hasta cumplir algo de la última fila, se para y se prepara la spec. Si cambia algo que ya describe una spec, se corrige esa spec en el mismo pull request.
 
 ### Cambio grande
 
-1. **Preparar la spec con David, en la conversación.** La sesión principal propone un borrador en lenguaje llano: qué hace, qué casos se comprueban y qué queda fuera. Se corrige hasta que David la acepta de forma expresa. Hasta entonces no se escribe en el repositorio.
-2. **Guardarla.** `creador-specs` la pasa a OpenSpec sin añadir decisiones. Se fusiona en un pull request propio, sin código.
-3. **Implementarla con TDD**, en otra rama.
-4. **Revisarla.** `revisor` siempre; además `revisor-audio` si toca el motor de audio y `evaluador-deteccion` si toca la detección.
-5. **Probarla.** Si afecta al audio o al juego, David la prueba con el instrumento antes de fusionar.
-6. **Archivar** el cambio de OpenSpec.
+1. **Preparar la spec con David, en la conversación.** La sesión principal propone un borrador en lenguaje llano: qué hace, qué casos se comprueban y qué queda fuera. Se corrige hasta que David la acepta de forma expresa.
+2. **Crear la issue en GitHub** con la spec aceptada, tal cual, y pasarle el enlace a David. La issue guarda lo acordado. Aquí se para: no se escribe código ni se toca el repositorio.
+3. **Esperar a que David pida implementar esa issue.** Puede haber varias aceptadas a la vez; el orden lo elige David.
+4. **Planificarla.** `creador-specs` pasa la issue a OpenSpec (spec, diseño y tareas) sin añadir decisiones. Es el plan de trabajo: David no lo revisa y no se le pide el visto bueno.
+5. **Implementarla con TDD**, en la misma rama que el plan. El pull request cierra la issue (`Closes #número`).
+6. **Revisarla.** `revisor` siempre; además `revisor-audio` si toca el motor de audio y `evaluador-deteccion` si toca la detección.
+7. **Fusionarla** y decirle a David cómo probarla: en el navegador o, si afecta al audio o al juego, con el instrumento.
+8. **Archivar** el cambio de OpenSpec cuando David dé la prueba por buena. Si pide retoques, se hacen antes de archivar.
 
-Si al implementar aparece algo que cambia lo acordado, se para y se habla con David.
+### Cuándo preguntar a David
+
+Desde que pide implementar una issue, se trabaja sin pedirle revisión ni confirmación. Solo se para y se le pregunta si:
+
+- lo que hay que construir se aparta mucho de la issue, o el código obliga a cambiar el plan en algo que David notaría;
+- falta una decisión de producto que la issue no resuelve y que costaría deshacer.
+
+Las dudas menores las resuelve la sesión principal, y las cuenta en el pull request.
 
 ### TDD
 
@@ -52,12 +61,12 @@ No llevan test previo la documentación, la configuración ni los retoques de as
 - Nada se escribe directamente en `main`. Cada cambio va en su rama, `feature/nombre-corto`, creada desde `main` al día.
 - Cada rama se cierra con un pull request que cuenta qué cambia y qué se ha comprobado. Un pull request, un tema.
 - La sesión principal lo fusiona sin pedir permiso a David cuando los tests pasan, la revisión que toque está resuelta y no hay conflictos. Fusión con squash, y después se borra la rama.
-- Fusionar no sustituye a las aprobaciones de arriba: David sigue aceptando las specs y probando con el instrumento.
+- Fusionar no sustituye a las aprobaciones de arriba: David sigue aceptando las specs y decidiendo qué issue se implementa.
 - Los subagentes no crean ramas ni pull requests, ni fusionan: lo hace la sesión principal.
 
 OpenSpec necesita Node 22.20 o posterior: `npm install -g @fission-ai/openspec@2.4.2`.
 
 ## Reglas
 
-- El repositorio es público. No subas grabaciones, partituras con derechos ni datos personales.
+- El repositorio es público. No subas grabaciones, partituras con derechos ni datos personales, tampoco en las issues.
 - Nada de `prototipos/` se importa desde la app.
