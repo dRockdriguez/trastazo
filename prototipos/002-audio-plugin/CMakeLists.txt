@@ -7,7 +7,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include(FetchContent)
 FetchContent_Declare(JUCE
-    URL https://codeload.github.com/juce-framework/JUCE/tar.gz/refs/tags/9.0.7)
+    URL https://codeload.github.com/juce-framework/JUCE/tar.gz/refs/tags/9.0.7
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(JUCE)
 
 juce_add_gui_app(PruebaAudio
@@ -42,7 +43,7 @@ foreach(objetivo PruebaAudio Pruebas)
     target_compile_definitions(${objetivo} PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=1)
 endforeach()
 foreach(objetivo PruebaAudio PluginPrueba Pruebas)
-    target_compile_definitions(${objetivo} PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_compile_definitions(${objetivo} PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 endforeach()
 
 enable_testing()

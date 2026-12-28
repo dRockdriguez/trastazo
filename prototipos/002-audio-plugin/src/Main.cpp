@@ -14,7 +14,7 @@ public:
         : DocumentWindow (p.getName(), Colours::black, DocumentWindow::closeButton)
     {
         setUsingNativeTitleBar (true);
-        auto* editor = p.createEditorIfNeeded();
+        auto* editor = p.createEditorAndMakeActive();
         setContentOwned (editor != nullptr ? editor : new GenericAudioProcessorEditor (p), true);
         setResizable (editor != nullptr && editor->isResizable(), false);
         centreWithSize (getWidth(), getHeight());
@@ -170,7 +170,8 @@ private:
 
         const auto ajuste = dispositivos.getAudioDeviceSetup();
         aviso = "Cargando " + elegido->name + "...";
-        formatos.createPluginInstanceAsync (*elegido, ajuste.sampleRate, ajuste.bufferSize,
+        const bool hayInterfaz = ajuste.sampleRate > 0 && ajuste.bufferSize > 0;
+        formatos.createPluginInstanceAsync (*elegido, hayInterfaz ? ajuste.sampleRate : 48000.0, hayInterfaz ? ajuste.bufferSize : 64,
             [seguro = SafePointer<Principal> (this)] (std::unique_ptr<AudioPluginInstance> p, const String& error)
             {
                 if (seguro == nullptr)
@@ -236,11 +237,11 @@ private:
         const double segundos = segundosPrueba - jmax (0.0, (pruebaHasta - Time::getMillisecondCounterHiRes()) / 1000.0);
         const int cortes = cortesInterfaz() - cortesAlEmpezar + motor.bloquesTardios.load();
         const bool mismaConfig = configPrueba == configuracion();
-        resultadoPrueba = String (cortes) + " cortes en " + String (roundToInt (segundos)) + " s, carga maxima "
+        resultadoPrueba = String (cortes) + " cortes en " + String (roundToInt (segundos)) + String::fromUTF8 (" s, carga máxima ")
                         + String (roundToInt (motor.cargaMaxima.load() * 100)) + " %"
-                        + (! mismaConfig ? " (no vale: cambio la configuracion)"
-                           : ! completa  ? " (incompleta)"
-                           : cortes == 0 ? " -> CUMPLE" : " -> NO CUMPLE");
+                        + (! mismaConfig ? String::fromUTF8 (" (no vale: cambió la configuración)")
+                           : ! completa  ? String (" (incompleta)")
+                           : cortes == 0 ? String (" -> CUMPLE") : String (" -> NO CUMPLE"));
         pruebaHasta = 0;
         aviso = "Prueba terminada.";
         prueba.setButtonText ("Prueba de 5 minutos");
@@ -264,7 +265,7 @@ private:
             medida = motor.leerMedida();
             configMedida = configuracion();
             aviso = medida.valido ? "Retardo medido."
-                                  : "No se reconoce la señal: revisa el cable, la entrada elegida y el nivel.";
+                                  : String::fromUTF8 ("No se reconoce la señal: revisa el cable, la entrada elegida y el nivel.");
         }
         if (pruebaHasta > 0 && Time::getMillisecondCounterHiRes() >= pruebaHasta)
             terminarPrueba (true);
@@ -300,7 +301,7 @@ private:
         if (medida.valido && configMedida == configuracion())
         {
             const int total = medida.muestras + motor.getRetardoPlugin();
-            l.add ("Medido:      " + ms (medida.muestras) + " (variacion " + String (medida.variacion) + " muestras)");
+            l.add ("Medido:      " + ms (medida.muestras) + String::fromUTF8 (" (variación ") + String (medida.variacion) + " muestras)");
             l.add ("Con plugin:  " + ms (total) + (motor.getPlugin() == nullptr ? " (falta cargar el plugin)"
                                                    : total * 1000.0 / fs < limiteMs ? " -> CUMPLE" : " -> NO CUMPLE"));
         }

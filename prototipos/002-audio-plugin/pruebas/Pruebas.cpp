@@ -53,7 +53,7 @@ int main (int argc, char** argv)
     {
         Motor m;
         const auto r = medirConCable (m, 44100, 128, 500, -0.05f, 0.002f);
-        comprobar (r.valido && r.muestras == 500, "señal baja y con la fase invertida");
+        comprobar (r.valido && r.muestras == 500, juce::String::fromUTF8 ("señal baja y con la fase invertida"));
     }
     {
         Motor m;
@@ -97,7 +97,7 @@ int main (int argc, char** argv)
             comprobar (std::abs (izq - 0.25f) < 1.0e-4f && std::abs (der - 0.25f) < 1.0e-4f,
                        "el sonido pasa por el plugin y sale por los dos lados");
             m.ponerPlugin (nullptr);
-            comprobar (std::abs (bloque (0.5f).first - 0.5f) < 1.0e-4f, "al quitarlo pasa la señal limpia");
+            comprobar (std::abs (bloque (0.5f).first - 0.5f) < 1.0e-4f, juce::String::fromUTF8 ("al quitarlo pasa la señal limpia"));
         }
     }
 
