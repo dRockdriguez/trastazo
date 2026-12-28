@@ -49,6 +49,8 @@ Equipo: MacBook Pro con M1 Pro, macOS 27.2.1, interfaz M-Audio («USB AUDIO CODE
 | Cortes en 5 minutos | 0 | 0, cumple. El bloque más lento usó el 18 % del tiempo disponible |
 | Retardo de ida y vuelta medido con cable | < 12 ms | sin medir |
 
+**Corrección posterior:** esos «0 cortes» solo cuentan los bloques que tardaron más de lo que duran. No incluyen los que CoreAudio da por perdidos, porque en Mac `getXRunCount` de JUCE 9.0.7 devuelve siempre -1. La app de escritorio sí los cuenta y repite la prueba de 5 minutos.
+
 Lo que declaran los aparatos suma 8,9 ms: 8,1 ms la interfaz y 0,8 ms ToneGrid. No basta para dar el límite por cumplido, porque una interfaz puede tardar más de lo que declara. David tocó con esa configuración y le pareció perfecto.
 
 No se probó ToneGrid en VST3 ni a 48000 Hz.
