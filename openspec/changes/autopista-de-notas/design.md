@@ -38,9 +38,17 @@ Three.js 0.188.0 (MIT), con la versión exacta en `package.json`. Alternativa: W
 
 ### Notas en el modelo
 
-Cada pista de guitarra o bajo lleva `notas`: compás escrito, posición y duración en negras, cuerda y traste. La cuerda 1 es la más grave, como en alphaTab. Las ligadas alargan la nota anterior. Las de adorno se colocan donde las pone alphaTab: por ejemplo, quitando su duración al final de la nota anterior.
+Cada pista de guitarra o bajo lleva `notas`: compás escrito, posición y duración en negras, cuerda, traste y `muerta`, que marca las que Guitar Pro escribe con una X. La cuerda 1 es la más grave, como en alphaTab. Las ligadas alargan la nota anterior. Las de adorno se colocan donde las pone alphaTab: por ejemplo, quitando su duración al final de la nota anterior.
 
 La partitura guarda también la duración de cada compás en negras. Hace falta para sumar los tiempos y no siempre sale del compás indicado: en una anacrusa es más corta.
+
+Las posiciones y duraciones llevan ya el swing. `playbackStart` de alphaTab no lo aplica, pero su `MidiFileGenerator` sí, y deja el instante de cada pulso en `tickLookup`.
+
+Un compás con el signo de repetir (%) no trae notas en el archivo: se le ponen las del compás que repite.
+
+Si la canción empieza con una nota de adorno, el segundo 0 es el del adorno y el primer compás empieza justo después, en todas las pistas.
+
+Límite conocido: si hay una nota de adorno justo detrás de dos corcheas con swing, alphaTab no las reconoce como pareja y quedan rectas.
 
 ### Orden de los compases
 
@@ -68,16 +76,10 @@ El orden de las cuerdas vive fuera de la partitura abierta, así que no cambia a
 
 No hay un límite en esta spec. Se mide en el navegador en la tarea 4.4 y el resultado se anota aquí. El objetivo del diseño técnico, 60 por segundo dentro de JUCE, queda para esa prueba.
 
+Medido el 28 de diciembre de 2026 con `demostracion.gp`, en Chromium sin tarjeta gráfica (dibuja el procesador) y a 1280 × 900: 60 por segundo, el máximo de la pantalla.
+
 ## Risks / Trade-offs
 
 - [`tickLookup` es un detalle de alphaTab y puede cambiar] → Solo lo usa el lector, la versión es exacta y hay tests del recorrido.
 - [Una nota ligada puede cruzar un salto: su continuación escrita no es entonces el compás que suena después] → La estela se calcula con el orden escrito. Se acepta; afecta al largo de la estela, no al momento de la nota.
 - [jsdom no puede comprobar lo que se pinta] → `autopista.ts` no toma decisiones, y David mira el resultado en la tarea 5.1.
-
-## Open Questions
-
-Pendientes de David. No están en la spec y hay que resolverlas antes de implementar la tarea indicada:
-
-- Ritmo con swing: `playbackStart` de alphaTab no lo aplica, aunque su MIDI sí. A 120, la segunda corchea quedaría 83 ms antes de lo que suena (tarea 2.1).
-- Qué hace "volver al principio" si la canción se está reproduciendo, y qué hace "reproducir" cuando ya ha terminado (tarea 2.3).
-- Cómo se ven las notas muertas, las que Guitar Pro escribe con una X (tarea 1.1).

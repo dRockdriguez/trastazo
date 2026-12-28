@@ -41,6 +41,19 @@ describe.each(['quinteto.gp3', 'quinteto.gp4', 'quinteto.gp5', 'quinteto.gpx', '
         { compas: 5, posicion: 0.5, pulsosPorMinuto: 140 },
       ]);
     });
+
+    it('Ver las notas de la pista elegida: lee las de guitarra y bajo, cuatro negras por compás en la cuerda más aguda', () => {
+      const [guitarra, bajo] = abrir().pistas;
+      // Los generadores escriben el traste 1 en los formatos antiguos y el 0 en los demás.
+      const traste = /\.gp[345]$/.test(archivo) ? 1 : 0;
+      const negrasEnLaCuerda = (cuerda: number) =>
+        [1, 2, 3, 4, 5, 6, 7, 8].flatMap((compas) =>
+          [0, 1, 2, 3].map((posicion) => ({ compas, posicion, duracion: 1, cuerda, traste, muerta: false })),
+        );
+
+      expect(guitarra?.notas).toEqual(negrasEnLaCuerda(6));
+      expect(bajo?.notas).toEqual(negrasEnLaCuerda(4));
+    });
   },
 );
 
