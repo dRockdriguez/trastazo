@@ -1,15 +1,15 @@
-import type { model } from '@coderline/alphatab';
+import { model, type midi } from '@coderline/alphatab';
 import type { Nota } from './lector';
 
 /** alphaTab mide el tiempo en ticks. */
 export const TICKS_POR_NEGRA = 960;
 
 /** Une todas las voces y pentagramas de la pista. */
-export function leerNotas(pista: model.Track): Nota[] {
+export function leerNotas(pista: model.Track, tramosConSwing: Map<model.Beat, Tramo>): Nota[] {
   return beatsDe(pista)
     .flatMap((beat) => beat.notes)
     .filter((nota) => !nota.isTieDestination)
-    .map(leerNota)
+    .map((nota) => leerNota(nota, tramosConSwing))
     .sort((a, b) => a.compas - b.compas || a.posicion - b.posicion || a.cuerda - b.cuerda);
 }
 
@@ -21,12 +21,41 @@ export function beatsDe(pista: model.Track): model.Beat[] {
     .flatMap((voz) => voz.beats);
 }
 
-function leerNota(nota: model.Note): Nota {
+/** Cuándo suena un beat, en ticks desde el principio de su compás. */
+export interface Tramo {
+  inicio: number;
+  fin: number;
+}
+
+/** `playbackStart` no aplica el swing, pero el MIDI que genera alphaTab sí. Solo da los beats de compases con swing. */
+export function leerTramosConSwing(compasesTocados: midi.MasterBarTickLookup[]): Map<model.Beat, Tramo> {
+  const tramos = new Map<model.Beat, Tramo>();
+  for (const { masterBar, firstBeat } of compasesTocados) {
+    if (masterBar.tripletFeel === model.TripletFeel.NoTripletFeel) continue;
+    // Un beat aparece en varios trozos si mientras suena empiezan o acaban otros: termina con el último.
+    for (let trozo = firstBeat; trozo; trozo = trozo.nextBeat) {
+      for (const { beat, playbackStart } of trozo.highlightedBeats) {
+        // Un adorno del compás siguiente puede sonar al final de este.
+        if (beat.voice.bar.masterBar !== masterBar) continue;
+        tramos.set(beat, { inicio: playbackStart, fin: trozo.end });
+      }
+    }
+  }
+  return tramos;
+}
+
+function tramoDe(beat: model.Beat, tramosConSwing: Map<model.Beat, Tramo>): Tramo {
+  return (
+    tramosConSwing.get(beat) ?? { inicio: beat.playbackStart, fin: beat.playbackStart + beat.playbackDuration }
+  );
+}
+
+function leerNota(nota: model.Note, tramosConSwing: Map<model.Beat, Tramo>): Nota {
   const { beat } = nota;
   return {
     compas: beat.voice.bar.index + 1,
-    posicion: beat.playbackStart / TICKS_POR_NEGRA,
-    duracion: duracionConLigadas(nota) / TICKS_POR_NEGRA,
+    posicion: tramoDe(beat, tramosConSwing).inicio / TICKS_POR_NEGRA,
+    duracion: duracionConLigadas(nota, tramosConSwing) / TICKS_POR_NEGRA,
     cuerda: nota.string,
     traste: nota.fret,
     muerta: nota.isDead,
@@ -34,8 +63,15 @@ function leerNota(nota: model.Note): Nota {
 }
 
 /** En ticks y en el orden escrito: del inicio de la nota al final de la última de sus ligadas. */
-function duracionConLigadas(nota: model.Note): number {
+function duracionConLigadas(nota: model.Note, tramosConSwing: Map<model.Beat, Tramo>): number {
   let ultima = nota;
   while (ultima.tieDestination) ultima = ultima.tieDestination;
-  return ultima.beat.absolutePlaybackStart + ultima.beat.playbackDuration - nota.beat.absolutePlaybackStart;
+  const inicio = inicioDelCompas(nota.beat) + tramoDe(nota.beat, tramosConSwing).inicio;
+  const fin = inicioDelCompas(ultima.beat) + tramoDe(ultima.beat, tramosConSwing).fin;
+  return fin - inicio;
+}
+
+/** En ticks desde el principio de la partitura, en el orden escrito. */
+function inicioDelCompas(beat: model.Beat): number {
+  return beat.voice.bar.masterBar.start;
 }

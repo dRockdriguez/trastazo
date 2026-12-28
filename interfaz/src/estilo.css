@@ -4,10 +4,50 @@
   line-height: 1.5;
 }
 
+body {
+  margin: 0;
+}
+
+/* El contenido va en la columna central; la autopista ocupa las tres. */
+#app,
+.partitura {
+  display: grid;
+  grid-template-columns: minmax(1rem, 1fr) minmax(0, 40rem) minmax(1rem, 1fr);
+}
+
 #app {
-  max-width: 40rem;
-  margin: 2rem auto;
-  padding: 0 1rem;
+  margin: 2rem 0;
+}
+
+#app > *,
+.partitura > * {
+  grid-column: 2;
+}
+
+#app > .partitura,
+.partitura > .reproduccion {
+  grid-column: 1 / -1;
+}
+
+:focus-visible {
+  outline: 3px solid;
+  outline-offset: 2px;
+}
+
+button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid;
+  border-radius: 0.5rem;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+  cursor: pointer;
+}
+
+button[aria-pressed='true'] {
+  background: CanvasText;
+  color: Canvas;
 }
 
 label {
@@ -75,4 +115,48 @@ h2 {
 [role='status'] {
   margin-top: 1rem;
   font-weight: 600;
+}
+
+.reproduccion {
+  margin-top: 1rem;
+}
+
+.autopista {
+  position: relative;
+  height: min(56vh, 40rem);
+  min-height: 18rem;
+  overflow: hidden;
+  background: #0b0e17;
+}
+
+/* Fuera del flujo, para que su tamaño no impida encoger la ventana. */
+.autopista canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.aviso-de-vista {
+  margin: 0;
+  padding: 4rem 1rem;
+  background: #0b0e17;
+  color: #fff;
+  text-align: center;
+}
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+/* Para que los demás no se muevan al cambiar entre "Reproducir" y "Pausar". */
+.controles button:first-child {
+  min-width: 8rem;
+}
+
+.controles p {
+  font-variant-numeric: tabular-nums;
 }

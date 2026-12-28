@@ -1,7 +1,7 @@
 import { importer, midi, model, Settings } from '@coderline/alphatab';
 import { esGuitarPro } from './formato';
 import { nombreDeInstrumento, tipoDeInstrumento, type TipoDeInstrumento } from './instrumentos';
-import { beatsDe, leerNotas, TICKS_POR_NEGRA } from './lector-notas';
+import { beatsDe, leerNotas, leerTramosConSwing, TICKS_POR_NEGRA, type Tramo } from './lector-notas';
 
 export interface Pista {
   nombre: string;
@@ -61,19 +61,21 @@ export class ArchivoIlegible extends Error {
 export function leerPartitura(bytes: Uint8Array): Partitura {
   const carga = cargarConAlphaTab(bytes);
   const { partitura } = carga;
+  const compasesTocados = leerCompasesTocados(partitura);
+  const tramosConSwing = leerTramosConSwing(compasesTocados);
   return {
     titulo: partitura.title,
     artista: partitura.artist,
     compases: partitura.masterBars.length,
     duraciones: partitura.masterBars.map((compas) => compas.calculateDuration() / TICKS_POR_NEGRA),
-    recorrido: leerRecorrido(partitura),
-    pistas: partitura.tracks.map(leerPista),
+    recorrido: compasesTocados.map(({ masterBar }) => masterBar.index + 1),
+    pistas: partitura.tracks.map((pista) => leerPista(pista, tramosConSwing)),
     tempos: leerTempos(carga),
   };
 }
 
-/** alphaTab resuelve repeticiones, casillas y saltos al generar el MIDI. */
-function leerRecorrido(partitura: model.Score): number[] {
+/** En el orden en que suenan: alphaTab resuelve repeticiones, casillas y saltos al generar el MIDI. */
+function leerCompasesTocados(partitura: model.Score): midi.MasterBarTickLookup[] {
   const salida = new midi.AlphaSynthMidiFileHandler(new midi.MidiFile());
   const generador = new midi.MidiFileGenerator(partitura, new Settings(), salida);
   try {
@@ -81,10 +83,10 @@ function leerRecorrido(partitura: model.Score): number[] {
   } catch (error) {
     throw new ArchivoIlegible('alphaTab no ha podido calcular el orden de los compases', { cause: error });
   }
-  return generador.tickLookup.masterBars.map(({ masterBar }) => masterBar.index + 1);
+  return generador.tickLookup.masterBars;
 }
 
-function leerPista(pista: model.Track): Pista {
+function leerPista(pista: model.Track, tramosConSwing: Map<model.Beat, Tramo>): Pista {
   const programa = pista.playbackInfo.program;
   // alphaTab solo marca como percusión las baterías; las congas, por ejemplo, se reconocen por el canal.
   const esPercusion =
@@ -98,7 +100,7 @@ function leerPista(pista: model.Track): Pista {
     instrumento: nombreDeInstrumento(programa, esPercusion),
     tipo,
     cuerdas: esGuitarraOBajo ? leerCuerdas(pista) : [],
-    notas: esGuitarraOBajo ? leerNotas(pista) : [],
+    notas: esGuitarraOBajo ? leerNotas(pista, tramosConSwing) : [],
   };
 }
 

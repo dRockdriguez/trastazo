@@ -1,8 +1,23 @@
+import { crearAutopista } from './autopista';
 import { datosDePista } from './datos-pista';
+import { crearElemento } from './elementos';
 import { ArchivoIlegible, leerPartitura, type Partitura, type Pista } from './lector';
+import { crearPanelDeReproduccion, type Entorno, type PanelDeReproduccion } from './panel-de-reproduccion';
 import { cambiarActivada, crearSeleccion, elegirPista } from './seleccion';
 
-export function crearPantalla(raiz: HTMLElement): void {
+const entornoDelNavegador: Entorno = {
+  ahora: () => performance.now() / 1000,
+  cadaFotograma(pintar) {
+    requestAnimationFrame(function fotograma() {
+      // Se pide antes de pintar, para que un error no pare el bucle.
+      requestAnimationFrame(fotograma);
+      pintar();
+    });
+  },
+  crearAutopista,
+};
+
+export function crearPantalla(raiz: HTMLElement, entorno: Entorno = entornoDelNavegador): void {
   const selector = document.createElement('input');
   selector.type = 'file';
   selector.accept = '.gp3,.gp4,.gp5,.gpx,.gp';
@@ -14,6 +29,8 @@ export function crearPantalla(raiz: HTMLElement): void {
   aviso.setAttribute('role', 'alert');
 
   const zonaPartitura = document.createElement('section');
+  zonaPartitura.className = 'partitura';
+  const panel = crearPanelDeReproduccion(entorno);
   raiz.replaceChildren(etiqueta, aviso, zonaPartitura);
 
   let ultimaApertura = 0;
@@ -34,7 +51,8 @@ export function crearPantalla(raiz: HTMLElement): void {
       return;
     }
     aviso.textContent = '';
-    mostrarPartitura(zonaPartitura, partitura, archivo.name);
+    panel.abrir(partitura);
+    mostrarPartitura(zonaPartitura, partitura, archivo.name, panel);
   });
 }
 
@@ -60,7 +78,12 @@ function textoDeAviso(nombreDeArchivo: string, hayPartituraAbierta: boolean): st
   return hayPartituraAbierta ? `${fallo} Sigue abierta la partitura anterior.` : fallo;
 }
 
-function mostrarPartitura(zona: HTMLElement, partitura: Partitura, nombreDeArchivo: string): void {
+function mostrarPartitura(
+  zona: HTMLElement,
+  partitura: Partitura,
+  nombreDeArchivo: string,
+  panel: PanelDeReproduccion,
+): void {
   let seleccion = crearSeleccion(partitura);
   const zonaPistaElegida = document.createElement('div');
 
@@ -74,6 +97,7 @@ function mostrarPartitura(zona: HTMLElement, partitura: Partitura, nombreDeArchi
     fila.opcionDeTocar.addEventListener('change', () => {
       seleccion = elegirPista(seleccion, partitura, indice);
       actualizar();
+      panel.elegirPista(indice);
     });
     return fila;
   });
@@ -96,6 +120,7 @@ function mostrarPartitura(zona: HTMLElement, partitura: Partitura, nombreDeArchi
   zona.replaceChildren(
     crearElemento('h1', partitura.titulo.trim() || nombreDeArchivo),
     crearElemento('p', partitura.artista.trim() || 'Artista desconocido'),
+    panel.elemento,
     ...(partitura.pistas.every(({ tipo }) => tipo === 'otro') ? [crearMensajeSinPistasTocables()] : []),
     pistas,
     zonaPistaElegida,
@@ -160,10 +185,4 @@ function etiquetar(control: HTMLInputElement, texto: string): HTMLLabelElement {
   const etiqueta = crearElemento('label', texto);
   etiqueta.prepend(control);
   return etiqueta;
-}
-
-function crearElemento<E extends keyof HTMLElementTagNameMap>(etiqueta: E, texto: string): HTMLElementTagNameMap[E] {
-  const elemento = document.createElement(etiqueta);
-  elemento.textContent = texto;
-  return elemento;
 }
