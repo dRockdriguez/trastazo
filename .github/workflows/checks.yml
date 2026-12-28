@@ -42,6 +42,35 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run build
 
+  desktop:
+    name: App de escritorio
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Instalar lo que necesita JUCE
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libfreetype-dev libfontconfig1-dev libgtk-3-dev \
+            libwebkit2gtk-4.1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev
+      - name: Compilar la página
+        working-directory: ui
+        run: npm ci && npm run build
+      - name: Compilar la app
+        run: |
+          cmake -S desktop -B desktop/build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake --build desktop/build
+      - name: Tests
+        run: ctest --test-dir desktop/build --output-on-failure
+
   specs:
     name: OpenSpec
     runs-on: ubuntu-latest
@@ -63,7 +92,7 @@ jobs:
   all-checks:
     name: Todo correcto
     if: always()
-    needs: [app, specs]
+    needs: [app, desktop, specs]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
