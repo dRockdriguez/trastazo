@@ -44,7 +44,7 @@ Después del grupo 1, los grupos 2 y 3 (`ui/`) y los grupos 4 y 5 (`desktop/`) p
 
 ## 6. App para Mac
 
-- [ ] 6.1 `PluginHost` real: con el VST3 de prueba, lo encuentra, lo carga, procesa y recupera su valor guardado; un archivo que no es un plugin da un error sin cerrar la app. Filtro de la lista: AudioUnit de efecto que no son de Apple, y VST3.
+- [x] 6.1 `PluginHost` real: con el VST3 de prueba, lo encuentra, lo carga, procesa y recupera su valor guardado; un archivo que no es un plugin da un error sin cerrar la app. Filtro de la lista: AudioUnit de efecto que no son de Apple, y VST3.
 - [ ] 6.2 Ventana, `Bridge` y servidor de la página: cada archivo de `ui/dist` se sirve con su tipo y uno que no existe da error. La app de Linux compila y abre la página.
 - [ ] 6.3 Adaptadores de Mac: `AudioDevices`, aparato interno y auriculares, permiso con AVFoundation, límite de WebKit y menú «Copiar medidas». Sin test previo, porque dependen de macOS: se comprueba que compilan y que la app no usa otro aparato si falta el elegido.
 - [ ] 6.4 `app-mac.yml`: tests, app universal, firma ad hoc y zip. Se comprueba que el ejecutable contiene arm64 y x86_64 y que lleva el texto del permiso de micrófono. Se actualiza el `README.md`: cómo descargarla, abrirla y compilarla, y las dos pantallas.
