@@ -84,6 +84,26 @@ Los sonidos de la pista que no son de una batería normal SHALL quedar sin dibuj
 - **WHEN** el usuario elige una guitarra o una batería a la que no le falta ningún sonido
 - **THEN** el aviso desaparece
 
+### Requirement: Leyenda de los símbolos
+Debajo de la autopista, la app SHALL mostrar una leyenda que explique con un dibujo y un texto cada símbolo de la pista elegida: una para batería y otra para guitarra y bajo. Al principio está desplegada y se puede plegar.
+
+#### Scenario: Leyenda de batería
+- **WHEN** el usuario elige la batería
+- **THEN** la leyenda explica el bombo, la caja y los toms, los platos, las tres formas del charles, la línea donde se golpea y el principio de compás
+
+#### Scenario: Leyenda de guitarra y bajo
+- **WHEN** el usuario elige una guitarra o un bajo
+- **THEN** la leyenda explica el traste, la cuerda al aire, la nota muerta, la estela, el marco de los acordes, el hueco, los trastes de la mano y el principio de compás
+
+#### Scenario: Plegar la leyenda
+- **GIVEN** la leyenda plegada
+- **WHEN** el usuario elige otra pista o abre otro archivo
+- **THEN** la leyenda sigue plegada
+
+#### Scenario: Navegador sin 3D
+- **WHEN** la autopista no se puede mostrar
+- **THEN** la leyenda no se ve
+
 ## MODIFIED Requirements
 
 ### Requirement: Minimapa de la canción

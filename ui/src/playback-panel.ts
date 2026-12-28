@@ -4,6 +4,7 @@ import { createElementWithText } from './elements';
 import { createScene, visibleBoundaries } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
+import { createLegend } from './legend';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
 
@@ -55,6 +56,8 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   missingSoundsNotice.setAttribute('role', 'status');
   missingSoundsNotice.hidden = true;
 
+  const legend = createLegend();
+
   const playButton = createButton('Reproducir');
   const restartButton = createButton('Volver al principio');
   const orderButton = createToggle('Cuerda grave arriba', false, (pressed) => {
@@ -84,7 +87,7 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   element.className = 'playback';
   element.setAttribute('aria-label', 'Reproducción');
   element.hidden = true;
-  element.append(minimap.element, view, missingSoundsNotice, controls);
+  element.append(minimap.element, view, missingSoundsNotice, controls, legend.element);
 
   let lowOnTop = false;
   let countInEnabled = true;
@@ -212,6 +215,8 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
       }
       // Sin autopista no se dibuja ningún sonido, y ya lo dice el otro aviso.
       showMissingSounds(highway ? track.missingSounds : []);
+      legend.show(track.kind === 'drums' ? 'drums' : 'strings');
+      legend.element.hidden = highway === null;
     },
   };
 }
