@@ -25,6 +25,13 @@ p {
   margin: 0;
 }
 
+[role='alert']:not(:empty) {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid;
+  overflow-wrap: anywhere;
+}
+
 ul {
   padding: 0;
   list-style: none;
@@ -63,4 +70,9 @@ li label:has(:disabled) {
 h2 {
   margin: 0;
   font-size: 1.25rem;
+}
+
+[role='status'] {
+  margin-top: 1rem;
+  font-weight: 600;
 }

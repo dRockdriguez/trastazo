@@ -25,8 +25,8 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.3 exige que abra u
 
 ## 4. Avisos
 
-- [ ] 4.1 Archivo que no se puede leer: sale el aviso y la partitura anterior sigue abierta con las mismas elecciones.
-- [ ] 4.2 Partitura solo con voz y teclado: la app dice que no hay ninguna pista que se pueda tocar.
+- [x] 4.1 Archivo que no se puede leer: sale el aviso y la partitura anterior sigue abierta con las mismas elecciones.
+- [x] 4.2 Partitura solo con voz y teclado: la app dice que no hay ninguna pista que se pueda tocar.
 
 ## 5. Los demás formatos
 

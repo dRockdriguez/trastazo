@@ -33,6 +33,8 @@ const conRepeticion = Array.from({ length: COMPASES }, (_, i) => {
 }).join('| ');
 const GUITARRA_CON_REPETICION = `\\track "Guitarra" "Gtr" \\staff{tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\instrument 29 ${conRepeticion}`;
 
+const GUITARRA_DE_UN_COMPAS = `\\track "Guitarra" "Gtr" \\staff{tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\instrument 29 ${compas('0.1')}`;
+
 function exportar(archivo, titulo, artista, pistas) {
   const ajustes = new alphaTab.Settings();
   const lector = new alphaTab.importer.AlphaTexImporter();
@@ -47,3 +49,4 @@ exportar('sin-titulo.gp', '', '', [GUITARRA]);
 exportar('parecidos.gp', 'Instrumentos parecidos', 'Trastazo', [CONGAS, BANJO, CONTRABAJO]);
 exportar('repeticiones.gp', 'Con repeticiones', 'Trastazo', [GUITARRA_CON_REPETICION]);
 exportar('sin-pistas-tocables.gp', 'Solo voz y teclado', 'Trastazo', [VOZ, TECLADO]);
+exportar('un-compas.gp', 'Un solo compás', 'Trastazo', [GUITARRA_DE_UN_COMPAS]);

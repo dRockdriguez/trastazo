@@ -25,10 +25,22 @@ function selectorDeArchivo(): HTMLInputElement {
 
 /** Elige en la página una partitura de prueba, con el nombre que tendría en el ordenador del usuario. */
 function abrir(partitura: string, nombre = partitura): void {
+  abrirArchivo(new File([leerPartituraDePrueba(partitura) as Uint8Array<ArrayBuffer>], nombre));
+}
+
+/** Imita al navegador: elegir un archivo rellena `files` y `value`, y vaciar `value` vacía también `files`. */
+function abrirArchivo(archivo: File): void {
   const selector = selectorDeArchivo();
-  const archivo = new File([leerPartituraDePrueba(partitura) as Uint8Array<ArrayBuffer>], nombre);
-  // jsdom no deja construir un FileList.
-  Object.defineProperty(selector, 'files', { configurable: true, value: [archivo] });
+  // jsdom no deja construir un FileList ni dar valor a un selector de archivo.
+  let elegidos = [archivo];
+  Object.defineProperty(selector, 'files', { configurable: true, get: () => elegidos });
+  Object.defineProperty(selector, 'value', {
+    configurable: true,
+    get: () => (elegidos[0] ? `C:\\fakepath\\${elegidos[0].name}` : ''),
+    set: (valor: string) => {
+      if (valor === '') elegidos = [];
+    },
+  });
   selector.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
@@ -197,5 +209,130 @@ describe('Mostrar los datos de la pista elegida', () => {
     expect(texto).toContain('8 compases');
     expect(texto).toContain('120');
     expect(texto).not.toMatch(/afinación/i);
+  });
+
+  it('Partitura de un solo compás: se ve "1 compás", en singular', async () => {
+    abrir('un-compas.gp');
+    await vi.waitFor(() => expect(tituloVisible()).toBe('Un solo compás'));
+
+    opcionDeTocar('Guitarra').click();
+
+    const texto = textoDePistaElegida();
+    expect(texto).toContain('1 compás');
+    expect(texto).not.toContain('compases');
+  });
+});
+
+/** Texto de los mensajes de estado, o una cadena vacía si no se ve ninguno. */
+function mensajeDeEstado(): string {
+  return Array.from(raiz.querySelectorAll('[role="status"]'), (estado) => estado.textContent)
+    .join(' ')
+    .trim();
+}
+
+const SIN_PISTAS_TOCABLES = /ninguna pista que se pueda tocar/i;
+
+describe('Avisar si no hay pistas que se puedan tocar', () => {
+  it('Solo voz y teclado: se ven el título y las dos pistas, y dice que no hay ninguna que se pueda tocar', async () => {
+    abrir('sin-pistas-tocables.gp');
+
+    await vi.waitFor(() => expect(tituloVisible()).toBe('Solo voz y teclado'));
+    expect(raiz.querySelectorAll('li')).toHaveLength(2);
+    expect(interruptor('Voz').checked).toBe(true);
+    expect(interruptor('Teclado').checked).toBe(true);
+    expect(mensajeDeEstado()).toMatch(SIN_PISTAS_TOCABLES);
+  });
+
+  it('Partitura con pistas que se pueden tocar: ese texto no aparece', async () => {
+    await abrirQuinteto();
+
+    expect(raiz.textContent).not.toMatch(SIN_PISTAS_TOCABLES);
+  });
+});
+
+/** Texto del aviso, o una cadena vacía si no se ve ninguno. */
+function aviso(): string {
+  return Array.from(raiz.querySelectorAll('[role="alert"]'), (alerta) => alerta.textContent)
+    .join(' ')
+    .trim();
+}
+
+async function esperarAvisoSobre(nombre: string): Promise<void> {
+  await vi.waitFor(() => expect(aviso()).toContain(nombre));
+  expect(aviso()).toMatch(/no (se )?ha podido leer/i);
+}
+
+function archivoDanado(): File {
+  const completo = leerPartituraDePrueba('quinteto.gp');
+  return new File([completo.slice(0, completo.length / 2) as Uint8Array<ArrayBuffer>], 'cortado.gp');
+}
+
+function textoConNombreDeGuitarPro(): File {
+  return new File(['Lista de la compra: pan, leche y café.\n'], 'notas.gp5');
+}
+
+describe('Avisar si el archivo no se puede leer', () => {
+  it.each([
+    { escenario: 'Archivo dañado', crearArchivo: archivoDanado },
+    { escenario: 'Archivo que no es de Guitar Pro', crearArchivo: textoConNombreDeGuitarPro },
+  ])('$escenario: avisa y la partitura anterior sigue con las mismas elecciones', async ({ crearArchivo }) => {
+    await abrirQuinteto();
+    interruptor('Bajo').click();
+    opcionDeTocar('Guitarra solista').click();
+    const archivo = crearArchivo();
+
+    abrirArchivo(archivo);
+
+    await esperarAvisoSobre(archivo.name);
+    expect(tituloVisible()).toBe('Ejercicio de prueba');
+    expect(pistasActivadas()).toEqual(['Guitarra solista', 'Batería', 'Voz', 'Teclado']);
+    expect(pistasElegidas()).toEqual(['Guitarra solista']);
+  });
+
+  it('Archivo dañado sin ninguna partitura abierta: también avisa', async () => {
+    abrirArchivo(archivoDanado());
+
+    await esperarAvisoSobre('cortado.gp');
+  });
+
+  it('Abrir un archivo válido después de uno dañado: el aviso desaparece', async () => {
+    abrirArchivo(archivoDanado());
+    await esperarAvisoSobre('cortado.gp');
+
+    await abrirQuinteto();
+
+    expect(aviso()).toBe('');
+  });
+});
+
+describe('Abrir un archivo tras otro', () => {
+  // Con el selector lleno, el navegador no avisa si se elige otra vez el mismo archivo.
+  it('Volver a elegir el mismo archivo tras un fallo: el selector queda vacío', async () => {
+    abrirArchivo(archivoDanado());
+
+    await vi.waitFor(() => expect(selectorDeArchivo().value).toBe(''));
+  });
+
+  it('Volver a elegir el mismo archivo tras abrirlo bien: el selector queda vacío', async () => {
+    await abrirQuinteto();
+
+    await vi.waitFor(() => expect(selectorDeArchivo().value).toBe(''));
+  });
+
+  it('El primer archivo tarda más en leerse: se queda el segundo', async () => {
+    const bytes = leerPartituraDePrueba('quinteto.gp') as Uint8Array<ArrayBuffer>;
+    const lento = new File([bytes], 'quinteto.gp');
+    let terminarLectura!: (contenido: ArrayBuffer) => void;
+    const lectura = new Promise<ArrayBuffer>((resolver) => (terminarLectura = resolver));
+    lento.arrayBuffer = () => lectura;
+
+    abrirArchivo(lento);
+    abrir('sin-titulo.gp', 'ensayo.gp');
+    await vi.waitFor(() => expect(tituloVisible()).toBe('ensayo.gp'));
+    terminarLectura(bytes.buffer);
+    // Cede el turno una vez, sin esperar tiempo, para que la página procese la lectura.
+    await new Promise((seguir) => setImmediate(seguir));
+
+    expect(tituloVisible()).toBe('ensayo.gp');
   });
 });
