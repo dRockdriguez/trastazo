@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   audio-plugin-mac:
-    runs-on: macos-15
+    # Los Mac con Apple Silicon de GitHub no tenían máquinas libres; la app sale universal igualmente.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     defaults:
       run:
