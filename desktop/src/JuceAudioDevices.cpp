@@ -9,6 +9,7 @@ namespace trastazo
 namespace
 {
 constexpr int runningCheckMilliseconds = 1000;
+constexpr int checksToStart = 5;
 
 std::unique_ptr<juce::AudioIODeviceType> createSystemType()
 {
@@ -73,6 +74,8 @@ std::vector<OutputDevice> JuceAudioDevices::outputs()
 std::optional<AudioDevices::Side> JuceAudioDevices::open (const juce::String& input, int channel, const juce::String& output)
 {
     close();
+    if (isSilent)
+        return Side::input;
     if (type == nullptr || ! type->getDeviceNames (true).contains (input))
         return Side::input;
     if (! type->getDeviceNames (false).contains (output))
@@ -97,7 +100,8 @@ std::optional<AudioDevices::Side> JuceAudioDevices::open (const juce::String& in
     }
 
     overloads = std::make_unique<platform::OverloadCounter> (input, output);
-    lastBlockCount = engine.receivedBlocks();
+    lastBlockCount = blockCountAtOpen = engine.receivedBlocks();
+    checksSinceOpen = 0;
     stalled = false;
     startTimer (runningCheckMilliseconds);
     return std::nullopt;
@@ -141,11 +145,19 @@ void JuceAudioDevices::audioDeviceListChanged()
 void JuceAudioDevices::timerCallback()
 {
     const auto blockCount = engine.receivedBlocks();
-    stalled = std::exchange (lastBlockCount, blockCount) == blockCount;
+    const auto hasStarted = blockCount != blockCountAtOpen;
+    const auto hasAdvanced = std::exchange (lastBlockCount, blockCount) != blockCount;
+
+    // Algunos aparatos, como los Bluetooth, tardan en mandar el primer bloque.
+    if (! hasStarted && ++checksSinceOpen < checksToStart && isRunning())
+        return;
+
+    stalled = ! hasAdvanced;
     if (isRunning())
         return;
 
     stopTimer();
+    const juce::ScopedValueSetter<bool> scoped (isSilent, ! hasStarted);
     if (onChange)
         onChange();
 }

@@ -127,7 +127,7 @@ interface SoundBridge {
 ### Dispositivos y permiso
 
 - No se usa `AudioDeviceManager`, porque al desenchufar un aparato abre otro por su cuenta.
-- Si durante un segundo no llega ningún bloque de audio, el aparato se da por parado y se abre otra vez, con la guitarra apagada.
+- Si durante un segundo no llega ningún bloque de audio, el aparato se da por parado y se abre otra vez, con la guitarra apagada. Si al abrirse no manda nada en 5 segundos, sale `deviceFailed`.
 - Tras `deviceFailed` no se reintenta solo: la preparación tiene un botón «Volver a intentarlo», que manda otra vez `setInput` con la misma entrada.
 - Se guardan por nombre y canal. El adaptador comprueba que lo que se ha abierto es lo que se pidió; si JUCE ha puesto otro en su lugar, lo cierra. Así nunca se pasa al micrófono del Mac sin querer.
 - Para el aviso de acople, el adaptador de Mac pregunta a CoreAudio si el aparato es interno, porque el nombre cambia con el idioma. Los auriculares conectados al Mac no cuentan como altavoces. Si no se puede saber, un aparato interno cuenta.

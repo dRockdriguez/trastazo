@@ -39,7 +39,11 @@ private:
     std::unique_ptr<platform::OverloadCounter> overloads;
     /** Los bloques que había recibido el motor en la última comprobación. */
     juce::uint32 lastBlockCount = 0;
+    juce::uint32 blockCountAtOpen = 0;
+    int checksSinceOpen = 0;
     bool stalled = false;
+    /** El aparato se abre, pero no manda nada: abrirlo otra vez enseguida daría lo mismo, sin fin. */
+    bool isSilent = false;
 
     JUCE_DECLARE_NON_COPYABLE (JuceAudioDevices)
 };

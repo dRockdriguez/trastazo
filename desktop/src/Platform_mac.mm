@@ -5,6 +5,8 @@
 #import <WebKit/WebKit.h>
 #import <objc/message.h>
 
+#include <unistd.h>
+
 namespace trastazo::platform
 {
 namespace
