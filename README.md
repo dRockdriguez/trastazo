@@ -39,7 +39,7 @@ El menú **Medidas** copia las imágenes por segundo y los cortes de audio desde
 
 GitHub compila la app, pasa los tests y añade `Trastazo.dmg` a esa versión. Tarda cerca de media hora: hasta entonces, la versión aparece sin el instalador. También vale con subir la etiqueta: `git tag v0.1.0 && git push origin v0.1.0`.
 
-El instalador de cada cambio, sin publicar, queda en [App para Mac](https://github.com/dRockdriguez/trastazo/actions/workflows/app-mac.yml), dentro de cada ejecución.
+El instalador de cada cambio fusionado, sin publicar, queda en [App para Mac](https://github.com/dRockdriguez/trastazo/actions/workflows/app-mac.yml), dentro de cada ejecución.
 
 ### Generarla en tu Mac
 

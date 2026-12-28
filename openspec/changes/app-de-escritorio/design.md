@@ -174,7 +174,7 @@ La app cuenta los cortes con la guitarra encendida: los bloques que tardan más 
 
 - `juce::UnitTest` con CTest, en Linux y en Mac. Un plugin VST3 mínimo, que baja la señal a la mitad y guarda un valor, prueba la carga real.
 - `checks.yml` gana el trabajo `desktop` en Ubuntu: compila la página y la app, pasa los tests y entra en el `needs` de `all-checks`.
-- `app-mac.yml`, aparte y no obligatorio, usa `macos-15-intel`, porque los Mac con Apple Silicon de GitHub no tenían máquinas libres. Pasa los tests y genera un zip universal con firma ad hoc, en los pull requests que toquen `desktop/` o `ui/`, en `main` y a mano.
+- `app-mac.yml`, aparte y no obligatorio, usa `macos-15-intel`, porque los Mac con Apple Silicon de GitHub no tenían máquinas libres. Pasa los tests y genera un dmg universal con firma ad hoc, al fusionar en `main` algo de `desktop/` o `ui/`, a mano y al crear la etiqueta de una versión, que además lo publica.
 
 ### Supuestos menores
 

@@ -1,12 +1,6 @@
 name: App para Mac
 
 on:
-  pull_request:
-    paths:
-      - desktop/**
-      - ui/**
-      - scripts/package-mac.sh
-      - .github/workflows/app-mac.yml
   push:
     branches: [main]
     # Publica una versión con su instalador. Los `paths` no se aplican a las etiquetas.
@@ -23,7 +17,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Una versión que se está publicando no se cancela.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   app-mac:
