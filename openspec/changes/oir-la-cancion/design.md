@@ -102,7 +102,7 @@ Va antes que cualquier `setTransport` de esa canción. Deja el motor en pausa en
 `SongSynth` tiene cinco operaciones: preparar (frecuencia, bloque, programa y si es percusión), nota encendida, nota apagada, callar todo y sumar a un buffer estéreo. Hay una instancia por pista. Solo preparar puede reservar memoria. Callar todo apaga lo que suena en unos 10 ms, sin afectar a las notas que se enciendan después.
 
 - El bloque se parte en cada nota, clic y cambio de estado, así que todo cae en su muestra.
-- El orden de la mezcla es: Σ(pista × volumen × ganancia del archivo × margen) + clics × volumen del metrónomo + instrumento × su volumen; todo × principal, con tope de ±1. El margen de las pistas es fijo, 0,25 al principio, y se ajusta de oído.
+- El orden de la mezcla es: Σ(pista × volumen × ganancia del archivo × margen) + clics × volumen del metrónomo + instrumento × su volumen; todo × principal, con tope de ±1. El margen de las pistas es fijo, 0,75: con `demo.gp` da picos de 0,5 y un nivel medio cercano al de una guitarra; se ajusta de oído.
 - Cada ganancia cambia con una rampa lineal de 10 ms. Una pista desactivada es una rampa a 0 con el sintetizador en marcha, para que al activarla vuelva al momento.
 - Los clics se calculan: 1500 Hz el fuerte y 1000 Hz, a menor amplitud, el flojo, de 30 ms con caída. Los de la canción tienen una ganancia más, la del botón del metrónomo; los de la cuenta, no. El primero de la cuenta es el fuerte.
 - Al final de la canción se apagan las notas con su caída natural. A los 10 segundos se calla todo.

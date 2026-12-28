@@ -517,7 +517,7 @@ private:
         }
     }
 
-    // Lo que da cada pista de bassAndDrums en la salida: 0,25 es lo que se baja la mezcla de las pistas.
+    // Lo que da cada pista de bassAndDrums en la salida, ya mezclada.
     static constexpr float bass = 0.25f;
     static constexpr float drums = 0.125f;
 

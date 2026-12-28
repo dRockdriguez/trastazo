@@ -36,8 +36,12 @@ struct FakeSynths
 
     std::function<std::unique_ptr<SongSynth>()> factory();
 
-    /** Lo que suena cada tono: potencias de 2, para saber por la suma cuáles suenan. */
-    static float levelOf (int key) { return static_cast<float> (1 << (key - 60)) / 16.0f; }
+    /** Lo que se baja cada pista al mezclarla. El mismo valor que en SongPlayer.cpp. */
+    static constexpr float trackMargin = 0.75f;
+
+    /** Lo que suena cada tono: potencias de 2, para saber por la suma cuáles suenan. Ya mezclado
+        va de 1/64 a 1/8, para que varias pistas no lleguen al tope sea cual sea el margen. */
+    static float levelOf (int key) { return static_cast<float> (1 << (key - 60)) / 64.0f / trackMargin; }
 
     int count (Call::Kind kind) const
     {

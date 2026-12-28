@@ -12,7 +12,7 @@ namespace
 {
 constexpr double rampSeconds = 0.01;
 // Lo que se baja la mezcla de las pistas. Se ajusta de oído.
-constexpr float trackMargin = 0.25f;
+constexpr float trackMargin = 0.75f;
 // Una nota de un trozo puede empezar esto antes de cada extremo, por el redondeo.
 constexpr double edgeMargin = 0.0005;
 constexpr double tailSeconds = 10.0;

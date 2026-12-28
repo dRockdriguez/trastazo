@@ -21,7 +21,7 @@ using Call = FakeSynths::Call;
 
 constexpr double clockStart = 1000.0;
 // Lo que se baja la mezcla de las pistas. Se ajusta de oído: si cambia, solo se toca aquí.
-constexpr float trackMargin = 0.25f;
+constexpr float trackMargin = FakeSynths::trackMargin;
 constexpr CountIn noCountIn {};
 constexpr CountIn fourBeats { 4.0, 0.5, 4.0 };
 
@@ -291,7 +291,7 @@ private:
             rig->player.addTo (buffer, 1000, 1000.0);
             for (int channel = 0; channel < 2; ++channel)
             {
-                expectWithinAbsoluteError (buffer.getSample (channel, 999), 0.5f + trackMargin / 16.0f, 1.0e-6f);
+                expectWithinAbsoluteError (buffer.getSample (channel, 999), 0.5f + trackMargin * FakeSynths::levelOf (60), 1.0e-6f);
                 expectEquals (buffer.getSample (channel, 1000), 0.5f);
             }
         }
@@ -344,7 +344,7 @@ private:
 
             expectEquals (rig->keysAt (rig->sampleAt (1001.0) - 2), 1);
             expectEquals (rig->peak (1001.02, 1006.0), 0.0f, "Suena en pausa");
-            expect (rig->largestStep (1000.9, 1001.1) < trackMargin / 16.0f / 100.0f, "Se corta de golpe");
+            expect (rig->largestStep (1000.9, 1001.1) < trackMargin * FakeSynths::levelOf (60) / 100.0f, "Se corta de golpe");
             expectClean (*rig);
         }
 
@@ -618,7 +618,7 @@ private:
             // La otra nota cae en la muestra 1000 del bloque siguiente.
             rig->player.addTo (buffer, 2048, 1001.0 + 2048.0 / 44100.0);
             expectEquals (buffer.getSample (0, 998), 0.0f);
-            expectWithinAbsoluteError (buffer.getSample (0, 1001), trackMargin / 8.0f, 1.0e-6f);
+            expectWithinAbsoluteError (buffer.getSample (0, 1001), trackMargin * FakeSynths::levelOf (61), 1.0e-6f);
         }
 
         beginTest (utf8 ("Otra partitura: el motor queda en pausa y en silencio, y no suena nada de la anterior"));
@@ -842,7 +842,7 @@ private:
             rig.runUntil (1001.005); // en mitad de un clic
             rig.player.setMetronomeOn (false);
             rig.runUntil (1002.9);
-            expect (rig.peak (1001.0, 1001.005) > trackMargin / 16.0f * 1.5f, "No sonaba el clic");
+            expect (rig.peak (1001.0, 1001.005) > trackMargin * FakeSynths::levelOf (60) * 1.5f, "No sonaba el clic");
             auto onlyNote = true;
             for (auto i = rig.sampleAt (1001.025); i < rig.sampleAt (1002.9); ++i)
                 onlyNote = onlyNote && rig.keysAt (i) == 1;

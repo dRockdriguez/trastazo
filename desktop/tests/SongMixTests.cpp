@@ -25,7 +25,7 @@ using Call = FakeSynths::Call;
 
 constexpr double clockStart = 1000.0;
 // Lo que se baja la mezcla de las pistas. Se ajusta de oído: si cambia, solo se toca aquí.
-constexpr float trackMargin = 0.25f;
+constexpr float trackMargin = FakeSynths::trackMargin;
 constexpr float tolerance = 1.0e-5f;
 
 const std::vector<int> regular { 64 };

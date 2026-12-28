@@ -29,7 +29,7 @@ Después del grupo 1, los grupos 2 (`ui/`) y 3 (`desktop/`) pueden ir en paralel
 
 ## 4. Comprobación
 
-- [ ] 4.1 `README.md` al día: la canción suena, metrónomo, volúmenes, sonar con solo la salida y origen y licencia de los sonidos. Recorrido con la app abierta y `demo.gp`: reproducir, pausar, saltar, repetir un trozo con y sin cuenta, cambiar la velocidad, silenciar pistas y mover cada volumen, sin errores en la consola. A 1440 por 820 el juego se ve sin desplazar la página. En el navegador no aparece ningún control de sonido.
+- [x] 4.1 `README.md` al día: la canción suena, metrónomo, volúmenes, sonar con solo la salida y origen y licencia de los sonidos. Recorrido con la app abierta y `demo.gp`: reproducir, pausar, saltar, repetir un trozo con y sin cuenta, cambiar la velocidad, silenciar pistas y mover cada volumen, sin errores en la consola. A 1440 por 820 el juego se ve sin desplazar la página. En el navegador no aparece ningún control de sonido.
 - [ ] 4.2 **Prueba de David, con el instrumento:** en su Mac, con la M-Audio y ToneGrid:
   - Las notas y los clics se oyen cuando llegan a la línea, al empezar y tras 5 minutos, por la interfaz y, si los usa, con auriculares Bluetooth.
   - Mover cada volumen mientras suena no da chasquidos (punto 11).
