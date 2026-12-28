@@ -126,6 +126,9 @@ interface SoundBridge {
 
 ### Dispositivos y permiso
 
+- No se usa `AudioDeviceManager`, porque al desenchufar un aparato abre otro por su cuenta.
+- Si durante un segundo no llega ningún bloque de audio, el aparato se da por parado y se abre otra vez, con la guitarra apagada.
+- Tras `deviceFailed` no se reintenta solo: la preparación tiene un botón «Volver a intentarlo», que manda otra vez `setInput` con la misma entrada.
 - Se guardan por nombre y canal. El adaptador comprueba que lo que se ha abierto es lo que se pidió; si JUCE ha puesto otro en su lugar, lo cierra. Así nunca se pasa al micrófono del Mac sin querer.
 - Para el aviso de acople, el adaptador de Mac pregunta a CoreAudio si el aparato es interno, porque el nombre cambia con el idioma. Los auriculares conectados al Mac no cuentan como altavoces. Si no se puede saber, un aparato interno cuenta.
 - El permiso se pide al abrir la entrada por primera vez, con AVFoundation. El prototipo no comprobó qué hace JUCE si se deniega, así que no se confía en su respuesta.
@@ -135,6 +138,7 @@ interface SoundBridge {
 - Se listan sin abrirlos, para que uno roto no afecte al arranque: los AudioUnit de efecto, sin los de Apple, y los VST3. Un VST3 no dice si es un efecto hasta que se abre: si es un instrumento, se rechaza al elegirlo con `pluginNotEffect`.
 - Si falla uno elegido por el usuario, sigue el anterior. Si falla el guardado al arrancar, `selected` es `null` y `status`, `unavailable`: la guitarra suena sin efectos y en la lista queda «Elige un plugin», de modo que se puede volver a elegir el mismo. Los ajustes lo conservan hasta que se elija otro o «Sin plugin».
 - Si se eligen dos seguidos, vale el último.
+- El aviso de que otro plugin ha fallado se va al encender la guitarra o al abrir la ventana del que sigue en uso.
 - La ventana del plugin es nativa. Si el plugin no tiene, se usa la genérica de JUCE.
 
 ### Ajustes
@@ -148,13 +152,14 @@ Archivo `settings.json` en `~/Library/Application Support/trastazo/`, que se esc
   "output": { "device": "USB AUDIO  CODEC" },
   "plugin": { "id": "...", "name": "ToneGrid", "state": "base64" },
   "pendingPlugin": null,
+  "pluginBlocked": false,
   "volume": 50,
   "tracksPanelOpen": true
 }
 ```
 
 - Se guarda al cambiar algo; el volumen, medio segundo después del último cambio. El sonido del plugin se guarda al cerrar su ventana, al cambiar de plugin y al cerrar la app.
-- `pendingPlugin` (`id` y `name`) se escribe en disco antes de cargar un plugin y se borra cuando está listo. Si al arrancar sigue ahí, ese plugin no se carga y sale `pluginCrashed`. Si era el guardado, la marca se queda hasta que el usuario elija un plugin o ninguno; si era otro, se carga el guardado.
+- `pendingPlugin` (`id` y `name`) se escribe en disco antes de cargar un plugin y se borra cuando está listo. Si al arrancar sigue ahí, sale `pluginCrashed`. Si era el guardado, `pluginBlocked` pasa a cierto y no se carga solo hasta que el usuario lo elija otra vez y funcione, elija otro que funcione o ninguno; si era otro, se carga el guardado.
 - La guitarra encendida no se guarda.
 
 ### Límite de WebKit
@@ -163,7 +168,7 @@ Se quita al mostrar la ventana, con la función privada `PreferPageRenderingUpda
 
 ### Medir los 5 minutos
 
-La app cuenta los cortes con la guitarra encendida. La página manda cada segundo de canción las imágenes pintadas, el tiempo y cuántas tardaron más de 25 ms. El menú de Mac tiene «Copiar medidas»: copia los segundos de canción, las imágenes por segundo, las lentas, los cortes, la interfaz y el plugin, y empieza la cuenta de cero. Cambiar de interfaz o de plugin también la pone a cero. Alternativa: volver al prototipo, que no mide esta app.
+La app cuenta los cortes con la guitarra encendida: los bloques que tardan más de lo que duran y los que CoreAudio da por perdidos. Estos se escuchan directamente (`kAudioDeviceProcessorOverload`), porque en Mac `getXRunCount` de JUCE 9.0.7 devuelve siempre -1. Los prototipos 002 y 003 usaban esa función, así que sus «0 cortes» solo cuentan los primeros. La página manda cada segundo de canción las imágenes pintadas, el tiempo y cuántas tardaron más de 25 ms. El menú de Mac tiene «Copiar medidas»: copia los segundos de canción, las imágenes por segundo, las lentas, los cortes, la interfaz y el plugin, y empieza la cuenta de cero. Cambiar de interfaz o de plugin también la pone a cero. Alternativa: volver al prototipo, que no mide esta app.
 
 ### Tests y GitHub
 
@@ -184,6 +189,7 @@ La app cuenta los cortes con la guitarra encendida. La página manda cada segund
 
 - [Un plugin que se cierra de golpe se lleva la app] → No se evita sin otro proceso. La marca de carga impide que se repita al arrancar.
 - [Un plugin que falla ya cargado, al tocar, no deja marca] → Al abrir la app se cargaría otra vez. Se acepta: no se ha visto en los prototipos.
+- [Un VST3 que pide reiniciarse mientras suena puede hacer esperar al hilo de audio, dentro de JUCE] → No se arregla sin cambiar JUCE. Si se oye, se elige la versión AudioUnit.
 - [Cargar un plugin para la ventana un momento] → Se eligen en la preparación, con la canción en pausa.
 - [La firma ad hoc cambia con cada versión] → macOS puede volver a pedir el permiso de micrófono y hay que autorizar la app al abrirla. Se explica en el `README.md`.
 - [Los adaptadores de Mac no se prueban en Linux] → Son delgados, se compilan en `app-mac.yml` y los comprueba David en la tarea 7.2.

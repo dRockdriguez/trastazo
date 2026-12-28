@@ -1,15 +1,14 @@
 #include "JuceAudioDevices.h"
 
-#include "Platform.h"
-
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace trastazo
 {
 namespace
 {
-constexpr int runningCheckMilliseconds = 500;
+constexpr int runningCheckMilliseconds = 1000;
 
 std::unique_ptr<juce::AudioIODeviceType> createSystemType()
 {
@@ -36,8 +35,8 @@ double chooseSampleRate (juce::AudioIODevice& device)
 std::vector<int> toVector (const juce::Array<int>& sizes) { return { sizes.begin(), sizes.end() }; }
 }
 
-JuceAudioDevices::JuceAudioDevices (juce::AudioIODeviceCallback& callbackToUse)
-    : callback (callbackToUse), type (createSystemType())
+JuceAudioDevices::JuceAudioDevices (AudioEngine& engineToUse)
+    : engine (engineToUse), type (createSystemType())
 {
     if (type == nullptr)
         return;
@@ -87,28 +86,39 @@ std::optional<AudioDevices::Side> JuceAudioDevices::open (const juce::String& in
     inputChannels.setBit (channel);
     outputChannels.setRange (0, juce::jlimit (1, 2, device->getOutputChannelNames().size()), true);
 
-    // JUCE no dice cuál de los dos ha fallado. Se nombra la entrada, que es donde va la guitarra.
     if (device->open (inputChannels, outputChannels, chooseSampleRate (*device),
-                      chooseBlockSize (toVector (device->getAvailableBufferSizes()))).isNotEmpty())
-    {
-        close();
-        return Side::input;
-    }
+                      chooseBlockSize (toVector (device->getAvailableBufferSizes()))).isEmpty())
+        device->start (&engine);
 
-    device->start (&callback);
     if (! device->isPlaying())
     {
         close();
-        return Side::input;
+        return canOpenAlone (output) ? Side::input : Side::output;
     }
 
+    overloads = std::make_unique<platform::OverloadCounter> (input, output);
+    lastBlockCount = engine.receivedBlocks();
+    stalled = false;
     startTimer (runningCheckMilliseconds);
     return std::nullopt;
+}
+
+/** JUCE no dice cuál de los dos ha fallado al abrirlos juntos. */
+bool JuceAudioDevices::canOpenAlone (const juce::String& output) const
+{
+    const std::unique_ptr<juce::AudioIODevice> alone (type->createDevice (output, {}));
+    if (alone == nullptr)
+        return false;
+
+    const auto failed = alone->open ({}, 1, chooseSampleRate (*alone), chooseBlockSize (toVector (alone->getAvailableBufferSizes()))).isNotEmpty();
+    alone->close();
+    return ! failed;
 }
 
 void JuceAudioDevices::close()
 {
     stopTimer();
+    overloads.reset();
     if (device == nullptr)
         return;
 
@@ -117,9 +127,9 @@ void JuceAudioDevices::close()
     device.reset();
 }
 
-bool JuceAudioDevices::isRunning() const { return device != nullptr && device->isPlaying(); }
+bool JuceAudioDevices::isRunning() const { return device != nullptr && device->isPlaying() && ! stalled; }
 
-int JuceAudioDevices::xRunCount() const { return device != nullptr ? juce::jmax (0, device->getXRunCount()) : 0; }
+int JuceAudioDevices::xRunCount() const { return overloads != nullptr ? overloads->count() : 0; }
 
 void JuceAudioDevices::audioDeviceListChanged()
 {
@@ -127,9 +137,11 @@ void JuceAudioDevices::audioDeviceListChanged()
         onChange();
 }
 
-// CoreAudio puede parar un aparato sin que cambie la lista.
+// Un aparato puede dejar de mandar audio sin que JUCE lo dé por parado ni cambie la lista.
 void JuceAudioDevices::timerCallback()
 {
+    const auto blockCount = engine.receivedBlocks();
+    stalled = std::exchange (lastBlockCount, blockCount) == blockCount;
     if (isRunning())
         return;
 

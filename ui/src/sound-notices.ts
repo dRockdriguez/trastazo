@@ -2,12 +2,12 @@ import { createElementWithText } from './elements';
 import type { Notice, NoticeCode } from './sound-bridge';
 
 const TEXTS: Record<NoticeCode, (name: string) => string> = {
-  chooseDevices: () => 'Para oír tu guitarra, elige la entrada y la salida en el apartado Sonido.',
+  chooseDevices: () => 'Para oír tu guitarra, elige la entrada y la salida en Sonido.',
   permissionDenied: () =>
     'macOS no deja que la app oiga tu guitarra. Dale permiso en Ajustes del Sistema, en Privacidad y seguridad, Micrófono.',
-  inputMissing: (name) => `La entrada "${name}" no está conectada. Enchúfala o elige otra en el apartado Sonido.`,
-  outputMissing: (name) => `La salida "${name}" no está conectada. Enchúfala o elige otra en el apartado Sonido.`,
-  deviceFailed: (name) => `No se ha podido abrir "${name}". Elige otra en el apartado Sonido.`,
+  inputMissing: (name) => `La entrada "${name}" no está conectada. Enchúfala o elige otra en Sonido.`,
+  outputMissing: (name) => `La salida "${name}" no está conectada. Enchúfala o elige otra en Sonido.`,
+  deviceFailed: (name) => `No se ha podido abrir "${name}". Vuelve a intentarlo o elige otra en Sonido.`,
   feedbackRisk: () =>
     'El micrófono y los altavoces del Mac se pueden acoplar y dar un pitido fuerte. Es mejor usar auriculares.',
   pluginMissing: (name) => `No se encuentra el plugin "${name}". Puedes elegir otro o tocar sin plugin.`,

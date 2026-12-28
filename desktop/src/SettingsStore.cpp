@@ -75,6 +75,8 @@ Settings SettingsStore::load() const
     settings.plugin = readPlugin (json["plugin"]);
     settings.pendingPlugin = readPendingPlugin (json["pendingPlugin"]);
 
+    settings.pluginBlocked = readBool (json["pluginBlocked"]).value_or (false);
+
     if (const auto volume = readNumber (json["volume"]))
         settings.volume = juce::roundToInt (juce::jlimit (0.0, 100.0, *volume));
 
@@ -89,6 +91,7 @@ bool SettingsStore::save (const Settings& settings) const
                                     { "output", toVar (settings.output) },
                                     { "plugin", toVar (settings.plugin) },
                                     { "pendingPlugin", toVar (settings.pendingPlugin) },
+                                    { "pluginBlocked", settings.pluginBlocked },
                                     { "volume", settings.volume },
                                     { "tracksPanelOpen", settings.tracksPanelOpen } });
 

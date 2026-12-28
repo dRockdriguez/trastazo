@@ -77,6 +77,7 @@ describe('2.1 Paso entre pantallas', () => {
     click('Tocar');
 
     expect(visibleStages()).toEqual(ONLY_GAME);
+    expect(document.activeElement).toBe(game());
     expect(game().contains(visibleHighways()[0]!.container)).toBe(true);
     expect(view().stringCount).toBe(6);
     expect(visibleBar()).toBe('Compás 1 de 8');
@@ -84,6 +85,7 @@ describe('2.1 Paso entre pantallas', () => {
     click('Volver a la preparación');
 
     expect(visibleStages()).toEqual(ONLY_PREPARATION);
+    expect(document.activeElement).toBe(preparation());
     expect(visibleHighways()).toEqual([]);
     const title = preparation().querySelector('h1')!;
     expect(isVisible(title)).toBe(true);

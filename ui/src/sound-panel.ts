@@ -21,6 +21,13 @@ export function createSoundPanel(
   windowButton.addEventListener('click', () => send({ type: 'openPluginWindow' }));
   const loading = document.createElement('p');
   loading.setAttribute('role', 'status');
+  let failedInput: string | null = null;
+  // Elegir en la lista lo que ya está elegido no manda nada.
+  const retryButton = createButton('Volver a intentarlo');
+  retryButton.hidden = true;
+  retryButton.addEventListener('click', () => {
+    if (failedInput !== null) send({ type: 'setInput', id: failedInput });
+  });
   const pluginRow = document.createElement('div');
   pluginRow.className = 'plugin';
   pluginRow.append(plugin.element, windowButton);
@@ -35,6 +42,7 @@ export function createSoundPanel(
   element.append(
     heading,
     notices,
+    retryButton,
     input.element,
     output.element,
     pluginRow,
@@ -47,6 +55,9 @@ export function createSoundPanel(
       input.show(...deviceChoices(state.input, 'Elige una entrada'));
       output.show(...deviceChoices(state.output, 'Elige una salida'));
       plugin.show(...pluginChoices(state));
+      const failed = state.notices.some(({ code }) => code === 'deviceFailed');
+      failedInput = failed ? (state.input.selected?.id ?? null) : null;
+      retryButton.hidden = failedInput === null;
       const { status } = state.plugin;
       windowButton.disabled = status !== 'ready';
       loading.textContent = status === 'loading' ? 'Cargando el plugin…' : '';

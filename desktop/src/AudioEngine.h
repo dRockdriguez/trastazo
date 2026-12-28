@@ -33,6 +33,9 @@ public:
     // El nivel máximo de la entrada desde la última lectura.
     float takeInputPeak() { return inputPeak.exchange (0.0f); }
 
+    // Todos los bloques que han llegado, suene la guitarra o no.
+    juce::uint32 receivedBlocks() const { return blockCount; }
+
     // Bloques que han tardado más de lo que duran, con la guitarra encendida.
     int lateBlocks() const { return lateBlockCount; }
     void resetLateBlocks() { lateBlockCount = 0; }
@@ -54,6 +57,7 @@ private:
     std::atomic<bool> listening { false };
     std::atomic<float> volume { 0.5f };
     std::atomic<float> inputPeak { 0.0f };
+    std::atomic<juce::uint32> blockCount { 0 };
     std::atomic<int> lateBlockCount { 0 };
 
     // Protege lo de abajo. El hilo de audio solo intenta tomarlo; el de mensajes lo

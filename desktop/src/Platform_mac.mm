@@ -116,6 +116,67 @@ OutputDevice describeOutput (const juce::String& name)
     return { name, isBuiltIn (device, kAudioObjectPropertyScopeOutput, 'hdpn') };
 }
 
+// `getXRunCount` de JUCE 9.0.7 devuelve siempre -1 en Mac, porque nunca apunta que el aparato está
+// en marcha. Aquí se escucha directamente el aviso de CoreAudio.
+struct OverloadCounter::Listeners
+{
+    Listeners (const juce::String& input, const juce::String& output)
+    {
+        // JUCE junta la entrada y la salida en un aparato privado, y el aviso llega a ese.
+        const auto joined = findJuceDevice();
+        if (joined != kAudioObjectUnknown)
+            listenTo (joined);
+        else
+        {
+            const auto inputDevice = findDevice (input, kAudioObjectPropertyScopeInput);
+            const auto outputDevice = findDevice (output, kAudioObjectPropertyScopeOutput);
+            listenTo (outputDevice);
+            if (inputDevice != outputDevice)
+                listenTo (inputDevice);
+        }
+    }
+
+    ~Listeners()
+    {
+        for (const auto device : devices)
+            AudioObjectRemovePropertyListener (device, &overload, onOverload, this);
+    }
+
+    static AudioObjectID findJuceDevice()
+    {
+        const auto name = "_JucePrivateAggregateDevice_" + juce::String ((int) getpid());
+        for (const auto device : readList<AudioObjectID> (kAudioObjectSystemObject, kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal))
+            if (readName (device) == name)
+                return device;
+        return kAudioObjectUnknown;
+    }
+
+    void listenTo (AudioObjectID device)
+    {
+        if (device != kAudioObjectUnknown && AudioObjectAddPropertyListener (device, &overload, onOverload, this) == noErr)
+            devices.push_back (device);
+    }
+
+    // Llega desde un hilo de CoreAudio.
+    static OSStatus onOverload (AudioObjectID, UInt32, const AudioObjectPropertyAddress*, void* context)
+    {
+        ++static_cast<Listeners*> (context)->overloads;
+        return noErr;
+    }
+
+    const AudioObjectPropertyAddress overload = address (kAudioDeviceProcessorOverload, kAudioObjectPropertyScopeGlobal);
+    std::vector<AudioObjectID> devices;
+    std::atomic<int> overloads { 0 };
+};
+
+OverloadCounter::OverloadCounter (const juce::String& input, const juce::String& output)
+    : listeners (std::make_unique<Listeners> (input, output))
+{
+}
+
+OverloadCounter::~OverloadCounter() = default;
+int OverloadCounter::count() const { return listeners->overloads; }
+
 void requestMicrophone (std::function<void (bool)> done)
 {
     switch ([AVCaptureDevice authorizationStatusForMediaType: AVMediaTypeAudio])

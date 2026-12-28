@@ -528,6 +528,19 @@ describe('3.4 Avisos', () => {
     },
   );
 
+  it('No se puede abrir: se puede volver a intentar con la misma interfaz', async () => {
+    const app = startInDesktopApp();
+    expect(findButton('Volver a intentarlo')).toBeUndefined();
+
+    app.sendState({ canListen: false, notices: [{ code: 'deviceFailed', name: CODEC.name }] });
+    const sentBefore = app.commands().length;
+    click('Volver a intentarlo');
+    expect(app.commands().slice(sentBefore)).toEqual([{ type: 'setInput', id: INPUT_1.id }]);
+
+    app.sendState({ canListen: true, notices: [] });
+    expect(findButton('Volver a intentarlo')).toBeUndefined();
+  });
+
   it('varios avisos a la vez se ven todos, en el orden de la app', async () => {
     const app = startInDesktopApp();
     await chooseSong();

@@ -433,6 +433,49 @@ private:
             mac.expectPlugin ({}, PluginStatus::none);
         }
 
+        beginTest (utf8 ("Cierra la app el guardado y falla otro que se elige después: el guardado sigue sin cargarse solo"));
+        {
+            Mac mac (*this, savedTone());
+            mac.plugins.answersLater = true;
+            mac.openApp();
+            mac.crashApp();
+
+            mac.plugins.answersLater = false;
+            mac.openApp();
+            mac.choosePlugin (broken);
+            mac.openApp();
+            expectEquals (mac.plugins.callsFor (tone), 1, "Ha vuelto a cargarlo");
+            expectEquals (mac.notices(), juce::String ("pluginCrashed ToneGrid"));
+        }
+
+        beginTest (utf8 ("El aviso de un plugin que falla se va al seguir usando el que había"));
+        {
+            for (const auto& next : { SoundCommand (OpenPluginWindow {}), SoundCommand (SetGuitarOn { true }) })
+            {
+                Mac mac (*this, savedTone());
+                mac.openApp();
+                mac.choosePlugin (broken);
+                expect (mac.notices().contains ("pluginFailed"));
+                mac.send (next);
+                expect (! mac.notices().contains ("pluginFailed"));
+            }
+        }
+
+        beginTest (utf8 ("Se rechaza un plugin con la ventana del anterior abierta: su sonido no se pierde aunque la app se cierre de golpe"));
+        {
+            Mac mac (*this, savedTone());
+            mac.openApp();
+            mac.send (OpenPluginWindow {});
+            mac.plugins.answersLater = true;
+            mac.choosePlugin (noInput);
+            mac.plugins.instance (tone).sound = "crujiente";
+            mac.plugins.answerAll();
+            mac.crashApp();
+            mac.plugins.answersLater = false;
+            mac.openApp();
+            expectEquals (mac.plugins.calls.back().sound, juce::String ("crujiente"));
+        }
+
         beginTest (utf8 ("Cierra la app otro plugin recién elegido: avisa de él y carga el guardado con su sonido, dos arranques seguidos"));
         {
             Mac mac (*this, savedTone());

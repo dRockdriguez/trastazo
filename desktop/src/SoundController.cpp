@@ -79,7 +79,11 @@ bool SoundController::apply (const SetOutput& command)
 bool SoundController::apply (const SetGuitarOn& command)
 {
     if (devices.isOpen())
+    {
         setGuitarOn (command.on);
+        if (command.on)
+            plugins.forgetNotices();
+    }
     return true;
 }
 

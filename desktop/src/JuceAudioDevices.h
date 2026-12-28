@@ -1,6 +1,8 @@
 #pragma once
 
+#include "AudioEngine.h"
 #include "Hardware.h"
+#include "Platform.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
@@ -15,7 +17,7 @@ class JuceAudioDevices final : public AudioDevices,
                                private juce::Timer
 {
 public:
-    explicit JuceAudioDevices (juce::AudioIODeviceCallback& callback);
+    explicit JuceAudioDevices (AudioEngine& engine);
     ~JuceAudioDevices() override;
 
     std::vector<InputDevice> inputs() override;
@@ -29,9 +31,15 @@ private:
     void audioDeviceListChanged() override;
     void timerCallback() override;
 
-    juce::AudioIODeviceCallback& callback;
+    bool canOpenAlone (const juce::String& output) const;
+
+    AudioEngine& engine;
     const std::unique_ptr<juce::AudioIODeviceType> type;
     std::unique_ptr<juce::AudioIODevice> device;
+    std::unique_ptr<platform::OverloadCounter> overloads;
+    /** Los bloques que había recibido el motor en la última comprobación. */
+    juce::uint32 lastBlockCount = 0;
+    bool stalled = false;
 
     JUCE_DECLARE_NON_COPYABLE (JuceAudioDevices)
 };

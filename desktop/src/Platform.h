@@ -11,6 +11,21 @@ namespace trastazo::platform
 InputDevice describeInput (const juce::String& name);
 OutputDevice describeOutput (const juce::String& name);
 
+/** Cuenta los bloques que el sistema da por perdidos mientras los dos aparatos están abiertos. */
+class OverloadCounter
+{
+public:
+    OverloadCounter (const juce::String& input, const juce::String& output);
+    ~OverloadCounter();
+    int count() const;
+
+private:
+    struct Listeners;
+    const std::unique_ptr<Listeners> listeners;
+
+    JUCE_DECLARE_NON_COPYABLE (OverloadCounter)
+};
+
 /** Puede responder desde cualquier hilo. */
 void requestMicrophone (std::function<void (bool granted)> done);
 

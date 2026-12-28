@@ -122,6 +122,7 @@ bool AudioEngine::setPlugin (std::unique_ptr<juce::AudioProcessor> processor)
     {
         const juce::SpinLock::ScopedLockType scoped (lock);
         std::swap (plugin, next);
+        gain.setCurrentAndTargetValue (0.0f);
     }
 
     // El anterior se borra al salir, ya sin el cerrojo.
@@ -141,6 +142,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
 {
     const juce::ScopedNoDenormals noDenormals;
     const auto start = clock();
+    ++blockCount;
 
     for (int channel = 0; channel < numOutputs; ++channel)
         juce::FloatVectorOperations::clear (outputs[channel], numSamples);

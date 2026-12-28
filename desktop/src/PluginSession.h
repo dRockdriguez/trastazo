@@ -31,6 +31,8 @@ public:
     void choose (const juce::String& id);
     void remove();
     void openWindow();
+    /** El usuario sigue con el plugin que hay: ya no hace falta contarle que otro falló. */
+    void forgetNotices();
 
     const std::vector<PluginOption>& options() const { return available; }
     PluginChoice choice() const;

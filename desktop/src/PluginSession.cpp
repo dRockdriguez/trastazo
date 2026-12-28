@@ -30,17 +30,18 @@ void PluginSession::start()
 
     if (const auto crashed = settings.pendingPlugin)
     {
-        notices.push_back ({ NoticeCode::pluginCrashed, crashed->name });
-
-        // La marca se queda hasta que se elija otra cosa.
         if (settings.plugin.has_value() && settings.plugin->id == crashed->id)
-            return;
+            settings.pluginBlocked = true;
+        else
+            notices.push_back ({ NoticeCode::pluginCrashed, crashed->name });
 
         settings.pendingPlugin.reset();
         callbacks.save();
     }
 
-    if (settings.plugin.has_value())
+    if (settings.plugin.has_value() && settings.pluginBlocked)
+        notices.push_back ({ NoticeCode::pluginCrashed, settings.plugin->name });
+    else if (settings.plugin.has_value())
         load (*settings.plugin);
 }
 
@@ -72,6 +73,7 @@ void PluginSession::remove()
     notices.clear();
     cancelLoad();
     settings.plugin.reset();
+    settings.pluginBlocked = false;
     callbacks.save();
 
     host.closeWindow();
@@ -97,7 +99,10 @@ void PluginSession::loaded (PluginLoad result)
     if (const auto failure = use (std::move (result)))
         notices.push_back ({ noticeFor (*failure), loading->name });
     else
+    {
         settings.plugin = loading;
+        settings.pluginBlocked = false;
+    }
 
     cancelLoad();
     callbacks.save();
@@ -109,7 +114,9 @@ std::optional<PluginLoad::Failure> PluginSession::use (PluginLoad result)
     if (result.failure.has_value() || result.plugin == nullptr)
         return result.failure.value_or (PluginLoad::Failure::failed);
 
-    // El motor suelta el anterior al cambiarlo.
+    // El motor suelta el anterior al cambiarlo. Si no acepta el nuevo, sigue el anterior con lo
+    // que se le haya tocado mientras tanto.
+    updateSavedSound();
     host.closeWindow();
     if (! engine.setPlugin (std::move (result.plugin)))
         return PluginLoad::Failure::notEffect;
@@ -125,10 +132,18 @@ void PluginSession::cancelLoad()
     settings.pendingPlugin.reset();
 }
 
+void PluginSession::forgetNotices()
+{
+    if (engine.getPlugin() != nullptr)
+        notices.clear();
+}
+
 void PluginSession::openWindow()
 {
     if (choice().status != PluginStatus::ready)
         return;
+
+    forgetNotices();
 
     host.openWindow (*engine.getPlugin(), [this, stillAlive = std::weak_ptr (alive)]
     {

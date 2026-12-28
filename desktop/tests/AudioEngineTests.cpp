@@ -387,6 +387,16 @@ private:
             expectEquals (engine.takeInputPeak(), 0.0f);
         }
 
+        beginTest (utf8 ("Cuenta todos los bloques que llegan, para saber si la interfaz se ha parado"));
+        {
+            AudioEngine engine;
+            engine.prepare (sampleRate, blockSize);
+            const auto before = engine.receivedBlocks();
+            processBlock (engine, Channels { constant (0.8f) });
+            processBlock (engine, Channels {});
+            expect (engine.receivedBlocks() == before + 2);
+        }
+
         beginTest (utf8 ("Un bloque mayor que el preparado sale en silencio, y uno menor suena"));
         {
             AudioEngine engine;
@@ -478,6 +488,19 @@ private:
             expect (engine.getPlugin() == nullptr);
             expect (second.log->destroyed, "El plugin quitado no se ha borrado");
             expectOutput (settle (engine, 0.8f), 0.4f, 0.4f);
+        }
+
+        beginTest (utf8 ("Al cambiar de plugin el sonido entra poco a poco, sin golpe"));
+        {
+            AudioEngine engine;
+            engine.prepare (sampleRate, blockSize);
+            engine.setListening (true);
+            settle (engine, 0.8f);
+            auto half = halfPlugin();
+            expect (engine.setPlugin (std::move (half.plugin)));
+            const auto first = processBlock (engine, Channels { constant (0.8f) });
+            expectLessThan (std::abs (first[0][0]), 0.02f);
+            expectOutput (settle (engine, 0.8f), 0.2f, 0.2f);
         }
 
         beginTest (utf8 ("El plugin se cambia y se quita con el audio en marcha en otro hilo"));

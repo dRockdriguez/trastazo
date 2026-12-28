@@ -37,6 +37,7 @@ Settings fullSettings()
     settings.input = SavedInput { utf8 ("USB AUDIO  CODEC"), 1 };
     settings.output = utf8 ("Altavoces de Íñigo  (señal)");
     settings.plugin = SavedPlugin { utf8 ("AudioUnit:Effects/aufx,tone,grid"), utf8 ("Distorsión  ñandú"), binaryState() };
+    settings.pluginBlocked = true;
     settings.pendingPlugin = PendingPlugin { utf8 ("/Library/Audio/Plug-Ins/VST3/Eco.vst3"), utf8 ("Eco  Añejo") };
     settings.volume = 73;
     settings.tracksPanelOpen = false;
@@ -74,7 +75,7 @@ public:
             expect (SettingsStore (temporary.settingsFile()).save (fullSettings()));
             const auto json = juce::JSON::parse (temporary.settingsFile());
 
-            expectKeys (json, { "version", "input", "output", "plugin", "pendingPlugin", "volume", "tracksPanelOpen" });
+            expectKeys (json, { "version", "input", "output", "plugin", "pendingPlugin", "pluginBlocked", "volume", "tracksPanelOpen" });
             expectKeys (json["input"], { "device", "channel" });
             expectKeys (json["output"], { "device" });
             expectKeys (json["plugin"], { "id", "name", "state" });
@@ -222,6 +223,7 @@ private:
         expect (! settings.output.has_value(), "output");
         expect (! settings.plugin.has_value(), "plugin");
         expect (! settings.pendingPlugin.has_value(), "pendingPlugin");
+        expect (! settings.pluginBlocked, "pluginBlocked");
         expectEquals (settings.volume, 50);
         expect (settings.tracksPanelOpen, "tracksPanelOpen");
     }
@@ -245,6 +247,7 @@ private:
             expect (actual.plugin->state == expected.plugin->state, "El sonido del plugin no es el mismo");
         }
 
+        expect (actual.pluginBlocked == expected.pluginBlocked, "pluginBlocked");
         expect (actual.pendingPlugin.has_value() == expected.pendingPlugin.has_value(), "pendingPlugin");
         if (actual.pendingPlugin.has_value() && expected.pendingPlugin.has_value())
         {

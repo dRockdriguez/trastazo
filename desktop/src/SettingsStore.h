@@ -32,6 +32,7 @@ struct Settings
     std::optional<juce::String> output;
     std::optional<SavedPlugin> plugin;
     std::optional<PendingPlugin> pendingPlugin; // el que se estaba cargando
+    bool pluginBlocked = false;                 // el guardado cerró la app: no se carga solo
     int volume = 50;
     bool tracksPanelOpen = true;
 };
