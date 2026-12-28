@@ -53,6 +53,55 @@ def create(changes: dict[tuple[int, int], int]) -> gp.Song:
     return song
 
 
+# Números MIDI de todas las piezas, tres compases de corcheas. Los mismos que DRUM_KIT de generate.mjs.
+PIECES = [35, 36, 37, 38, 40, 42, 44, 46, 50, 48, 47, 45, 43, 41, 49, 57, 52, 55, 51, 53, 59]
+
+
+def create_drum_kit() -> gp.Song:
+    """Un compás de charles, bombo y caja, y después cada pieza en una corchea."""
+    song = gp.Song(title="Batería completa", artist="Trastazo", tempo=120)
+    song.measureHeaders = [gp.MeasureHeader(number=n + 1, start=960 * (1 + 4 * n)) for n in range(4)]
+    track = gp.Track(song, number=1, name="Batería")
+    track.strings = [gp.GuitarString(i, 0) for i in range(1, 7)]
+    track.channel = gp.MidiChannel(channel=9, effectChannel=9, instrument=0)
+    track.isPercussionTrack = True
+    track.measures = [gp.Measure(track, c) for c in song.measureHeaders]
+    song.tracks = [track]
+
+    rhythm = [[42, 35], [42], [42, 38], [42]] * 2
+    eighths = rhythm + [[sound] for sound in PIECES] + [[]] * 3
+    for index, sounds in enumerate(eighths):
+        voice = track.measures[index // 8].voices[0]
+        beat = gp.Beat(voice, status=gp.BeatStatus.normal if sounds else gp.BeatStatus.rest)
+        beat.duration = gp.Duration(value=8)
+        beat.notes = [
+            gp.Note(beat, value=sound, string=string, type=gp.NoteType.normal)
+            for string, sound in enumerate(sounds, start=1)
+        ]
+        voice.beats.append(beat)
+    return song
+
+
+def create_orphan_ties() -> gp.Song:
+    """Un compás de batería en negras: caja, ligada sin origen en otra cuerda, caja y silencio."""
+    song = gp.Song(title="Ligadas sin origen", artist="Trastazo", tempo=120)
+    track = gp.Track(song, number=1, name="Batería")
+    track.strings = [gp.GuitarString(i, 0) for i in range(1, 7)]
+    track.channel = gp.MidiChannel(channel=9, effectChannel=9, instrument=0)
+    track.isPercussionTrack = True
+    track.measures = [gp.Measure(track, header) for header in song.measureHeaders]
+    song.tracks = [track]
+    voice = track.measures[0].voices[0]
+    for string, note_type in [(1, gp.NoteType.normal), (2, gp.NoteType.tie), (1, gp.NoteType.normal)]:
+        beat = gp.Beat(voice, status=gp.BeatStatus.normal)
+        beat.notes = [gp.Note(beat, value=38, string=string, type=note_type)]
+        voice.beats.append(beat)
+    voice.beats.append(gp.Beat(voice, status=gp.BeatStatus.rest))
+    return song
+
+
 for extension, version in {"gp3": (3, 0, 0), "gp4": (4, 0, 6), "gp5": (5, 1, 0)}.items():
     gp.write(create(CHANGES), str(FOLDER / f"quintet.{extension}"), version=version)
     gp.write(create(TRICKY_CHANGES), str(FOLDER / f"tricky-tempos.{extension}"), version=version)
+    gp.write(create_drum_kit(), str(FOLDER / f"drum-kit.{extension}"), version=version)
+    gp.write(create_orphan_ties(), str(FOLDER / f"orphan-ties.{extension}"), version=version)

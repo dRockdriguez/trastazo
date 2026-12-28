@@ -1,7 +1,8 @@
-import { No3DError, type Highway } from './highway';
+import { createDrumScene } from './drum-scene';
+import { No3DError, type Highway, type View } from './highway';
 import { createElementWithText } from './elements';
-import { createScene, visibleBoundaries, type HighwayScene } from './scene';
-import type { Score } from './score-reader';
+import { createScene, visibleBoundaries } from './scene';
+import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
@@ -30,10 +31,8 @@ interface Song {
   player: Player;
 }
 
-interface ShownTrack {
-  scene: HighwayScene;
-  stringCount: number;
-}
+/** Lo que se ve de una pista en ese segundo de la canción. */
+type ViewAt = (seconds: number) => View;
 
 export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   const minimap = createMinimap({ seek: seekToBar, setLoop });
@@ -50,6 +49,11 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   const view = document.createElement('div');
   view.className = 'view';
   view.append(highwayArea, notice, countInElement);
+
+  const missingSoundsNotice = document.createElement('p');
+  missingSoundsNotice.className = 'missing-sounds';
+  missingSoundsNotice.setAttribute('role', 'status');
+  missingSoundsNotice.hidden = true;
 
   const playButton = createButton('Reproducir');
   const restartButton = createButton('Volver al principio');
@@ -80,12 +84,12 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   element.className = 'playback';
   element.setAttribute('aria-label', 'Reproducción');
   element.hidden = true;
-  element.append(minimap.element, view, controls);
+  element.append(minimap.element, view, missingSoundsNotice, controls);
 
   let lowOnTop = false;
   let countInEnabled = true;
   let song: Song | null = null;
-  let shownTrack: ShownTrack | null = null;
+  let viewAt: ViewAt | null = null;
   let highway: Highway | null = null;
 
   playButton.addEventListener('click', () => {
@@ -110,15 +114,9 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
     const countIn = player.countIn();
     setText(countInElement, String(countIn ?? ''));
     setHidden(countInElement, countIn === null);
-    if (!shownTrack) return;
+    if (!viewAt) return;
     minimap.advance(seconds, barText);
-    const { scene, stringCount } = shownTrack;
-    highway?.draw({
-      notes: scene.at(seconds, lowOnTop),
-      barBoundaries: visibleBoundaries(timeline.barBoundaries, seconds),
-      stringCount,
-      lowOnTop,
-    });
+    highway?.draw(viewAt(seconds));
   });
 
   function seekToBar(index: number): void {
@@ -148,11 +146,41 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
     });
   }
 
+  /** Prepara la vista de una pista y dibuja su minimapa. */
+  function showTrack({ timeline }: Song, trackIndex: number, { kind, strings }: Track): ViewAt {
+    const { barBoundaries } = timeline;
+    if (kind === 'drums') {
+      const events = timeline.drumEvents(trackIndex);
+      minimap.show(barBoundaries, events);
+      const scene = createDrumScene(events);
+      return (seconds) => ({
+        kind: 'drums',
+        hits: scene.at(seconds),
+        barBoundaries: visibleBoundaries(barBoundaries, seconds),
+      });
+    }
+    const events = timeline.events(trackIndex);
+    minimap.show(barBoundaries, events);
+    const scene = createScene(events, strings.length);
+    return (seconds) => ({
+      kind: 'strings',
+      notes: scene.at(seconds, lowOnTop),
+      barBoundaries: visibleBoundaries(barBoundaries, seconds),
+      stringCount: strings.length,
+      lowOnTop,
+    });
+  }
+
   /** Pone el aviso en lugar de la autopista o, sin texto, deja la autopista a la vista. */
   function showNotice(text: string): void {
     notice.textContent = text;
     notice.hidden = text === '';
     highwayArea.hidden = text !== '';
+  }
+
+  function showMissingSounds(names: string[]): void {
+    missingSoundsNotice.textContent = `Sonidos que no se dibujan: ${names.join(', ')}.`;
+    missingSoundsNotice.hidden = names.length === 0;
   }
 
   return {
@@ -165,27 +193,16 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
       song = { score, timeline, player };
       showLoop();
       element.hidden = true;
-      shownTrack = null;
+      viewAt = null;
       highway?.destroy();
       highway = null;
     },
     selectTrack(trackIndex) {
       if (!song) return;
-      const { kind, strings } = song.score.tracks[trackIndex]!;
+      const track = song.score.tracks[trackIndex]!;
       element.hidden = false;
-      minimap.element.hidden = kind === 'drums';
-      if (kind === 'drums') {
-        shownTrack = null;
-        showNotice('La vista de batería aún no existe.');
-        return;
-      }
-
-      const events = song.timeline.events(trackIndex);
-      minimap.show(song.timeline.barBoundaries, events);
-      shownTrack = {
-        scene: createScene(events, strings.length),
-        stringCount: strings.length,
-      };
+      orderButton.hidden = track.kind === 'drums';
+      viewAt = showTrack(song, trackIndex, track);
       showNotice('');
       try {
         highway ??= environment.createHighway(highwayArea);
@@ -193,6 +210,8 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
         if (!(error instanceof No3DError)) throw error;
         showNotice('La autopista no se puede mostrar en este navegador, porque no puede dibujar en 3D.');
       }
+      // Sin autopista no se dibuja ningún sonido, y ya lo dice el otro aviso.
+      showMissingSounds(highway ? track.missingSounds : []);
     },
   };
 }

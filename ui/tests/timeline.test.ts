@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseScore, type TimeSignature, type Note, type Score, type Tempo } from '../src/score-reader';
+import { parseScore, type DrumHit, type TimeSignature, type Note, type Score, type Tempo } from '../src/score-reader';
 import { createTimeline } from '../src/timeline';
 import { readTestScore } from './helpers';
 
@@ -31,6 +31,8 @@ const track = (notes: Note[]) => ({
   kind: 'guitar' as const,
   strings: [40, 45, 50, 55, 59, 64],
   notes,
+  hits: [],
+  missingSounds: [],
 });
 
 /** Partitura con una pista y compases de cuatro negras. Si no se dice otra cosa, es de 4/4, va a 120 y se toca seguida. */
@@ -314,5 +316,65 @@ describe('Compás de la cuenta atrás', () => {
 
     expect(line.countInAt(secondPass)).toEqual(countIn(4, 0.5));
     expect(line.countInAt(secondPass + 4)).toEqual(countIn(4, 60 / 90));
+  });
+});
+
+describe('Ver los golpes de la pista de batería', () => {
+  const hit = (bar: number, position: number, piece: DrumHit['piece'] = 'snare'): DrumHit => ({
+    bar,
+    position,
+    piece,
+    hiHatStroke: piece === 'hiHat' ? 'closed' : null,
+  });
+
+  const drumTrack = (hits: DrumHit[]) => ({
+    name: 'Batería',
+    instrument: 'Batería',
+    kind: 'drums' as const,
+    strings: [],
+    notes: [],
+    hits,
+    missingSounds: [],
+  });
+
+  /** La batería es la pista 1; la 0 es una guitarra. */
+  const withDrums = (song: Score, hits: DrumHit[]): Score => ({ ...song, tracks: [...song.tracks, drumTrack(hits)] });
+
+  const seconds = (...values: number[]) => values.map((value) => expect.closeTo(value, DECIMALS));
+
+  it('Ritmo de charles, caja y bombo: a 120, el charles llega cada 0,250 s; el bombo, a los 0 y 1, y la caja, a los 0,5 y 1,5', () => {
+    const hits = [
+      ...Array.from({ length: 8 }, (_, i) => hit(1, i / 2, 'hiHat')),
+      hit(1, 0, 'kick'),
+      hit(1, 1, 'snare'),
+      hit(1, 2, 'kick'),
+      hit(1, 3, 'snare'),
+    ];
+    const events = createTimeline(withDrums(score(1), hits)).drumEvents(1);
+    const eventsOf = (piece: DrumHit['piece']) => events.filter((event) => event.piece === piece);
+    const expected = (piece: DrumHit['piece'], hiHatStroke: DrumHit['hiHatStroke'], ...starts: number[]) =>
+      seconds(...starts).map((start) => ({ start, piece, hiHatStroke }));
+
+    expect(events).toHaveLength(12);
+    expect(eventsOf('hiHat')).toEqual(expected('hiHat', 'closed', 0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75));
+    expect(eventsOf('kick')).toEqual(expected('kick', null, 0, 1));
+    expect(eventsOf('snare')).toEqual(expected('snare', null, 0.5, 1.5));
+  });
+
+  it('Repetición con cambio de tempo: la segunda vuelta llega a los 9,333, 11,333, 13,333 y 16,000 s', () => {
+    const song = score(4, { playOrder: [1, 2, 3, 4, 1, 2, 3, 4], tempos: [tempo(1, 0, 120), tempo(3, 0, 90)] });
+    const events = createTimeline(withDrums(song, [1, 2, 3, 4].map((bar) => hit(bar, 0)))).drumEvents(1);
+
+    expect(events).toHaveLength(8);
+    expect(events.slice(4).map(({ start }) => start)).toEqual(seconds(9 + 1 / 3, 11 + 1 / 3, 13 + 1 / 3, 16));
+  });
+
+  it('un golpe de adorno al principio retrasa el primer compás en todas las pistas', () => {
+    const song = score(1, { notes: [note(1, 0)] });
+    const line = createTimeline(withDrums(song, [hit(1, -0.125), hit(1, 0)]));
+
+    expect(line.drumEvents(1).map(({ start }) => start)).toEqual(seconds(0, 0.0625));
+    expect(line.events(0).map(({ start }) => start)).toEqual(seconds(0.0625));
+    expect(line.duration).toBeCloseTo(2.0625, DECIMALS);
   });
 });

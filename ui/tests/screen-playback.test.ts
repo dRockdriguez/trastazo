@@ -22,6 +22,7 @@ import {
   root,
   isVisible,
   view,
+  drumsView,
 } from './screen-helpers';
 
 // El módulo real carga Three.js. Aquí solo hace falta la clase del error, la misma para la pantalla y el test.
@@ -189,6 +190,29 @@ describe('4.2 Cambios de pista y de archivo', () => {
     expect(visibleBar()).toBe('Compás 4 de 8');
   });
 
+  it('De guitarra a batería y volver: en marcha en el segundo 5 ve los golpes, y al volver está en 6,5', async () => {
+    await openQuintet();
+    select('Guitarra solista');
+    disableCountIn();
+    click('Reproducir');
+    elapse(5);
+
+    select('Batería');
+
+    expect(state()).toEqual({ isPlaying: true, bar: 'Compás 3 de 8', nextNote: near(1 / 3) });
+    expect(new Set(drumsView().hits.map(({ piece }) => piece))).toEqual(new Set(['kick']));
+    expect(root.textContent).not.toMatch(/aún no existe/i);
+    expect(visibleButtons()).toEqual(expect.arrayContaining(['Pausar', 'Volver al principio']));
+    expect(root.querySelectorAll('li')).toHaveLength(5);
+    expect(root.querySelector('section[aria-label="Pista que tocas"]')?.textContent).toContain('Batería');
+
+    elapse(1.5);
+    select('Guitarra solista');
+
+    expect(visibleStrings()).toEqual({ ofInstrument: 6, withNotes: [6] });
+    expect(state()).toEqual({ isPlaying: true, bar: 'Compás 3 de 8', nextNote: near(1 / 6) });
+  });
+
   it('Otra partitura: al abrirla en el segundo 5 de otra, está en el segundo 0 y en pausa', async () => {
     await openQuintet();
     select('Guitarra solista');
@@ -289,32 +313,7 @@ describe('4.3 Orden de las cuerdas', () => {
 });
 
 describe('4.5 Avisos en el lugar de la autopista', () => {
-  const NO_DRUM_VIEW = /vista de (la )?batería aún no existe/i;
   const NO_3D = /autopista no se puede mostrar en este navegador/i;
-
-  it('Elegir la batería: la autopista deja su sitio al aviso y la canción conserva su punto', async () => {
-    await openQuintet();
-    select('Guitarra solista');
-    disableCountIn();
-    expect(root.textContent).not.toMatch(NO_DRUM_VIEW);
-    click('Reproducir');
-    elapse(5);
-
-    select('Batería');
-
-    expect(visibleHighways()).toEqual([]);
-    expect(root.textContent).toMatch(NO_DRUM_VIEW);
-    expect(visibleButtons()).toEqual(expect.arrayContaining(['Pausar', 'Volver al principio']));
-    expect(visibleBar()).toBe('Compás 3 de 8');
-    expect(root.querySelectorAll('li')).toHaveLength(5);
-    expect(root.querySelector('section[aria-label="Pista que tocas"]')?.textContent).toContain('Batería');
-
-    elapse(1.5);
-    select('Guitarra solista');
-
-    expect(root.textContent).not.toMatch(NO_DRUM_VIEW);
-    expect(state()).toEqual({ isPlaying: true, bar: 'Compás 3 de 8', nextNote: near(1 / 6) });
-  });
 
   it('Navegador sin 3D: avisa y se siguen viendo la partitura, las pistas y los datos de la elegida', async () => {
     startApp(() => {
@@ -363,11 +362,11 @@ describe('Minimapa de la canción', () => {
     expect(minimap().getAttribute('aria-valuenow')).toBe('1');
   });
 
-  it('no se ve con la batería', async () => {
+  it('se ve también con la batería', async () => {
     await openQuintet();
     select('Guitarra solista');
     expect(isVisible(minimap())).toBe(true);
     select('Batería');
-    expect(isVisible(minimap())).toBe(false);
+    expect(isVisible(minimap())).toBe(true);
   });
 });
