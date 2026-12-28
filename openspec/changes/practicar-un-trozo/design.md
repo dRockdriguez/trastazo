@@ -2,13 +2,13 @@
 
 ## Context
 
-`reproductor.ts` calcula el segundo de la canción a partir de un punto y de la hora a la que se empezó, sin temporizadores. `minimapa.ts` solo dibuja y `panel-de-reproduccion.ts` lo une todo en cada fotograma. Motivación y alcance: ver `proposal.md`.
+`player.ts` calcula el segundo de la canción a partir de un punto y de la hora a la que se empezó, sin temporizadores. `minimap.ts` solo dibuja y `playback-panel.ts` lo une todo en cada fotograma. Motivación y alcance: ver `proposal.md`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Que `reproductor.ts` siga siendo lógica pura, con la hora inyectada, para poder cambiarla después por la del audio.
+- Que `player.ts` siga siendo lógica pura, con la hora inyectada, para poder cambiarla después por la del audio.
 - Que el resultado no dependa de cuántos fotogramas se pinten.
 
 **Non-Goals:**
@@ -29,7 +29,7 @@ Se ocupa de saltar, del trozo, de la velocidad y de la cuenta. Guarda el punto, 
 
 ### Cuenta atrás
 
-`lector.ts` añade a `Partitura` el compás escrito, numerador y denominador, de cada compás. alphaTab los da en `timeSignatureNumerator` y `timeSignatureDenominator`. `linea-de-tiempo.ts` da, para un segundo, cuántos pulsos se cuentan y cuánto dura cada uno al 100 %: `4 / denominador` negras al tempo de ese punto. No se usa la duración del compás, porque en una anacrusa es más corta.
+`score-reader.ts` añade a `Score` el compás escrito, numerador y denominador, de cada compás. alphaTab los da en `timeSignatureNumerator` y `timeSignatureDenominator`. `timeline.ts` da, para un segundo, cuántos pulsos se cuentan y cuánto dura cada uno al 100 %: `4 / denominador` negras al tempo de ese punto. No se usa la duración del compás, porque en una anacrusa es más corta.
 
 En un cambio de tempo manda el nuevo. La búsqueda lleva un margen de redondeo, para no coger el anterior.
 
@@ -37,7 +37,7 @@ El número se muestra en un elemento propio del panel, encima de la autopista o 
 
 ### Minimapa
 
-Avisa al panel con dos funciones, saltar y marcar trozo, y no conoce el reproductor. Trabaja con índices de los compases que se tocan; el panel los pasa a segundos con `limitesDeCompas`.
+Avisa al panel con dos funciones, saltar y marcar trozo, y no conoce el reproductor. Trabaja con índices de los compases que se tocan; el panel los pasa a segundos con `barBoundaries`.
 
 - Usa eventos de puntero con captura, así que se puede soltar fuera; en ese caso cuenta el bloque del extremo. La canción no se mueve hasta soltar, y si el navegador cancela el gesto no pasa nada.
 - Al llegar a 5 px el gesto ya es arrastrar, aunque se vuelva al punto inicial. El hueco entre bloques es del bloque de su izquierda.

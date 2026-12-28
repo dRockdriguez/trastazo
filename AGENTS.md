@@ -2,14 +2,14 @@
 
 Aplicación de escritorio tipo Rocksmith para guitarra, bajo y batería. Lee partituras de Guitar Pro, deja practicar en bucle y puntúa lo que se toca.
 
+Diseño técnico: https://claude.ai/artifact/G8XXGVp2p814TREX72LeEL
+
 ## Idioma
 
 - **Código, en inglés:** nombres de carpetas y archivos de código, variables, funciones, tipos, clases de CSS y scripts.
 - **Todo lo demás, en español:** textos de la app, documentos, OpenSpec, issues, commits, pull requests, comentarios del código y descripciones de los tests, que repiten las de la spec.
 
-El código anterior a esta regla se pasa a inglés en un pull request propio. Hasta entonces, lo nuevo sigue el nombre de lo que ya existe en el archivo que toca.
-
-Diseño técnico: https://claude.ai/artifact/G8XXGVp2p814TREX72LeEL
+`prototipos/` conserva sus nombres: es código desechable.
 
 ## Decisiones tomadas
 

@@ -1,6 +1,6 @@
 # Tasks
 
-Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código mínimo y limpieza. Está terminada cuando pasan los tests de los comportamientos que nombra y todos los anteriores (`npm test` y `npm run tipos` en `interfaz/`).
+Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código mínimo y limpieza. Está terminada cuando pasan los tests de los comportamientos que nombra y todos los anteriores (`npm test` y `npm run typecheck` en `ui/`).
 
 Ninguna tarea exige que David pruebe con el instrumento. La 5.1 exige que la pruebe en el navegador.
 
@@ -16,7 +16,7 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.1 exige que la pru
 
 ## 3. Cuenta atrás
 
-- [x] 3.1 Compás escrito en `Partitura`: numerador y denominador de cada compás en `anacrusa.gp` (4/4, 4/4, 3/4 y 6/8), y 4/4 en `quinteto` en los cinco formatos.
+- [x] 3.1 Compás escrito en `Score`: numerador y denominador de cada compás en `pickup.gp` (4/4, 4/4, 3/4 y 6/8), y 4/4 en `quintet` en los cinco formatos.
 - [x] 3.2 Cuenta para un segundo dado en la línea de tiempo: 4 pulsos de 0,5 s en 4/4 a 120; 6 de 0,25 s en 6/8; completa en la anacrusa; al tempo nuevo justo donde cambia, y al que toca dentro de una repetición.
 - [x] 3.3 Cuenta en el reproductor: al reproducir, al seguir tras una pausa y en cada vuelta del trozo; canción quieta y números de mayor a menor; a la velocidad elegida; pausar la cancela; no la hay al saltar ni al volver al principio en marcha; se puede desactivar; y los supuestos menores de `design.md`.
 
