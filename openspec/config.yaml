@@ -12,3 +12,4 @@ rules:
     - Los límites de audio y detección salen de un prototipo medido.
   tasks:
     - Marcar qué tareas exigen una prueba de David con el instrumento.
+    - Cada tarea nombra los comportamientos que cubre y se hace con TDD; no hay tareas aparte para escribir tests.
