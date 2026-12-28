@@ -17,7 +17,8 @@ export function resumirCompases(limites: number[], eventos: Evento[]): ResumenDe
     const primero = siguiente;
     // El margen evita que un error de redondeo pase el primer ataque de un compás al anterior.
     while (siguiente < ataques.length && ataques[siguiente]! < fin - 1e-6) siguiente++;
-    return { inicio, duracion: fin - inicio, densidad: (siguiente - primero) / (fin - inicio) };
+    const duracion = fin - inicio;
+    return { inicio, duracion, densidad: duracion > 0 ? (siguiente - primero) / duracion : 0 };
   });
   const maxima = compases.reduce((mayor, { densidad }) => Math.max(mayor, densidad), 0);
   return compases.map(({ inicio, duracion, densidad }) => ({

@@ -105,8 +105,10 @@ export interface ZonaDeLaMano {
 
 /** Los trastes que se alcanzan sin mover la mano para tocar lo más próximo, o null si no hay nada que pisar. */
 export function zonaDeLaMano(notas: NotaVisible[]): ZonaDeLaMano | null {
-  const todas = notas.filter(({ alAire }) => !alAire);
-  // La mano está en lo último que se ha tocado, aunque suene aún algo anterior. Si no suena nada, en lo próximo.
+  const proximo = notas.find(({ faltan, alAire }) => faltan > 0 && !alAire)?.faltan ?? Infinity;
+  // Una nota que se mantiene mientras se tocan otras, como un bajo bajo una melodía, no dice dónde está la mano.
+  const todas = notas.filter(({ alAire, faltan, estela }) => !alAire && (faltan > 0 || estela <= proximo + 1e-6));
+  // La mano está en lo último que se ha tocado. Si no suena nada, en lo próximo.
   const ultimoAtaque = todas.filter(({ faltan }) => faltan <= 0).at(-1)?.faltan;
   const pisadas = ultimoAtaque === undefined ? todas : todas.filter(({ faltan }) => faltan >= ultimoAtaque);
   const primera = pisadas[0];

@@ -19,6 +19,10 @@ describe('Resumen de los compases', () => {
     expect(alturas).toEqual([0.5, 1, 0]);
   });
 
+  it('un compás sin duración, como una anacrusa vacía, no estropea los demás', () => {
+    expect(resumirCompases([0, 0, 2, 4], eventos(0, 1, 2)).map(({ altura }) => altura)).toEqual([0, 1, 0.5]);
+  });
+
   it('una pista sin notas queda toda a cero', () => {
     expect(resumirCompases([0, 2], []).map(({ altura }) => altura)).toEqual([0]);
   });

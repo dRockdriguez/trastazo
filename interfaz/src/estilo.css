@@ -197,7 +197,7 @@ h2 {
   content: '';
   position: absolute;
   inset-block: 0;
-  left: var(--avance, 0%);
+  left: min(var(--avance, 0%), 100% - 2px);
   width: 2px;
   background: #fff;
   box-shadow: 0 0 8px #8fe6ff;
