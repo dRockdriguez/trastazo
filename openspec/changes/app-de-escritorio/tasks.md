@@ -12,11 +12,11 @@ Después del grupo 1, los grupos 2 y 3 (`ui/`) y los grupos 4 y 5 (`desktop/`) p
 
 ## 2. Dos pantallas
 
-- [ ] 2.1 Paso entre pantallas: se empieza en la preparación; «Tocar» lleva al juego y «Volver a la preparación», a la preparación; solo se ve una; se conservan la partitura y la pista. Se adaptan los helpers de los tests para pasar por las dos pantallas, sin quitar comprobaciones; las de cambiar de pista o de archivo en marcha pasan a lo que dice la spec nueva de `reproduccion`.
-- [ ] 2.2 Qué falta: «Tocar» desactivado y su texto sin partitura, sin pista y con una partitura solo de voz y teclado; se activa al elegir pista; un archivo dañado no lo desactiva si había otra partitura.
-- [ ] 2.3 Conservar el punto: volver pausa en el segundo 5,000 y sigue ahí 10 segundos después; cancela la cuenta atrás; se mantienen la velocidad, el trozo y las pistas activadas; otra pista, mismo punto; otro archivo, segundo 0,000; archivo ilegible, sin cambios.
-- [ ] 2.4 Panel «Pistas» del juego: los cinco interruptores activados al abrir; plegarlo no cambia ninguno; sigue plegado al cambiar de pista, de archivo y de pantalla. Sin 3D se ven el aviso y el panel.
-- [ ] 2.5 Aspecto de las dos pantallas: a 1440 por 820 se ven sin desplazar el minimapa, la autopista a todo el ancho, los controles y el botón de volver. Es aspecto y no lleva test previo: se comprueba en el navegador.
+- [x] 2.1 Paso entre pantallas: se empieza en la preparación; «Tocar» lleva al juego y «Volver a la preparación», a la preparación; solo se ve una; se conservan la partitura y la pista. Se adaptan los helpers de los tests para pasar por las dos pantallas, sin quitar comprobaciones; las de cambiar de pista o de archivo en marcha pasan a lo que dice la spec nueva de `reproduccion`.
+- [x] 2.2 Qué falta: «Tocar» desactivado y su texto sin partitura, sin pista y con una partitura solo de voz y teclado; se activa al elegir pista; un archivo dañado no lo desactiva si había otra partitura.
+- [x] 2.3 Conservar el punto: volver pausa en el segundo 5,000 y sigue ahí 10 segundos después; cancela la cuenta atrás; se mantienen la velocidad, el trozo y las pistas activadas; otra pista, mismo punto; otro archivo, segundo 0,000; archivo ilegible, sin cambios.
+- [x] 2.4 Panel «Pistas» del juego: los cinco interruptores activados al abrir; plegarlo no cambia ninguno; sigue plegado al cambiar de pista, de archivo y de pantalla. Sin 3D se ven el aviso y el panel.
+- [x] 2.5 Aspecto de las dos pantallas: a 1440 por 820 se ven sin desplazar el minimapa, la autopista a todo el ancho, los controles y el botón de volver. Es aspecto y no lleva test previo: se comprueba en el navegador.
 
 ## 3. Sonido en la página
 
@@ -29,9 +29,9 @@ Después del grupo 1, los grupos 2 y 3 (`ui/`) y los grupos 4 y 5 (`desktop/`) p
 
 ## 4. Motor y ajustes
 
-- [ ] 4.1 `AudioEngine` sin plugin: silencio al empezar; al encender, la entrada sale por los dos canales con el volumen; 0 % es silencio; tope de ±1; nivel de entrada también apagado; un bloque mayor que el preparado sale en silencio; el callback no reserva memoria.
-- [ ] 4.2 `AudioEngine` con plugin: con entrada 0,8, un plugin que baja a la mitad y volumen al 50 %, el plugin recibe 0,8 y sale 0,2; plugins mono y estéreo; cambiarlo y quitarlo con el audio en marcha; se prepara otra vez si cambia la frecuencia o el bloque; se rechaza uno sin entrada; cuenta los bloques que tardan más de lo que duran.
-- [ ] 4.3 `SettingsStore`: guarda y lee todos los campos; sin archivo o con uno dañado da los de la primera vez, con volumen 50 y panel desplegado; la marca de plugin pendiente queda en disco al momento; no hay campo para la guitarra encendida.
+- [x] 4.1 `AudioEngine` sin plugin: silencio al empezar; al encender, la entrada sale por los dos canales con el volumen; 0 % es silencio; tope de ±1; nivel de entrada también apagado; un bloque mayor que el preparado sale en silencio; el callback no reserva memoria.
+- [x] 4.2 `AudioEngine` con plugin: con entrada 0,8, un plugin que baja a la mitad y volumen al 50 %, el plugin recibe 0,8 y sale 0,2; plugins mono y estéreo; cambiarlo y quitarlo con el audio en marcha; se prepara otra vez si cambia la frecuencia o el bloque; se rechaza uno sin entrada; cuenta los bloques que tardan más de lo que duran.
+- [x] 4.3 `SettingsStore`: guarda y lee todos los campos; sin archivo o con uno dañado da los de la primera vez, con volumen 50 y panel desplegado; la marca de plugin pendiente queda en disco al momento; no hay campo para la guitarra encendida.
 
 ## 5. SoundController
 

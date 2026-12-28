@@ -17,6 +17,12 @@ import {
   isVisible,
   textOf,
   view,
+  drag,
+  loopBlocks,
+  seconds,
+  countIn,
+  speed,
+  chooseSpeed,
 } from './screen-helpers';
 
 // El módulo real carga Three.js. La pantalla usa la autopista del entorno.
@@ -34,28 +40,6 @@ const REPEATS = 24;
 const QUINTET = 50 / 3;
 const PICKUP = 5.5;
 
-const PIXELS_PER_SECOND = 20;
-
-/** Aprieta en un segundo de la canción y suelta en otro. */
-function drag(from: number, to: number, duration: number): void {
-  const element = minimap();
-  // jsdom no calcula medidas ni captura el puntero.
-  element.getBoundingClientRect = () => new DOMRect(0, 0, duration * PIXELS_PER_SECOND, 40);
-  element.setPointerCapture = () => {};
-  element.releasePointerCapture = () => {};
-  element.hasPointerCapture = () => true;
-  const pointer = (kind: string, seconds: number, button: number, buttons: number): void => {
-    const clientX = seconds * PIXELS_PER_SECOND;
-    const event = new MouseEvent(kind, { bubbles: true, cancelable: true, clientX, button, buttons });
-    Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true }, pointerType: { value: 'mouse' } });
-    element.dispatchEvent(event);
-  };
-  pointer('pointerdown', from, 0, 1);
-  if (to !== from) pointer('pointermove', to, -1, 1);
-  pointer('pointerup', to, 0, 0);
-  frame();
-}
-
 const clickMinimap = (seconds: number, duration: number) => drag(seconds, seconds, duration);
 
 function pressKey(key: string): void {
@@ -63,41 +47,8 @@ function pressKey(key: string): void {
   frame();
 }
 
-/** Orden, desde 0, de los bloques que el minimapa muestra como trozo. */
-const loopBlocks = () =>
-  [...minimap().querySelectorAll('rect')].flatMap((block, index) =>
-    block.classList.contains('in-loop') ? [index] : [],
-  );
-
-/** Segundo de la canción en `repeats.gp`, donde todos los compases duran 2: el compás actual y lo que le falta. */
-function seconds(): number {
-  const timeLeft = view().barBoundaries.find((limit) => limit > 0.001);
-  if (timeLeft === undefined) throw new Error('La canción ha terminado');
-  return Number(minimap().getAttribute('aria-valuenow')) * 2 - timeLeft;
-}
-
 const state = () => ({ seconds: seconds(), isPlaying: findButton('Pausar') !== undefined });
 const at = (expected: number, isPlaying: boolean) => ({ seconds: expect.closeTo(expected, 3), isPlaying });
-
-/** El número de la cuenta atrás, o null si no se ve. */
-function countIn(): string | null {
-  const element = root.querySelector('.count-in');
-  return element && isVisible(element) ? textOf(element) : null;
-}
-
-function speed(): HTMLInputElement {
-  const control = root.querySelector<HTMLInputElement>('input[type="range"][aria-label="Velocidad"]');
-  if (!control || !isVisible(control)) throw new Error('No se ve el control de la velocidad');
-  return control;
-}
-
-function chooseSpeed(percentage: number): void {
-  const control = speed();
-  control.value = String(percentage);
-  control.dispatchEvent(new Event('input', { bubbles: true }));
-  control.dispatchEvent(new Event('change', { bubbles: true }));
-  frame();
-}
 
 /** Los porcentajes escritos en la pantalla. */
 const visiblePercentages = () =>

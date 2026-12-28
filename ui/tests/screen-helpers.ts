@@ -31,12 +31,22 @@ function createFakeHighway(container: HTMLElement): Highway {
   };
 }
 
-export function startApp(createHighway: (container: HTMLElement) => Highway = createFakeHighway): void {
+function prepareRoot(): void {
   clock = 1000;
   frameCallbacks = [];
   highways = [];
   root = document.createElement('main');
   document.body.replaceChildren(root);
+}
+
+/** Abre la app con el entorno del navegador, sin reloj ni autopista de prueba. */
+export function startAppInBrowser(): void {
+  prepareRoot();
+  createScreen(root);
+}
+
+export function startApp(createHighway: (container: HTMLElement) => Highway = createFakeHighway): void {
+  prepareRoot();
   createScreen(root, {
     now: () => clock,
     onEachFrame: (draw) => frameCallbacks.push(draw),
@@ -54,7 +64,29 @@ export function elapse(secondCount: number): void {
   frame();
 }
 
+function stage(name: string): HTMLElement {
+  const section = root.querySelector<HTMLElement>(`section[aria-label="${name}"]`);
+  if (!section) throw new Error(`No existe la pantalla "${name}"`);
+  return section;
+}
+
+export const preparation = () => stage('Preparación');
+export const game = () => stage('Juego');
+
+/** Pasa al juego con la pista ya elegida. */
+export function play(): void {
+  if (button('Tocar').disabled) throw new Error('El botón "Tocar" está desactivado');
+  click('Tocar');
+}
+
+/** Vuelve a la preparación, si no está ya en ella. */
+export function goToPreparation(): void {
+  if (findButton('Volver a la preparación')) click('Volver a la preparación');
+}
+
+/** El archivo se abre desde la preparación. */
 export function openFile(file: File): void {
+  goToPreparation();
   const selector = root.querySelector<HTMLInputElement>('input[type="file"]')!;
   // jsdom no deja construir un FileList.
   Object.defineProperty(selector, 'files', { configurable: true, value: [file] });
@@ -81,9 +113,40 @@ export function playOption(track: string): HTMLInputElement {
   return option;
 }
 
+/** Elige la pista en la preparación y pasa al juego. */
 export function select(track: string): void {
+  goToPreparation();
   playOption(track).click();
-  frame();
+  play();
+}
+
+/** El panel plegable que tiene ese título. */
+export function foldingPanel(title: string): HTMLDetailsElement {
+  const panel = [...root.querySelectorAll('details')].find(
+    (candidate) => textOf(candidate.querySelector('summary')!) === title,
+  );
+  if (!panel) throw new Error(`No existe el panel plegable "${title}"`);
+  return panel;
+}
+
+/** Los interruptores de las pistas que tiene el panel «Pistas» del juego. */
+export const trackSwitches = () => [
+  ...foldingPanel('Pistas').querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+];
+
+export function trackSwitch(track: string): HTMLInputElement {
+  const found = trackSwitches().find((control) => control.getAttribute('aria-label') === `Activar ${track}`);
+  if (!found) throw new Error(`No hay ningún interruptor para la pista "${track}"`);
+  return found;
+}
+
+/** Texto de los mensajes de estado a la vista, o una cadena vacía si no hay ninguno. */
+export const statusMessage = () =>
+  [...root.querySelectorAll('[role="status"]')].filter(isVisible).map(textOf).join(' ').trim();
+
+export function damagedFile(): File {
+  const complete = readTestScore('quintet.gp');
+  return new File([complete.slice(0, complete.length / 2) as Uint8Array<ArrayBuffer>], 'cortado.gp');
 }
 
 export const isVisible = (element: Element) => element.isConnected && !element.closest('[hidden]');
@@ -153,10 +216,65 @@ export const state = () => ({
 
 export const near = (secondCount: number) => expect.closeTo(secondCount, 3);
 
-/** La cuenta atrás está activada al principio. El botón solo se ve con una pista elegida. */
+/** La cuenta atrás está activada al principio. El botón solo se ve en el juego. */
 export function disableCountIn(): void {
   expect(button('Cuenta atrás').getAttribute('aria-pressed')).toBe('true');
   click('Cuenta atrás');
 }
 
 export const minimap = () => root.querySelector<HTMLElement>('[role="slider"]')!;
+
+const PIXELS_PER_SECOND = 20;
+
+/** Aprieta en un segundo de la canción y suelta en otro. */
+export function drag(from: number, to: number, duration: number): void {
+  const element = minimap();
+  // jsdom no calcula medidas ni captura el puntero.
+  element.getBoundingClientRect = () => new DOMRect(0, 0, duration * PIXELS_PER_SECOND, 40);
+  element.setPointerCapture = () => {};
+  element.releasePointerCapture = () => {};
+  element.hasPointerCapture = () => true;
+  const pointer = (kind: string, seconds: number, button: number, buttons: number): void => {
+    const clientX = seconds * PIXELS_PER_SECOND;
+    const event = new MouseEvent(kind, { bubbles: true, cancelable: true, clientX, button, buttons });
+    Object.defineProperties(event, { pointerId: { value: 1 }, isPrimary: { value: true }, pointerType: { value: 'mouse' } });
+    element.dispatchEvent(event);
+  };
+  pointer('pointerdown', from, 0, 1);
+  if (to !== from) pointer('pointermove', to, -1, 1);
+  pointer('pointerup', to, 0, 0);
+  frame();
+}
+
+/** Orden, desde 0, de los bloques que el minimapa muestra como trozo. */
+export const loopBlocks = () =>
+  [...minimap().querySelectorAll('rect')].flatMap((block, index) =>
+    block.classList.contains('in-loop') ? [index] : [],
+  );
+
+/** Segundo de la canción en `repeats.gp`, donde todos los compases duran 2: el compás actual y lo que le falta. */
+export function seconds(): number {
+  const timeLeft = view().barBoundaries.find((limit) => limit > 0.001);
+  if (timeLeft === undefined) throw new Error('La canción ha terminado');
+  return Number(minimap().getAttribute('aria-valuenow')) * 2 - timeLeft;
+}
+
+/** El número de la cuenta atrás, o null si no se ve. */
+export function countIn(): string | null {
+  const element = root.querySelector('.count-in');
+  return element && isVisible(element) ? textOf(element) : null;
+}
+
+export function speed(): HTMLInputElement {
+  const control = root.querySelector<HTMLInputElement>('input[type="range"][aria-label="Velocidad"]');
+  if (!control || !isVisible(control)) throw new Error('No se ve el control de la velocidad');
+  return control;
+}
+
+export function chooseSpeed(percentage: number): void {
+  const control = speed();
+  control.value = String(percentage);
+  control.dispatchEvent(new Event('input', { bubbles: true }));
+  control.dispatchEvent(new Event('change', { bubbles: true }));
+  frame();
+}

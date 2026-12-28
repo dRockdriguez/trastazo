@@ -1,6 +1,6 @@
 import { createDrumScene } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
-import { createElementWithText } from './elements';
+import { createButton, createElementWithText } from './elements';
 import { createScene, visibleBoundaries } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
@@ -23,10 +23,12 @@ export interface Environment {
 /** La autopista y sus controles. Hay uno para toda la vida de la página. */
 export interface PlaybackPanel {
   element: HTMLElement;
-  /** Deja la canción al principio y en pausa, con el panel oculto hasta que se elija una pista. */
+  /** Deja la canción al principio y en pausa, sin ninguna pista a la vista. */
   open(score: Score): void;
   /** Muestra la pista sin mover la canción. El panel tiene que estar ya en la página. */
   selectTrack(trackIndex: number): void;
+  /** Cancela también la cuenta atrás. */
+  pause(): void;
 }
 
 interface Song {
@@ -38,7 +40,8 @@ interface Song {
 /** Lo que se ve de una pista en ese segundo de la canción. */
 type ViewAt = (seconds: number) => View;
 
-export function createPlaybackPanel(environment: Environment): PlaybackPanel {
+/** `tracksPanel` se ve encima de la autopista, enfrente de la leyenda. */
+export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLElement): PlaybackPanel {
   const minimap = createMinimap({ seek: seekToBar, setLoop });
   const highwayArea = document.createElement('div');
   highwayArea.className = 'highway';
@@ -52,7 +55,6 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   countInElement.hidden = true;
   const view = document.createElement('div');
   view.className = 'view';
-  view.append(highwayArea, notice, countInElement);
 
   const missingSoundsNotice = document.createElement('p');
   missingSoundsNotice.className = 'missing-sounds';
@@ -60,6 +62,7 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   missingSoundsNotice.hidden = true;
 
   const legend = createLegend();
+  view.append(highwayArea, notice, countInElement, tracksPanel, legend.element);
 
   const playButton = createButton('Reproducir');
   const restartButton = createButton('Volver al principio');
@@ -89,8 +92,7 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   const element = document.createElement('section');
   element.className = 'playback';
   element.setAttribute('aria-label', 'Reproducción');
-  element.hidden = true;
-  element.append(minimap.element, view, missingSoundsNotice, controls, legend.element);
+  element.append(minimap.element, view, missingSoundsNotice, controls);
 
   let lowOnTop = false;
   let countInEnabled = true;
@@ -111,7 +113,8 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   });
 
   environment.onEachFrame(() => {
-    if (!song || element.hidden) return;
+    // En la preparación no se ve nada de esto.
+    if (!song || element.closest('[hidden]')) return;
     const { score, timeline, player } = song;
     const seconds = player.seconds();
     setText(playButton, player.isPlaying() ? 'Pausar' : 'Reproducir');
@@ -198,7 +201,6 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
       player.setCountInEnabled(countInEnabled);
       song = { score, timeline, player };
       showLoop();
-      element.hidden = true;
       viewAt = null;
       highway?.destroy();
       highway = null;
@@ -206,7 +208,6 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
     selectTrack(trackIndex) {
       if (!song) return;
       const track = song.score.tracks[trackIndex]!;
-      element.hidden = false;
       orderButton.hidden = track.kind === 'drums';
       viewAt = showTrack(song, trackIndex, track);
       showNotice('');
@@ -221,6 +222,7 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
       legend.show(track.kind === 'drums' ? 'drums' : 'strings');
       legend.element.hidden = highway === null;
     },
+    pause: () => song?.player.pause(),
   };
 }
 
@@ -231,12 +233,6 @@ function setText(element: HTMLElement, text: string): void {
 
 function setHidden(element: HTMLElement, hidden: boolean): void {
   if (element.hidden !== hidden) element.hidden = hidden;
-}
-
-function createButton(text: string): HTMLButtonElement {
-  const button = createElementWithText('button', text);
-  button.type = 'button';
-  return button;
 }
 
 /** Botón que se queda pulsado mientras está activado. */
