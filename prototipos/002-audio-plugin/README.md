@@ -1,7 +1,5 @@
 # 002: audio y plugin
 
-> **A medias, en pausa.** La app compila en Linux, pero no se ha abierto ni probado. El plugin de prueba no compila todavía, así que las pruebas no se han ejecutado. Falta el flujo de GitHub que genera la app para Mac.
-
 ## Pregunta
 
 ¿Se puede tocar a través de ToneGrid dentro de una app propia, en el Mac de David, sin retardo apreciable y sin cortes?
@@ -29,15 +27,16 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Pendiente: que GitHub genere la app para Mac.
+GitHub genera la app para Mac en cada pull request que toque esta carpeta (flujo `Prototipos`).
 
 ## Prueba en el Mac
 
 1. Elige la interfaz de audio como entrada y salida, con 48000 Hz y 64 muestras.
-2. **Retardo:** baja el volumen, quita los auriculares y une con un cable una salida y la entrada de la guitarra. Desactiva la escucha directa de la interfaz. Pulsa «Medir retardo».
-3. **Plugin:** conecta la guitarra, carga ToneGrid, abre su ventana y pulsa «Escuchar».
+2. Pon la escucha directa de la interfaz en USB, para oír solo lo que sale de la app.
+3. **Plugin:** conecta la guitarra, carga ToneGrid y pulsa «Escuchar».
 4. **Cortes:** pulsa «Prueba de 5 minutos» y toca hasta que termine.
-5. Pulsa «Copiar resultado».
+5. **Retardo:** quítate los auriculares, une con un cable una salida y la entrada de la guitarra, y pulsa «Medir retardo».
+6. Pulsa «Copiar resultado».
 
 ## Resultado
 

@@ -130,7 +130,8 @@ private:
                 if (ruta.startsWith ("AudioUnit:") && (! ruta.startsWith ("AudioUnit:Effects/") || ruta.endsWith (",appl")))
                     continue;
                 rutas.add (ruta);
-                const auto nombre = formato->getNameOfPluginFromIdentifier (ruta);
+                const auto nombre = File::isAbsolutePath (ruta) ? File (ruta).getFileNameWithoutExtension()
+                                                                : formato->getNameOfPluginFromIdentifier (ruta);
                 plugins.addItem (nombre + " (" + formato->getName() + ")", rutas.size());
                 if (plugins.getSelectedId() == 0 && nombre.removeCharacters (" -_").containsIgnoreCase ("tonegrid"))
                     plugins.setSelectedId (rutas.size());
