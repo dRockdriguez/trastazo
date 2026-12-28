@@ -49,10 +49,10 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
     };
   });
   notes.forEach((note, index) => {
-    const previousItem = notes[index - 1];
-    if (previousItem?.start !== note.start) return;
-    previousItem.group ??= index - 1;
-    note.group = previousItem.group;
+    const previousNote = notes[index - 1];
+    if (previousNote?.start !== note.start) return;
+    previousNote.group ??= index - 1;
+    note.group = previousNote.group;
   });
 
   return {

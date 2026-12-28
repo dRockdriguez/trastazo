@@ -3,7 +3,7 @@ import { trackDetails } from './track-details';
 import { createElementWithText } from './elements';
 import { UnreadableFileError, parseScore, type Score, type Track } from './score-reader';
 import { createPlaybackPanel, type Environment, type PlaybackPanel } from './playback-panel';
-import { toggleEnabled, createSelection, selectTrack } from './selection';
+import { setTrackEnabled, createSelection, selectTrack } from './selection';
 
 const browserEnvironment: Environment = {
   now: () => performance.now() / 1000,
@@ -22,8 +22,8 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   selector.type = 'file';
   selector.accept = '.gp3,.gp4,.gp5,.gpx,.gp';
 
-  const tag = createElementWithText('label', 'Abrir partitura');
-  tag.append(selector);
+  const label = createElementWithText('label', 'Abrir partitura');
+  label.append(selector);
 
   const notice = document.createElement('p');
   notice.setAttribute('role', 'alert');
@@ -31,7 +31,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   const scoreArea = document.createElement('section');
   scoreArea.className = 'score';
   const panel = createPlaybackPanel(environment);
-  root.replaceChildren(tag, notice, scoreArea);
+  root.replaceChildren(label, notice, scoreArea);
 
   let latestOpening = 0;
 
@@ -90,8 +90,8 @@ function showScore(
   // Los controles se actualizan sin volver a crearlos, para no perder el foco del teclado.
   const rows = score.tracks.map((track, index) => {
     const row = createTrackRow(track);
-    row.toggleButton.addEventListener('change', () => {
-      selection = toggleEnabled(selection, index, row.toggleButton.checked);
+    row.enabledCheckbox.addEventListener('change', () => {
+      selection = setTrackEnabled(selection, index, row.enabledCheckbox.checked);
       update();
     });
     row.playOption.addEventListener('change', () => {
@@ -104,8 +104,8 @@ function showScore(
 
   function update(): void {
     const { enabledTracks, playedTrack } = selection;
-    rows.forEach(({ toggleButton, playOption }, index) => {
-      toggleButton.checked = enabledTracks[index]!;
+    rows.forEach(({ enabledCheckbox, playOption }, index) => {
+      enabledCheckbox.checked = enabledTracks[index]!;
       playOption.checked = index === playedTrack;
     });
     selectedTrackArea.replaceChildren(
@@ -138,12 +138,12 @@ function createNoPlayableTracksMessage(): HTMLElement {
 
 interface TrackRow {
   element: HTMLLIElement;
-  toggleButton: HTMLInputElement;
+  enabledCheckbox: HTMLInputElement;
   playOption: HTMLInputElement;
 }
 
 function createTrackRow(track: Track): TrackRow {
-  const toggleButton = createControl('checkbox', `Activar ${track.name}`);
+  const enabledCheckbox = createControl('checkbox', `Activar ${track.name}`);
   const playOption = createControl('radio', `Tocar ${track.name}`);
   playOption.name = 'played-track';
   playOption.disabled = track.kind === 'other';
@@ -154,11 +154,11 @@ function createTrackRow(track: Track): TrackRow {
     ' ',
     createElementWithText('span', track.instrument),
     ' ',
-    wrapInLabel(toggleButton, 'Activada'),
+    wrapInLabel(enabledCheckbox, 'Activada'),
     ' ',
     wrapInLabel(playOption, 'Tocar'),
   );
-  return { element, toggleButton, playOption };
+  return { element, enabledCheckbox, playOption };
 }
 
 function createTrackDetails(score: Score, trackIndex: number): HTMLElement {
@@ -182,7 +182,7 @@ function createControl(kind: 'checkbox' | 'radio', accessibleName: string): HTML
 }
 
 function wrapInLabel(control: HTMLInputElement, text: string): HTMLLabelElement {
-  const tag = createElementWithText('label', text);
-  tag.prepend(control);
-  return tag;
+  const label = createElementWithText('label', text);
+  label.prepend(control);
+  return label;
 }

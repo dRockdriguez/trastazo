@@ -1,0 +1,73 @@
+name: Comprobaciones
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  app:
+    name: Interfaz
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci
+      # Cada comprobación se ejecuta aunque falle otra, para ver todos los fallos a la vez.
+      - name: Linter
+        if: ${{ !cancelled() }}
+        run: npm run lint
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: npm test
+      - name: Tipos y compilación
+        if: ${{ !cancelled() }}
+        run: npm run build
+
+  specs:
+    name: OpenSpec
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      OPENSPEC_TELEMETRY: 0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Validar las specs
+        run: npx --yes @fission-ai/openspec@2.4.2 validate --all --strict --no-interactive
+
+  # Es la única comprobación que exige la protección de `main`.
+  # Un trabajo nuevo se vuelve obligatorio al añadirlo a `needs`.
+  all-checks:
+    name: Todo correcto
+    if: always()
+    needs: [app, specs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Exigir que todos los trabajos hayan pasado
+        env:
+          ALL_PASSED: ${{ !contains(join(needs.*.result, ','), 'failure') && !contains(join(needs.*.result, ','), 'cancelled') && !contains(join(needs.*.result, ','), 'skipped') }}
+        run: test "$ALL_PASSED" = true

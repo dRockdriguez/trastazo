@@ -10,10 +10,10 @@ export function createSelection(score: Score): TrackSelection {
   return { enabledTracks: score.tracks.map(() => true), playedTrack: null };
 }
 
-export function toggleEnabled(selection: TrackSelection, trackIndex: number, enabled: boolean): TrackSelection {
+export function setTrackEnabled(selection: TrackSelection, trackIndex: number, enabled: boolean): TrackSelection {
   return {
     ...selection,
-    enabledTracks: selection.enabledTracks.map((previousItem, index) => (index === trackIndex ? enabled : previousItem)),
+    enabledTracks: selection.enabledTracks.map((current, index) => (index === trackIndex ? enabled : current)),
   };
 }
 

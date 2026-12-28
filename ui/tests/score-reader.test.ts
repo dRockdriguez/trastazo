@@ -32,13 +32,13 @@ describe('Conservar los cambios de tempo', () => {
 });
 
 describe('Elegir la pista que se toca: tipo de instrumento de cada pista', () => {
-  it('Voz y teclado no se pueden elegir: guitarra, bajo y batería tienen su tipo; voz y teclado son "otro"', () => {
+  it('Voz y teclado no se pueden elegir: guitarra, bajo y batería tienen su tipo; voz y teclado son "other"', () => {
     const score = parseScore(readTestScore('quintet.gp'));
 
     expect(score.tracks.map((track) => track.kind)).toEqual(['guitar', 'bass', 'drums', 'other', 'other']);
   });
 
-  it('Instrumentos parecidos: las congas cuentan como batería; el banjo y el contrabajo son "otro"', () => {
+  it('Instrumentos parecidos: las congas cuentan como batería; el banjo y el contrabajo son "other"', () => {
     const score = parseScore(readTestScore('similar-instruments.gp'));
 
     expect(score.tracks.map((track) => track.kind)).toEqual(['drums', 'other', 'other']);
@@ -82,18 +82,18 @@ describe('Avisar si el archivo no se puede leer', () => {
     { cut: 'con 100 bytes', bytes: 100 },
     { cut: 'por la mitad', bytes: Math.floor(quintet.length / 2) },
     { cut: 'sin los últimos 100 bytes', bytes: quintet.length - 100 },
-  ])('Archivo dañado: un .gp cortado $cut da ArchivoIlegible', ({ bytes }) => {
+  ])('Archivo dañado: un .gp cortado $cut da UnreadableFileError', ({ bytes }) => {
     expect(readError(quintet.slice(0, bytes))).toBeInstanceOf(UnreadableFileError);
   });
 
-  it('Archivo que no es de Guitar Pro: un texto corriente da ArchivoIlegible', () => {
+  it('Archivo que no es de Guitar Pro: un texto corriente da UnreadableFileError', () => {
     const text = 'Lista de la compra: pan, leche y café.\nMañana hay ensayo a las ocho.\n';
 
     expect(readError(toBytes(text))).toBeInstanceOf(UnreadableFileError);
   });
 
   // alphaTab entiende los dos siguientes, pero no son de Guitar Pro.
-  it('Archivo que no es de Guitar Pro: un texto en alphaTex válido da ArchivoIlegible', () => {
+  it('Archivo que no es de Guitar Pro: un texto en alphaTex válido da UnreadableFileError', () => {
     const alphaTex = `\\title "Ejercicio inventado"
 \\track "Guitarra"
 :4 0.6 1.6 2.6 3.6 |`;
@@ -101,7 +101,7 @@ describe('Avisar si el archivo no se puede leer', () => {
     expect(readError(toBytes(alphaTex))).toBeInstanceOf(UnreadableFileError);
   });
 
-  it('Archivo que no es de Guitar Pro: un MusicXML válido da ArchivoIlegible', () => {
+  it('Archivo que no es de Guitar Pro: un MusicXML válido da UnreadableFileError', () => {
     const musicXml = `<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="3.1">
   <part-list>
@@ -126,7 +126,7 @@ describe('Avisar si el archivo no se puede leer', () => {
     expect(readError(toBytes(musicXml))).toBeInstanceOf(UnreadableFileError);
   });
 
-  it('Archivo que no es de Guitar Pro: un MusicXML comprimido, que también es un ZIP, da ArchivoIlegible', () => {
+  it('Archivo que no es de Guitar Pro: un MusicXML comprimido, que también es un ZIP, da UnreadableFileError', () => {
     expect(readError(readTestScore('score.mxl'))).toBeInstanceOf(UnreadableFileError);
   });
 });

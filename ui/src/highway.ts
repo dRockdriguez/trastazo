@@ -82,10 +82,10 @@ export function createHighway(container: HTMLElement): Highway {
   scene.background = backdrop;
   scene.fog = new Fog(HORIZON_COLOR, 16, 8 - FAR_Z);
   scene.add(new AmbientLight(0xffffff, 2));
-  const lightLevel = new DirectionalLight(0xffffff, 2);
-  lightLevel.position.set(-2, 6, 5);
+  const light = new DirectionalLight(0xffffff, 2);
+  light.position.set(-2, 6, 5);
   const fretboard = createFretboard(FAR_Z);
-  scene.add(lightLevel, fretboard.object);
+  scene.add(light, fretboard.object);
 
   const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 100);
   let center = 5;
@@ -141,7 +141,7 @@ export function createHighway(container: HTMLElement): Highway {
   }
 
   function faintMaterial(color: string): MeshLambertMaterial {
-    const cacheKey = `${color} tenue`;
+    const cacheKey = `${color} faint`;
     let material = materials.get(cacheKey);
     if (!material) {
       material = new MeshLambertMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false });
@@ -223,9 +223,9 @@ export function createHighway(container: HTMLElement): Highway {
 
     barLines.begin();
     for (const timeLeft of barBoundaries) {
-      const divider = barLines.nextItem();
-      divider.position.set(FRETS / 2, 0.01, -timeLeft * UNITS_PER_SECOND);
-      divider.scale.set(FRETS, 0.02, 0.3);
+      const barLine = barLines.nextItem();
+      barLine.position.set(FRETS / 2, 0.01, -timeLeft * UNITS_PER_SECOND);
+      barLine.scale.set(FRETS, 0.02, 0.3);
     }
     barLines.finish();
 
@@ -287,12 +287,12 @@ export function createHighway(container: HTMLElement): Highway {
       // El marco se ciñe a las notas pisadas y solo crece en altura con las cuerdas al aire.
       if (note.group !== null) expand(chords, note.group, x, y, width, z, note.open);
     }
-    for (const boundaries of chords.values()) {
-      const { bottom, top, z } = boundaries;
+    for (const bounds of chords.values()) {
+      const { bottom, top, z } = bounds;
       // Un acorde solo con cuerdas al aire no tiene trastes a los que ceñirse.
-      const openOnly = boundaries.left > boundaries.right;
-      const left = openOnly ? center - 1 : boundaries.left;
-      const right = openOnly ? center + 1 : boundaries.right;
+      const openOnly = bounds.left > bounds.right;
+      const left = openOnly ? center - 1 : bounds.left;
+      const right = openOnly ? center + 1 : bounds.right;
       const border = groups.nextItem();
       border.position.set((left + right) / 2, (bottom + top) / 2, z);
       border.scale.set(right - left + 0.3, top - bottom + 0.75, 0.05);

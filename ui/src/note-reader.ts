@@ -48,11 +48,11 @@ export function readSwingSpans(playedBars: midi.MasterBarTickLookup[]): Map<mode
   for (const { masterBar, firstBeat } of playedBars) {
     if (masterBar.tripletFeel === model.TripletFeel.NoTripletFeel) continue;
     // Un beat aparece en varios trozos si mientras suena empiezan o acaban otros: termina con el último.
-    for (let loop = firstBeat; loop; loop = loop.nextBeat) {
-      for (const { beat, playbackStart } of loop.highlightedBeats) {
+    for (let slice = firstBeat; slice; slice = slice.nextBeat) {
+      for (const { beat, playbackStart } of slice.highlightedBeats) {
         // Un adorno del compás siguiente puede sonar al final de este.
         if (beat.voice.bar.masterBar !== masterBar) continue;
-        spans.set(beat, { start: playbackStart, end: loop.end });
+        spans.set(beat, { start: playbackStart, end: slice.end });
       }
     }
   }

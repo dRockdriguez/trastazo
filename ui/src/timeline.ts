@@ -67,8 +67,8 @@ export function createTimeline(score: Score): Timeline {
 
       const events = passes.flatMap(({ bar, start }, index) => {
         const barOrigin = barQuarters[bar - 1]!;
-        const previousItem = passes[index - 1]?.bar;
-        const previousBarEnd = previousItem ? barQuarters[previousItem - 1]! + score.durations[previousItem - 1]! : 0;
+        const previousBar = passes[index - 1]?.bar;
+        const previousBarEnd = previousBar ? barQuarters[previousBar - 1]! + score.durations[previousBar - 1]! : 0;
         /** Segundos desde el principio del compás. Antes de él, al tempo del compás que acaba de sonar. */
         const fromBarStart = (position: number) => {
           const reference = position < 0 ? previousBarEnd : barOrigin;
@@ -120,8 +120,8 @@ function createWrittenClock(
   const spans: { quarter: number; seconds: number; secondsPerQuarter: number }[] = [];
   for (const { bar, position, beatsPerMinute } of tempos) {
     const quarter = barQuarters[bar - 1]! + position * durations[bar - 1]!;
-    const previousItem = spans.at(-1);
-    const seconds = previousItem ? previousItem.seconds + (quarter - previousItem.quarter) * previousItem.secondsPerQuarter : 0;
+    const previousSpan = spans.at(-1);
+    const seconds = previousSpan ? previousSpan.seconds + (quarter - previousSpan.quarter) * previousSpan.secondsPerQuarter : 0;
     spans.push({ quarter, seconds, secondsPerQuarter: 60 / beatsPerMinute });
   }
 

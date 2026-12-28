@@ -3,7 +3,7 @@ import type { Highway } from '../src/highway';
 import { createScreen } from '../src/screen';
 import { readTestScore } from './helpers';
 
-// Cada archivo de test simula '../src/autopista', porque el módulo real carga Three.js.
+// Cada archivo de test simula '../src/highway', porque el módulo real carga Three.js.
 
 type View = Parameters<Highway['draw']>[0];
 
@@ -113,9 +113,9 @@ export function visibleBar(): string | undefined {
 export const visibleHighways = () => highways.filter(({ container, destroyed }) => !destroyed && isVisible(container));
 
 export function view(): View {
-  const visibleNotes = visibleHighways();
-  if (visibleNotes.length !== 1) throw new Error(`Se esperaba una autopista a la vista y hay ${visibleNotes.length}`);
-  const { lastView } = visibleNotes[0]!;
+  const shown = visibleHighways();
+  if (shown.length !== 1) throw new Error(`Se esperaba una autopista a la vista y hay ${shown.length}`);
+  const { lastView } = shown[0]!;
   if (!lastView) throw new Error('La autopista está a la vista, pero no se ha pintado');
   return lastView;
 }

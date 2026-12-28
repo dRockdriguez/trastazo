@@ -57,7 +57,7 @@ describe.each(['quintet.gp3', 'quintet.gp4', 'quintet.gp5', 'quintet.gpx', 'quin
   },
 );
 
-// Los cortes del .gp están en lector.test.ts.
+// Los cortes del .gp están en score-reader.test.ts.
 describe.each(['quintet.gp3', 'quintet.gp4', 'quintet.gp5', 'quintet.gpx'])(
   'Archivo dañado: %s cortado',
   (file) => {
@@ -66,7 +66,7 @@ describe.each(['quintet.gp3', 'quintet.gp4', 'quintet.gp5', 'quintet.gpx'])(
     it.each([
       { cut: 'a los 100 bytes', bytes: 100 },
       { cut: 'por la mitad', bytes: Math.floor(complete.length / 2) },
-    ])('$cut da ArchivoIlegible', ({ bytes }) => {
+    ])('$cut da UnreadableFileError', ({ bytes }) => {
       expect(() => parseScore(complete.slice(0, bytes))).toThrow(UnreadableFileError);
     });
   },

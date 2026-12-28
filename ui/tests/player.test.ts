@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createPlayer } from '../src/player';
 
-// Lo que dura repeticiones.gp: 12 compases tocados en 4/4 a 120.
+// Lo que dura repeats.gp: 12 compases tocados en 4/4 a 120.
 const DURATION = 24;
 
 // La hora la mueve el test, en segundos. No empieza en 0, como tampoco lo hace la del navegador.

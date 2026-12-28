@@ -27,7 +27,7 @@ export interface Fretboard {
 }
 
 /** Los trastes, sus números y el carril del suelo, que se encienden en la zona de la mano. */
-export function createFretboard(backdrop: number): Fretboard {
+export function createFretboard(farZ: number): Fretboard {
   const object = new Group();
   const box = new BoxGeometry(1, 1, 1);
   const plane = new PlaneGeometry(1, 1);
@@ -35,8 +35,8 @@ export function createFretboard(backdrop: number): Fretboard {
   // La raya 0 es la cejuela; la raya n cierra el traste n.
   const dividers = Array.from({ length: FRETS + 1 }, (_, divider) => {
     const onFloor = new Mesh(box, new MeshBasicMaterial({ transparent: true, depthWrite: false }));
-    onFloor.position.set(divider, 0, backdrop / 2);
-    onFloor.scale.set(0.035, 0.01, -backdrop);
+    onFloor.position.set(divider, 0, farZ / 2);
+    onFloor.scale.set(0.035, 0.01, -farZ);
     const post = new Mesh(box, new MeshBasicMaterial({ transparent: true }));
     post.position.set(divider, 0, -0.04);
     object.add(onFloor, post);
@@ -51,8 +51,8 @@ export function createFretboard(backdrop: number): Fretboard {
       new MeshBasicMaterial({ color: marked ? 0x2a7fd0 : 0x1c5aa6, transparent: true, depthWrite: false }),
     );
     lane.rotation.x = -Math.PI / 2;
-    lane.position.set(fret - 0.5, -0.02, backdrop / 2);
-    lane.scale.set(1, -backdrop, 1);
+    lane.position.set(fret - 0.5, -0.02, farZ / 2);
+    lane.scale.set(1, -farZ, 1);
     const number = new Mesh(plane, createLabel(String(fret), '#ffffff'));
     number.position.set(fret - 0.5, 0.02, 0.75);
     number.rotation.x = -Math.PI / 3;
@@ -115,13 +115,13 @@ export function createBackdrop(): CanvasTexture {
   // Los adornos se quedan atrás: lo que tiene que llamar la atención son las notas.
   brush.globalAlpha = 0.3;
   const SPOTLIGHTS = [
-    { x: 0.05, y: 0.16, radio: 60, color: '80, 200, 255' },
-    { x: 0.14, y: 0.24, radio: 46, color: '80, 200, 255' },
-    { x: 0.22, y: 0.3, radio: 34, color: '255, 110, 110' },
-    { x: 0.29, y: 0.14, radio: 40, color: '80, 200, 255' },
-    { x: 0.35, y: 0.22, radio: 28, color: '255, 110, 110' },
+    { x: 0.05, y: 0.16, radius: 60, color: '80, 200, 255' },
+    { x: 0.14, y: 0.24, radius: 46, color: '80, 200, 255' },
+    { x: 0.22, y: 0.3, radius: 34, color: '255, 110, 110' },
+    { x: 0.29, y: 0.14, radius: 40, color: '80, 200, 255' },
+    { x: 0.35, y: 0.22, radius: 28, color: '255, 110, 110' },
   ];
-  for (const { x, y, radio, color } of SPOTLIGHTS) {
+  for (const { x, y, radius, color } of SPOTLIGHTS) {
     for (const side of [x, 1 - x]) {
       const cx = side * width;
       const cy = y * height;
@@ -136,12 +136,12 @@ export function createBackdrop(): CanvasTexture {
       brush.lineTo(foot + 90, height * 0.6);
       brush.fill();
 
-      const glowMesh = brush.createRadialGradient(cx, cy, 0, cx, cy, radio);
-      glowMesh.addColorStop(0, `rgba(${color}, 1)`);
-      glowMesh.addColorStop(0.25, `rgba(${color}, 0.65)`);
-      glowMesh.addColorStop(1, `rgba(${color}, 0)`);
-      brush.fillStyle = glowMesh;
-      brush.fillRect(cx - radio, cy - radio, radio * 2, radio * 2);
+      const glow = brush.createRadialGradient(cx, cy, 0, cx, cy, radius);
+      glow.addColorStop(0, `rgba(${color}, 1)`);
+      glow.addColorStop(0.25, `rgba(${color}, 0.65)`);
+      glow.addColorStop(1, `rgba(${color}, 0)`);
+      brush.fillStyle = glow;
+      brush.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
     }
   }
 
@@ -186,22 +186,22 @@ export function createGlow(texture: CanvasTexture): MeshBasicMaterial {
 
 export function drawNoteGlow(): CanvasTexture {
   const { canvas, brush } = createCanvas(128, 128);
-  const lightLevel = brush.createRadialGradient(64, 64, 0, 64, 64, 64);
-  lightLevel.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  lightLevel.addColorStop(0.45, 'rgba(255, 255, 255, 0.4)');
-  lightLevel.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  brush.fillStyle = lightLevel;
+  const gradient = brush.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  gradient.addColorStop(0.45, 'rgba(255, 255, 255, 0.4)');
+  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  brush.fillStyle = gradient;
   brush.fillRect(0, 0, 128, 128);
   return createTexture(canvas);
 }
 
 export function drawStringGlow(): CanvasTexture {
   const { canvas, brush } = createCanvas(4, 64);
-  const lightLevel = brush.createLinearGradient(0, 0, 0, 64);
-  lightLevel.addColorStop(0, 'rgba(255, 255, 255, 0)');
-  lightLevel.addColorStop(0.5, 'rgba(255, 255, 255, 0.8)');
-  lightLevel.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  brush.fillStyle = lightLevel;
+  const gradient = brush.createLinearGradient(0, 0, 0, 64);
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  gradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.8)');
+  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  brush.fillStyle = gradient;
   brush.fillRect(0, 0, 4, 64);
   return createTexture(canvas);
 }

@@ -11,14 +11,14 @@ export interface BarSummary {
 /** Los límites y los eventos van en orden. Un acorde cuenta como un solo ataque. */
 export function summarizeBars(boundaries: number[], events: NoteEvent[]): BarSummary[] {
   const attacks = [...new Set(events.map(({ start }) => start))];
-  let nextItem = 0;
+  let nextAttack = 0;
   const bars = boundaries.slice(0, -1).map((start, index) => {
     const end = boundaries[index + 1]!;
-    const firstIndex = nextItem;
+    const firstAttack = nextAttack;
     // El margen evita que un error de redondeo pase el primer ataque de un compás al anterior.
-    while (nextItem < attacks.length && attacks[nextItem]! < end - 1e-6) nextItem++;
+    while (nextAttack < attacks.length && attacks[nextAttack]! < end - 1e-6) nextAttack++;
     const duration = end - start;
-    return { start, duration, density: duration > 0 ? (nextItem - firstIndex) / duration : 0 };
+    return { start, duration, density: duration > 0 ? (nextAttack - firstAttack) / duration : 0 };
   });
   const highestDensity = bars.reduce((largest, { density }) => Math.max(largest, density), 0);
   return bars.map(({ start, duration, density }) => ({

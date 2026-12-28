@@ -11,7 +11,7 @@ beforeEach(() => {
 });
 
 function accessibleLabel(control: HTMLInputElement): string {
-  const labelElements = Array.from(control.labels ?? [], (tag) => tag.textContent);
+  const labelElements = Array.from(control.labels ?? [], (label) => label.textContent);
   return (control.getAttribute('aria-label') ?? labelElements.join(' ')).trim();
 }
 
@@ -116,9 +116,9 @@ function trackControl(kind: 'checkbox' | 'radio', accessibleName: string): HTMLI
   return control;
 }
 
-const toggleButton = (track: string) => trackControl('checkbox', `Activar ${track}`);
+const enabledCheckbox = (track: string) => trackControl('checkbox', `Activar ${track}`);
 const playOption = (track: string) => trackControl('radio', `Tocar ${track}`);
-const activeTracks = () => FIVE_TRACKS.filter((track) => toggleButton(track).checked);
+const activeTracks = () => FIVE_TRACKS.filter((track) => enabledCheckbox(track).checked);
 const selectedTracks = () => FIVE_TRACKS.filter((track) => playOption(track).checked);
 
 function selectedTrackRegion(): HTMLElement | null {
@@ -142,7 +142,7 @@ describe('Activar y desactivar cada pista', () => {
     await openQuintet();
     playOption('Guitarra solista').click();
 
-    toggleButton('Bajo').click();
+    enabledCheckbox('Bajo').click();
 
     expect(activeTracks()).toEqual(['Guitarra solista', 'Batería', 'Voz', 'Teclado']);
     expect(selectedTracks()).toEqual(['Guitarra solista']);
@@ -152,7 +152,7 @@ describe('Activar y desactivar cada pista', () => {
     await openQuintet();
     playOption('Guitarra solista').click();
 
-    toggleButton('Guitarra solista').click();
+    enabledCheckbox('Guitarra solista').click();
 
     expect(activeTracks()).toEqual(['Bajo', 'Batería', 'Voz', 'Teclado']);
     expect(selectedTracks()).toEqual(['Guitarra solista']);
@@ -246,8 +246,8 @@ describe('Avisar si no hay pistas que se puedan tocar', () => {
 
     await vi.waitFor(() => expect(visibleTitle()).toBe('Solo voz y teclado'));
     expect(root.querySelectorAll('li')).toHaveLength(2);
-    expect(toggleButton('Voz').checked).toBe(true);
-    expect(toggleButton('Teclado').checked).toBe(true);
+    expect(enabledCheckbox('Voz').checked).toBe(true);
+    expect(enabledCheckbox('Teclado').checked).toBe(true);
     expect(statusMessage()).toMatch(NO_PLAYABLE_TRACKS);
   });
 
@@ -285,7 +285,7 @@ describe('Avisar si el archivo no se puede leer', () => {
     { scenario: 'Archivo que no es de Guitar Pro', createFile: textNamedAsGuitarPro },
   ])('$scenario: avisa y la partitura anterior sigue con las mismas elecciones', async ({ createFile }) => {
     await openQuintet();
-    toggleButton('Bajo').click();
+    enabledCheckbox('Bajo').click();
     playOption('Guitarra solista').click();
     const file = createFile();
 

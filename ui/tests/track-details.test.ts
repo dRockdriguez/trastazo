@@ -3,7 +3,7 @@ import { trackDetails } from '../src/track-details';
 import { parseScore } from '../src/score-reader';
 import { readTestScore } from './helpers';
 
-// Orden de las pistas en quinteto.gp: guitarra, bajo, batería, voz y teclado.
+// Orden de las pistas en quintet.gp: guitarra, bajo, batería, voz y teclado.
 const GUITAR = 0;
 const BASS = 1;
 const DRUMS = 2;

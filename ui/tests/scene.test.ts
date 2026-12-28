@@ -41,7 +41,7 @@ describe('Las notas se acercan a la línea', () => {
     expect(view(events, 2.01)).toEqual([]);
   });
 
-  it('solo se ve cuando le faltan SEGUNDOS_VISIBLES o menos', () => {
+  it('solo se ve cuando le faltan VISIBLE_SECONDS o menos', () => {
     const start = VISIBLE_SECONDS + 10;
     const events = [note({ start })];
 

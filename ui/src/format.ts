@@ -6,8 +6,8 @@ export function isGuitarPro(bytes: Uint8Array): boolean {
 /** Un `.gp` es un ZIP con la entrada `score.gpif`. Otros formatos, como `.mxl`, también son ZIP. */
 function isGp(bytes: Uint8Array): boolean {
   if (!hasText(bytes, 0, 'PK\x03\x04')) return false;
-  const index = zipDirectory(bytes);
-  return index !== null && asText(index).includes('score.gpif');
+  const directory = zipDirectory(bytes);
+  return directory !== null && asText(directory).includes('score.gpif');
 }
 
 function isGpx(bytes: Uint8Array): boolean {
@@ -28,11 +28,11 @@ const MAX_COMMENT_SIZE = 0xffff;
  */
 function zipDirectory(bytes: Uint8Array): Uint8Array | null {
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const lastItem = bytes.length - END_RECORD_SIZE;
-  const firstIndex = Math.max(0, lastItem - MAX_COMMENT_SIZE);
-  for (let endRecord = lastItem; endRecord >= firstIndex; endRecord--) {
+  const lastOffset = bytes.length - END_RECORD_SIZE;
+  const firstOffset = Math.max(0, lastOffset - MAX_COMMENT_SIZE);
+  for (let endRecord = lastOffset; endRecord >= firstOffset; endRecord--) {
     if (!hasText(bytes, endRecord, 'PK\x05\x06')) continue;
-    if (data.getUint16(endRecord + 20, true) !== lastItem - endRecord) continue;
+    if (data.getUint16(endRecord + 20, true) !== lastOffset - endRecord) continue;
     const size = data.getUint32(endRecord + 12, true);
     const start = data.getUint32(endRecord + 16, true);
     return bytes.subarray(start, start + size);
