@@ -211,3 +211,40 @@ describe('Swing leído de un archivo', () => {
     expect(inicios).toEqual([0, 1 / 3, 0.5].map((segundo) => expect.closeTo(segundo, 3)));
   });
 });
+
+describe('Notas de adorno al principio de un compás', () => {
+  it('la canción empieza con el adorno, y todas las pistas se retrasan lo mismo', () => {
+    const cancion = partitura(1, { notas: [nota(1, -0.125, 0.125), nota(1, 0)] });
+    cancion.pistas.push(pista([nota(1, 0)]));
+    const linea = crearLineaDeTiempo(cancion);
+
+    expect(linea.eventos(0).map(({ inicio }) => inicio)).toEqual([0, 0.0625].map((s) => expect.closeTo(s, DECIMALES)));
+    expect(linea.eventos(1)[0]!.inicio).toBeCloseTo(0.0625, DECIMALES);
+    expect(linea.duracion).toBeCloseTo(2.0625, DECIMALES);
+    expect(linea.compasEn(0)).toBe(1);
+  });
+
+  it('tras un salto, va al tempo del compás que acaba de sonar', () => {
+    const linea = crearLineaDeTiempo(
+      partitura(3, {
+        recorrido: [1, 2, 3, 2],
+        tempos: [tempo(1, 0, 120), tempo(3, 0, 60)],
+        notas: [nota(2, -0.125, 0.125)],
+      }),
+    );
+    const eventos = linea.eventos(0);
+
+    // El compás 2 empieza en 2 a 120 y, en la segunda vuelta, en 8 a 60.
+    expect(eventos.map(({ inicio }) => inicio)).toEqual([1.9375, 7.875].map((s) => expect.closeTo(s, DECIMALES)));
+    expect(eventos.map(({ duracion }) => duracion)).toEqual([0.0625, 0.125].map((s) => expect.closeTo(s, DECIMALES)));
+  });
+});
+
+it('los eventos van en orden aunque un compás tenga más notas de las que caben', () => {
+  const notas = [...Array.from({ length: 8 }, (_, i) => nota(1, i)), nota(2, 0), nota(2, 1)];
+  const inicios = crearLineaDeTiempo(partitura(2, { notas }))
+    .eventos(0)
+    .map(({ inicio }) => inicio);
+
+  expect(inicios).toEqual([...inicios].sort((a, b) => a - b));
+});

@@ -34,7 +34,8 @@ export function crearLineaDeTiempo(partitura: Partitura): LineaDeTiempo {
 
   /** Compases en el orden en que se tocan, con el segundo de la canción en el que empiezan. */
   const vueltas: { compas: number; inicio: number }[] = [];
-  let duracion = 0;
+  // Si la canción empieza con una nota de adorno, el primer compás espera a que suene.
+  let duracion = -segundosEscritos(Math.min(0, ...adornosIniciales(partitura)));
   for (const compas of partitura.recorrido) {
     vueltas.push({ compas, inicio: duracion });
     const principio = negrasDeCompases[compas - 1]!;
@@ -47,22 +48,39 @@ export function crearLineaDeTiempo(partitura: Partitura): LineaDeTiempo {
       const notasPorCompas = partitura.duraciones.map((): Nota[] => []);
       for (const nota of partitura.pistas[pista]!.notas) notasPorCompas[nota.compas - 1]!.push(nota);
 
-      return vueltas.flatMap(({ compas, inicio }) => {
+      const eventos = vueltas.flatMap(({ compas, inicio }, indice) => {
         const principio = negrasDeCompases[compas - 1]!;
+        const anterior = vueltas[indice - 1]?.compas;
+        const finDelAnterior = anterior ? negrasDeCompases[anterior - 1]! + partitura.duraciones[anterior - 1]! : 0;
+        /** Segundos desde el principio del compás. Antes de él, al tempo del compás que acaba de sonar. */
+        const desdeElPrincipio = (posicion: number) => {
+          const referencia = posicion < 0 ? finDelAnterior : principio;
+          return segundosEscritos(referencia + posicion) - segundosEscritos(referencia);
+        };
         return notasPorCompas[compas - 1]!.map((nota) => {
-          const ataque = segundosEscritos(principio + nota.posicion);
+          const ataque = desdeElPrincipio(nota.posicion);
           return {
-            inicio: inicio + (ataque - segundosEscritos(principio)),
-            duracion: segundosEscritos(principio + nota.posicion + nota.duracion) - ataque,
+            inicio: inicio + ataque,
+            duracion: desdeElPrincipio(nota.posicion + nota.duracion) - ataque,
             cuerda: nota.cuerda,
             traste: nota.traste,
             muerta: nota.muerta,
           };
         });
       });
+      // Los adornos y los compases con más notas de las que caben invaden el compás de al lado.
+      return eventos.sort((a, b) => a.inicio - b.inicio);
     },
     compasEn: (segundo) => ultimoHasta(vueltas, segundo, (vuelta) => vuelta.inicio).compas,
   };
+}
+
+/** Posiciones negativas del primer compás que suena, en todas las pistas para que sigan a la vez. */
+function adornosIniciales({ pistas, recorrido }: Partitura): number[] {
+  return pistas
+    .flatMap(({ notas }) => notas)
+    .filter(({ compas, posicion }) => compas === recorrido[0] && posicion < 0)
+    .map(({ posicion }) => posicion);
 }
 
 /** Pasa de negras a segundos como si la partitura se tocara en el orden escrito, sin repeticiones ni saltos. */

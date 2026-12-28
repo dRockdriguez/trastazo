@@ -62,3 +62,19 @@ describe('Ver las notas de la pista elegida: solo las llevan guitarras y bajos',
     expect(notasDe('quinteto.gp', nombre)).toEqual([]);
   });
 });
+
+describe('Compases con el signo de repetir', () => {
+  const trastes = (nombre: string) =>
+    leerPartitura(leerPartituraDePrueba('compases-repetidos.gp'))
+      .pistas.find((pista) => pista.nombre === nombre)!
+      .notas.map(({ compas, posicion, traste }) => [compas, posicion, traste]);
+
+  it('el signo simple repite las notas del compás anterior, también dos veces seguidas', () => {
+    const cuatro = (compas: number) => [0, 1, 2, 3].map((posicion) => [compas, posicion, posicion + 1]);
+    expect(trastes('Uno')).toEqual([...cuatro(1), ...cuatro(2), ...cuatro(3), [4, 0, 5], [5, 0, 6], [6, 0, 7]]);
+  });
+
+  it('el signo doble repite las de los dos compases anteriores', () => {
+    expect(trastes('Dos')).toEqual([[1, 0, 1], [2, 0, 2], [3, 0, 1], [4, 0, 2], [5, 0, 5], [6, 0, 6]]);
+  });
+});

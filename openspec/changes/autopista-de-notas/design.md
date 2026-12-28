@@ -44,6 +44,12 @@ La partitura guarda también la duración de cada compás en negras. Hace falta 
 
 Las posiciones y duraciones llevan ya el swing. `playbackStart` de alphaTab no lo aplica, pero su `MidiFileGenerator` sí, y deja el instante de cada pulso en `tickLookup`.
 
+Un compás con el signo de repetir (%) no trae notas en el archivo: se le ponen las del compás que repite.
+
+Si la canción empieza con una nota de adorno, el segundo 0 es el del adorno y el primer compás empieza justo después, en todas las pistas.
+
+Límite conocido: si hay una nota de adorno justo detrás de dos corcheas con swing, alphaTab no las reconoce como pareja y quedan rectas.
+
 ### Orden de los compases
 
 `MidiFileGenerator` de alphaTab rellena `tickLookup.masterBars` en orden de reproducción. El lector lo guarda como `recorrido`, una lista de compases escritos. Comprobado al preparar este cambio:

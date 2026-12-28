@@ -6,11 +6,26 @@ export const TICKS_POR_NEGRA = 960;
 
 /** Une todas las voces y pentagramas de la pista. */
 export function leerNotas(pista: model.Track, tramosConSwing: Map<model.Beat, Tramo>): Nota[] {
-  return beatsDe(pista)
-    .flatMap((beat) => beat.notes)
-    .filter((nota) => !nota.isTieDestination)
-    .map((nota) => leerNota(nota, tramosConSwing))
+  return pista.staves
+    .flatMap((pentagrama) => pentagrama.bars)
+    .flatMap((compas) =>
+      notasDe(compasQueSuena(compas))
+        .filter((nota) => !nota.isTieDestination)
+        .map((nota) => leerNota(nota, compas.index + 1, tramosConSwing)),
+    )
     .sort((a, b) => a.compas - b.compas || a.posicion - b.posicion || a.cuerda - b.cuerda);
+}
+
+function notasDe(compas: model.Bar): model.Note[] {
+  return compas.voices.flatMap((voz) => voz.beats).flatMap((beat) => beat.notes);
+}
+
+/** Los compases con el signo de repetir (%) no traen notas: suena el anterior, o el de dos antes si es doble. */
+function compasQueSuena(compas: model.Bar): model.Bar {
+  const { simileMark, previousBar } = compas;
+  if (simileMark === model.SimileMark.None) return compas;
+  const origen = simileMark === model.SimileMark.Simple ? previousBar : previousBar?.previousBar;
+  return origen ? compasQueSuena(origen) : compas;
 }
 
 /** En alphaTab, un beat es un silencio, una nota o un acorde. */
@@ -50,10 +65,10 @@ function tramoDe(beat: model.Beat, tramosConSwing: Map<model.Beat, Tramo>): Tram
   );
 }
 
-function leerNota(nota: model.Note, tramosConSwing: Map<model.Beat, Tramo>): Nota {
+function leerNota(nota: model.Note, compas: number, tramosConSwing: Map<model.Beat, Tramo>): Nota {
   const { beat } = nota;
   return {
-    compas: beat.voice.bar.index + 1,
+    compas,
     posicion: tramoDe(beat, tramosConSwing).inicio / TICKS_POR_NEGRA,
     duracion: duracionConLigadas(nota, tramosConSwing) / TICKS_POR_NEGRA,
     cuerda: nota.string,

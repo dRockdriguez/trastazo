@@ -95,6 +95,15 @@ exportar('anacrusa.gp', 'Con anacrusa', 'Trastazo', [CON_ANACRUSA]);
 exportar('ligadas.gp', 'Notas ligadas', 'Trastazo', LIGADAS);
 exportar('swing.gp', 'Con swing', 'Trastazo', CON_SWING);
 
+// Signos de repetir el compás anterior (%) y los dos anteriores. Esos compases no traen notas en el archivo.
+exportar('compases-repetidos.gp', 'Compases repetidos', 'Trastazo', [
+  guitarra(
+    'Uno',
+    ':4 1.1 2.1 3.1 4.1 | \\simile simple r | \\simile simple r | \\simile none :1 5.1 | :1 6.1 | :1 7.1',
+  ),
+  guitarra('Dos', ':1 1.1 | :1 2.1 | \\simile firstofdouble r | \\simile secondofdouble r | \\simile none :1 5.1 | :1 6.1'),
+]);
+
 // Un ejercicio inventado con un poco de todo, para probar la autopista a mano.
 const RIFF = [
   ':8 0.6 3.6 5.6 0.6 :4 (0.6 2.5 2.4) :8 3.6 5.6',
