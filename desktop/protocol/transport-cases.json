@@ -1,0 +1,375 @@
+[
+  {
+    "name": "Reproducir desde el principio",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 0,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": null,
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 0, "countIn": null, "playing": true },
+      { "at": 1002.5, "seconds": 2.5, "countIn": null, "playing": true },
+      { "at": 1023.5, "seconds": 23.5, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Reproducir desde la mitad",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 6,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": null,
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 6, "countIn": null, "playing": true },
+      { "at": 1001.25, "seconds": 7.25, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "En pausa no avanza",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": false,
+      "seconds": 3,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": null,
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 3, "countIn": null, "playing": false },
+      { "at": 1010, "seconds": 3, "countIn": null, "playing": false },
+      { "at": 1100, "seconds": 3, "countIn": null, "playing": false }
+    ]
+  },
+  {
+    "name": "En pausa dentro de un trozo no avanza",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": false,
+      "seconds": 9,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 9, "countIn": null, "playing": false },
+      { "at": 1010, "seconds": 9, "countIn": null, "playing": false }
+    ]
+  },
+  {
+    "name": "Final de la canción",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 20,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": null,
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1003.5, "seconds": 23.5, "countIn": null, "playing": true },
+      { "at": 1004, "seconds": 24, "countIn": null, "playing": false },
+      { "at": 1030, "seconds": 24, "countIn": null, "playing": false }
+    ]
+  },
+  {
+    "name": "Trozo que se repite",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 4,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": { "from": 4, "to": 10, "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 } },
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1005.5, "seconds": 9.5, "countIn": null, "playing": true },
+      { "at": 1006, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1007.25, "seconds": 5.25, "countIn": null, "playing": true },
+      { "at": 1012, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1013, "seconds": 5, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Reproducir desde antes del trozo entra en él y lo repite",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 1,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": { "from": 4, "to": 10, "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 } },
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1002, "seconds": 3, "countIn": null, "playing": true },
+      { "at": 1003, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1008.5, "seconds": 9.5, "countIn": null, "playing": true },
+      { "at": 1009, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1010, "seconds": 5, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Trozo hasta el final de la canción",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 18,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": { "from": 18, "to": 24, "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 } },
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1005.5, "seconds": 23.5, "countIn": null, "playing": true },
+      { "at": 1006, "seconds": 18, "countIn": null, "playing": true },
+      { "at": 1007, "seconds": 19, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Cien vueltas de un trozo",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 4,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": { "from": 4, "to": 10, "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 } },
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1299.5, "seconds": 9.5, "countIn": null, "playing": true },
+      { "at": 1300, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1593.5, "seconds": 9.5, "countIn": null, "playing": true },
+      { "at": 1594, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1599.5, "seconds": 9.5, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Cuenta atrás entera",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 0,
+      "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 },
+      "loop": null,
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 0, "countIn": 4, "playing": true },
+      { "at": 1000.25, "seconds": 0, "countIn": 4, "playing": true },
+      { "at": 1000.5, "seconds": 0, "countIn": 3, "playing": true },
+      { "at": 1001, "seconds": 0, "countIn": 2, "playing": true },
+      { "at": 1001.5, "seconds": 0, "countIn": 1, "playing": true },
+      { "at": 1001.75, "seconds": 0, "countIn": 1, "playing": true },
+      { "at": 1002, "seconds": 0, "countIn": null, "playing": true },
+      { "at": 1003, "seconds": 1, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Cuenta atrás a medias",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 6,
+      "countIn": { "beats": 2.5, "secondsPerBeat": 0.5, "total": 4 },
+      "loop": null,
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 6, "countIn": 3, "playing": true },
+      { "at": 1000.125, "seconds": 6, "countIn": 3, "playing": true },
+      { "at": 1000.25, "seconds": 6, "countIn": 2, "playing": true },
+      { "at": 1000.75, "seconds": 6, "countIn": 1, "playing": true },
+      { "at": 1001.25, "seconds": 6, "countIn": null, "playing": true },
+      { "at": 1002.25, "seconds": 7, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Cada vuelta con su cuenta atrás",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 4,
+      "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 },
+      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 4, "countIn": 4, "playing": true },
+      { "at": 1002, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1007.5, "seconds": 9.5, "countIn": null, "playing": true },
+      { "at": 1008, "seconds": 4, "countIn": 4, "playing": true },
+      { "at": 1008.5, "seconds": 4, "countIn": 3, "playing": true },
+      { "at": 1009.75, "seconds": 4, "countIn": 1, "playing": true },
+      { "at": 1010, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1011, "seconds": 5, "countIn": null, "playing": true },
+      { "at": 1016, "seconds": 4, "countIn": 4, "playing": true },
+      { "at": 1018, "seconds": 4, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Cien vueltas con cuenta atrás",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 4,
+      "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 },
+      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1792, "seconds": 4, "countIn": 4, "playing": true },
+      { "at": 1793, "seconds": 4, "countIn": 2, "playing": true },
+      { "at": 1794, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1799.5, "seconds": 9.5, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Reproducir dentro del trozo sin cuenta y dar la vuelta con ella",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 8,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1001.5, "seconds": 9.5, "countIn": null, "playing": true },
+      { "at": 1002, "seconds": 4, "countIn": 4, "playing": true },
+      { "at": 1003, "seconds": 4, "countIn": 2, "playing": true },
+      { "at": 1004, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1005, "seconds": 5, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Al 50 %",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 0,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": null,
+      "speed": 0.5
+    },
+    "checks": [
+      { "at": 1000, "seconds": 0, "countIn": null, "playing": true },
+      { "at": 1004, "seconds": 2, "countIn": null, "playing": true },
+      { "at": 1047, "seconds": 23.5, "countIn": null, "playing": true },
+      { "at": 1048, "seconds": 24, "countIn": null, "playing": false }
+    ]
+  },
+  {
+    "name": "Al 50 % con cuenta atrás, que también va más lenta",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 0,
+      "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 },
+      "loop": null,
+      "speed": 0.5
+    },
+    "checks": [
+      { "at": 1000, "seconds": 0, "countIn": 4, "playing": true },
+      { "at": 1000.5, "seconds": 0, "countIn": 4, "playing": true },
+      { "at": 1001, "seconds": 0, "countIn": 3, "playing": true },
+      { "at": 1003.5, "seconds": 0, "countIn": 1, "playing": true },
+      { "at": 1004, "seconds": 0, "countIn": null, "playing": true },
+      { "at": 1006, "seconds": 1, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Trozo con cuenta atrás al 75 %",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 8,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "speed": 0.75
+    },
+    "checks": [
+      { "at": 1002, "seconds": 9.5, "countIn": null, "playing": true },
+      { "at": 1004, "seconds": 4, "countIn": 2, "playing": true },
+      { "at": 1006, "seconds": 4.5, "countIn": null, "playing": true },
+      { "at": 1008, "seconds": 6, "countIn": null, "playing": true },
+      { "at": 1014, "seconds": 4, "countIn": 3, "playing": true },
+      { "at": 1016, "seconds": 4, "countIn": null, "playing": true }
+    ]
+  },
+  {
+    "name": "Salto más allá del trozo: sigue hasta el final sin repetirlo",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 12,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 12, "countIn": null, "playing": true },
+      { "at": 1001, "seconds": 13, "countIn": null, "playing": true },
+      { "at": 1011.5, "seconds": 23.5, "countIn": null, "playing": true },
+      { "at": 1012, "seconds": 24, "countIn": null, "playing": false }
+    ]
+  },
+  {
+    "name": "Salto justo al final del trozo: tampoco lo repite",
+    "duration": 24,
+    "transport": {
+      "type": "setTransport",
+      "startsAt": 1000,
+      "playing": true,
+      "seconds": 10,
+      "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
+      "loop": { "from": 4, "to": 10, "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 } },
+      "speed": 1
+    },
+    "checks": [
+      { "at": 1000, "seconds": 10, "countIn": null, "playing": true },
+      { "at": 1001, "seconds": 11, "countIn": null, "playing": true }
+    ]
+  }
+]

@@ -21,9 +21,13 @@
   "canListen": false,
   "guitarOn": false,
   "volume": 50,
+  "masterVolume": 70,
+  "metronomeVolume": 20,
   "tracksPanelOpen": true,
   "notices": [
     { "code": "chooseDevices" },
+    { "code": "chooseInput" },
+    { "code": "chooseOutput" },
     { "code": "permissionDenied" },
     { "code": "inputMissing", "name": "Interfaz de entrada" },
     { "code": "outputMissing", "name": "Interfaz desenchufada" },

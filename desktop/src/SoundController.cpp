@@ -123,6 +123,15 @@ bool SoundController::apply (const ReportFrames& command)
     return false;
 }
 
+// Aún no hacen nada: falta el motor de la canción.
+bool SoundController::apply (const LoadSong&) { return false; }
+bool SoundController::apply (const SetTransport&) { return false; }
+bool SoundController::apply (const SetMasterVolume&) { return false; }
+bool SoundController::apply (const SetMetronomeVolume&) { return false; }
+bool SoundController::apply (const SetMetronomeOn&) { return false; }
+bool SoundController::apply (const SetTrackVolume&) { return false; }
+bool SoundController::apply (const SetTrackEnabled&) { return false; }
+
 void SoundController::tick()
 {
     // Al cerrarse la entrada se manda un último 0.

@@ -81,6 +81,7 @@ export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
     bridge: {
       onState: (listener) => void stateListeners.push(listener),
       onInputLevel: (listener) => void levelListeners.push(listener),
+      onAudioClock: () => {},
       send: (command) => void sent.push(command),
     },
     commands: () => sent.filter(({ type }) => type !== 'reportFrames'),

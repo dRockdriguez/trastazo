@@ -3,6 +3,8 @@ import type { Notice, NoticeCode } from './sound-bridge';
 
 const TEXTS: Record<NoticeCode, (name: string) => string> = {
   chooseDevices: () => 'Para oír tu guitarra, elige la entrada y la salida en Sonido.',
+  chooseInput: () => 'Para oír tu guitarra, elige la entrada en Sonido.',
+  chooseOutput: () => 'Para oír la canción y tu guitarra, elige la salida en Sonido.',
   permissionDenied: () =>
     'macOS no deja que la app oiga tu guitarra. Dale permiso en Ajustes del Sistema, en Privacidad y seguridad, Micrófono.',
   inputMissing: (name) => `La entrada "${name}" no está conectada. Enchúfala o elige otra en Sonido.`,

@@ -2,6 +2,8 @@
 
 #include "JsonValues.h"
 
+#include <utility>
+
 namespace trastazo
 {
 namespace
@@ -25,6 +27,8 @@ juce::String toString (NoticeCode code)
     switch (code)
     {
         case NoticeCode::chooseDevices:    return "chooseDevices";
+        case NoticeCode::chooseInput:      return "chooseInput";
+        case NoticeCode::chooseOutput:     return "chooseOutput";
         case NoticeCode::permissionDenied: return "permissionDenied";
         case NoticeCode::inputMissing:     return "inputMissing";
         case NoticeCode::outputMissing:    return "outputMissing";
@@ -81,6 +85,137 @@ juce::var toVar (const PluginChoice& choice)
     return makeObject ({ { "selected", choice.selected.has_value() ? juce::var (*choice.selected) : juce::var() },
                          { "status", toString (choice.status) } });
 }
+
+std::optional<int> readVolume (const juce::var& value)
+{
+    const auto volume = readNumber (value);
+    return volume.has_value() ? std::optional (juce::roundToInt (juce::jlimit (0.0, 100.0, *volume))) : std::nullopt;
+}
+
+// Tono, intensidad o programa: de 0 a 127.
+std::optional<int> readMidiValue (const juce::var& value)
+{
+    const auto number = readMeasure (value);
+    return number.has_value() && *number <= 127.0 ? readCount (value) : std::nullopt;
+}
+
+// Sin valor si no es una lista o si falla cualquiera de sus elementos.
+template <typename Item>
+std::optional<std::vector<Item>> readList (const juce::var& value, std::optional<Item> (*readItem) (const juce::var&))
+{
+    const auto* items = value.getArray();
+    if (items == nullptr)
+        return std::nullopt;
+
+    std::vector<Item> result;
+    result.reserve (static_cast<size_t> (items->size()));
+    for (const auto& item : *items)
+    {
+        auto read = readItem (item);
+        if (! read.has_value())
+            return std::nullopt;
+
+        result.push_back (std::move (*read));
+    }
+
+    return result;
+}
+
+std::optional<SongNote> readNote (const juce::var& value)
+{
+    if (! value.isArray() || value.size() != 4)
+        return std::nullopt;
+
+    const auto start = readMeasure (value[0]);
+    const auto duration = readMeasure (value[1]);
+    const auto key = readMidiValue (value[2]);
+    const auto velocity = readMidiValue (value[3]);
+    if (! (start.has_value() && duration.has_value() && key.has_value() && velocity.has_value()))
+        return std::nullopt;
+
+    return SongNote { *start, *duration, *key, *velocity };
+}
+
+std::optional<SongClick> readClick (const juce::var& value)
+{
+    if (! value.isArray() || value.size() != 2)
+        return std::nullopt;
+
+    const auto second = readMeasure (value[0]);
+    const auto strong = readBool (value[1]);
+    if (! (second.has_value() && strong.has_value()))
+        return std::nullopt;
+
+    return SongClick { *second, *strong };
+}
+
+std::optional<SongTrack> readTrack (const juce::var& value)
+{
+    const auto program = readMidiValue (value["program"]);
+    const auto percussion = readBool (value["percussion"]);
+    const auto gain = readMeasure (value["gain"]);
+    auto notes = readList<SongNote> (value["notes"], readNote);
+    if (! (program.has_value() && percussion.has_value() && gain.has_value() && notes.has_value()))
+        return std::nullopt;
+
+    return SongTrack { *program, *percussion, *gain, std::move (*notes) };
+}
+
+std::optional<CountIn> readCountIn (const juce::var& value)
+{
+    const auto beats = readMeasure (value["beats"]);
+    const auto secondsPerBeat = readMeasure (value["secondsPerBeat"]);
+    const auto total = readMeasure (value["total"]);
+    if (! (beats.has_value() && secondsPerBeat.has_value() && total.has_value()))
+        return std::nullopt;
+
+    if (*beats > 0.0 && *secondsPerBeat <= 0.0)
+        return std::nullopt;
+
+    return CountIn { *beats, *secondsPerBeat, *total };
+}
+
+std::optional<Loop> readLoop (const juce::var& value)
+{
+    const auto from = readMeasure (value["from"]);
+    const auto to = readMeasure (value["to"]);
+    const auto countIn = readCountIn (value["countIn"]);
+    if (! (from.has_value() && to.has_value() && countIn.has_value()) || *to <= *from)
+        return std::nullopt;
+
+    return Loop { *from, *to, *countIn };
+}
+
+std::optional<SoundCommand> readLoadSong (const juce::var& message)
+{
+    const auto duration = readMeasure (message["duration"]);
+    auto tracks = readList<SongTrack> (message["tracks"], readTrack);
+    auto clicks = readList<SongClick> (message["clicks"], readClick);
+    if (! (duration.has_value() && tracks.has_value() && clicks.has_value()))
+        return std::nullopt;
+
+    return LoadSong { *duration, std::move (*tracks), std::move (*clicks) };
+}
+
+std::optional<SoundCommand> readSetTransport (const juce::var& message)
+{
+    const auto startsAt = readNumber (message["startsAt"]);
+    const auto playing = readBool (message["playing"]);
+    const auto seconds = readMeasure (message["seconds"]);
+    const auto countIn = readCountIn (message["countIn"]);
+    const auto loop = readLoop (message["loop"]);
+    const auto speed = readMeasure (message["speed"]);
+    if (! (startsAt.has_value() && playing.has_value() && seconds.has_value() && countIn.has_value() && speed.has_value())
+        || *speed <= 0.0)
+        return std::nullopt;
+
+    // null es sin trozo; si falta el campo, la orden no vale.
+    const auto hasNoLoop = message.hasProperty ("loop") && message["loop"].isVoid();
+    if (! loop.has_value() && ! hasNoLoop)
+        return std::nullopt;
+
+    return SetTransport { *startsAt, *playing, *seconds, *countIn, loop, *speed };
+}
 }
 
 juce::var toVar (const SoundState& state)
@@ -92,8 +227,15 @@ juce::var toVar (const SoundState& state)
                          { "canListen", state.canListen },
                          { "guitarOn", state.guitarOn },
                          { "volume", state.volume },
+                         { "masterVolume", state.masterVolume },
+                         { "metronomeVolume", state.metronomeVolume },
                          { "tracksPanelOpen", state.tracksPanelOpen },
                          { "notices", toVar (state.notices) } });
+}
+
+juce::var toVar (const AudioClockState& clock)
+{
+    return makeObject ({ { "seconds", clock.seconds }, { "lead", clock.lead }, { "running", clock.running } });
 }
 
 std::optional<SoundCommand> parseCommand (const juce::var& message)
@@ -125,8 +267,8 @@ std::optional<SoundCommand> parseCommand (const juce::var& message)
     }
     else if (*type == "setVolume")
     {
-        if (const auto volume = readNumber (message["volume"]))
-            return SetVolume { juce::roundToInt (juce::jlimit (0.0, 100.0, *volume)) };
+        if (const auto volume = readVolume (message["volume"]))
+            return SetVolume { *volume };
     }
     else if (*type == "selectPlugin")
     {
@@ -150,6 +292,45 @@ std::optional<SoundCommand> parseCommand (const juce::var& message)
 
         if (frames.has_value() && milliseconds.has_value() && slowFrames.has_value())
             return ReportFrames { *frames, *milliseconds, *slowFrames };
+    }
+    else if (*type == "loadSong")
+    {
+        return readLoadSong (message);
+    }
+    else if (*type == "setTransport")
+    {
+        return readSetTransport (message);
+    }
+    else if (*type == "setMasterVolume")
+    {
+        if (const auto volume = readVolume (message["volume"]))
+            return SetMasterVolume { *volume };
+    }
+    else if (*type == "setMetronomeVolume")
+    {
+        if (const auto volume = readVolume (message["volume"]))
+            return SetMetronomeVolume { *volume };
+    }
+    else if (*type == "setMetronomeOn")
+    {
+        if (const auto on = readBool (message["on"]))
+            return SetMetronomeOn { *on };
+    }
+    else if (*type == "setTrackVolume")
+    {
+        const auto track = readCount (message["track"]);
+        const auto volume = readVolume (message["volume"]);
+
+        if (track.has_value() && volume.has_value())
+            return SetTrackVolume { *track, *volume };
+    }
+    else if (*type == "setTrackEnabled")
+    {
+        const auto track = readCount (message["track"]);
+        const auto on = readBool (message["on"]);
+
+        if (track.has_value() && on.has_value())
+            return SetTrackEnabled { *track, *on };
     }
 
     return std::nullopt;

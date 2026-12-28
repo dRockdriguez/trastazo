@@ -6,7 +6,7 @@ Después del grupo 1, los grupos 2 (`ui/`) y 3 (`desktop/`) pueden ir en paralel
 
 ## 1. Protocolo
 
-- [ ] 1.1 Mensajes de `design.md` en los dos lados, con sus ejemplos en `desktop/protocol/`: `sound-state.json` con los dos volúmenes y los avisos `chooseInput` y `chooseOutput`, `sound-commands.json` con las siete órdenes nuevas, y `audio-clock.json`. La página recibe `audioClock` y manda cada orden como en los ejemplos; el motor las lee, escribe el estado y el reloj, ajusta los volúmenes al margen e ignora enteras las órdenes mal formadas. Se crea también `transport-cases.json`, con reproducir, pausar, final, trozo, cien vueltas, cuenta entera y a medias, vuelta con cuenta, velocidad y salto más allá del trozo; lo usan la 2.2 y la 3.2.
+- [x] 1.1 Mensajes de `design.md` en los dos lados, con sus ejemplos en `desktop/protocol/`: `sound-state.json` con los dos volúmenes y los avisos `chooseInput` y `chooseOutput`, `sound-commands.json` con las siete órdenes nuevas, y `audio-clock.json`. La página recibe `audioClock` y manda cada orden como en los ejemplos; el motor las lee, escribe el estado y el reloj, ajusta los volúmenes al margen e ignora enteras las órdenes mal formadas. Se crea también `transport-cases.json`, con reproducir, pausar, final, trozo, cien vueltas, cuenta entera y a medias, vuelta con cuenta, velocidad y salto más allá del trozo; lo usan la 2.2 y la 3.2.
 
 ## 2. Página
 

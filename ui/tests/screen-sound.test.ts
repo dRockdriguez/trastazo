@@ -58,6 +58,8 @@ const IN_USE: SoundState = {
   canListen: true,
   guitarOn: false,
   volume: 50,
+  masterVolume: 100,
+  metronomeVolume: 50,
   tracksPanelOpen: true,
   notices: [],
 };

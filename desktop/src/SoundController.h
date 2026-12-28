@@ -55,6 +55,13 @@ private:
     bool apply (const OpenPluginWindow&);
     bool apply (const SetTracksPanelOpen&);
     bool apply (const ReportFrames&);
+    bool apply (const LoadSong&);
+    bool apply (const SetTransport&);
+    bool apply (const SetMasterVolume&);
+    bool apply (const SetMetronomeVolume&);
+    bool apply (const SetMetronomeOn&);
+    bool apply (const SetTrackVolume&);
+    bool apply (const SetTrackEnabled&);
 
     void useChosenDevices();
     void setGuitarOn (bool);
