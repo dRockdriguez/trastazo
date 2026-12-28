@@ -31,7 +31,7 @@ Ninguna tarea exige que David pruebe con el instrumento. La 6.1 exige que la pru
 
 ## 6. Comprobación
 
-- [ ] 6.1 **Comprobación de David, sin instrumento:** en el navegador, con un archivo suyo, confirma que reconoce cada pieza y las tres formas del charles, que los nombres se leen, que el bombo se ve junto a otros golpes y que puede saltar y repetir un trozo. El archivo no se sube al repositorio.
+- [x] 6.1 **Comprobación de David, sin instrumento:** en el navegador, con un archivo suyo, confirma que reconoce cada pieza y las tres formas del charles, que los nombres se leen, que el bombo se ve junto a otros golpes y que puede saltar y repetir un trozo. El archivo no se sube al repositorio.
 
 ## Workflow follow-up
 
