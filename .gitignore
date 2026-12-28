@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# El audio no se sube: el repositorio es público.
+*.wav
+*.mp3
+*.aif
+*.aiff
+*.flac
+*.m4a
+*.mid
+node_modules/
