@@ -7,6 +7,8 @@
 // Devuelve false si no se ha podido cambiar.
 #if JUCE_MAC
 bool usarRitmoDePantalla (juce::Component& web, bool activado);
+juce::String estadoDelMac();
 #else
 inline bool usarRitmoDePantalla (juce::Component&, bool) { return false; }
+inline juce::String estadoDelMac() { return {}; }
 #endif

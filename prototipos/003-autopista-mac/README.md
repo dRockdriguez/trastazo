@@ -23,6 +23,7 @@ Si falla la fluidez, el diseño prevé pasar a Electron.
 - La app muestra `ui/` tal como está en el repositorio, en la ventana web de JUCE (WebKit en Mac).
 - `src/fluidez.js` se carga antes que la página y mide el tiempo entre imágenes, solo con la canción en marcha y la ventana a la vista.
 - «Ritmo de la pantalla» quita el límite de unas 60 imágenes por segundo que WebKit pone a las páginas. Usa funciones privadas de WebKit (`src/Ritmo_mac.mm`).
+- «Diagnóstico» quita partes de la página de una en una, 8 segundos cada una, para ver qué la frena (`src/diagnostico.js`).
 - El audio es el del [prototipo 002](../002-audio-plugin/README.md): usa el mismo `Motor.h`.
 
 ```bash

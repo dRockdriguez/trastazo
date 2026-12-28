@@ -68,5 +68,5 @@
       }
     });
 
-  window.trastazoFluidez = { reiniciar };
+  window.trastazoFluidez = { reiniciar, leer: () => ({ ...datos, reparto: reparto() }) };
 })();

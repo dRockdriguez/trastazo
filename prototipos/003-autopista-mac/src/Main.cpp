@@ -115,13 +115,16 @@ public:
                    .withKeepPageLoadedWhenBrowserIsHidden()
                    .withNativeIntegrationEnabled()
                    .withResourceProvider ([] (const String& ruta) { return servir (ruta); })
-                   .withUserScript (codigoFluidez())
+                   .withUserScript (codigo ("fluidez.js"))
+                   .withUserScript (codigo ("diagnostico.js"))
+                   .withEventListener ("ritmo", [this] (const var& v) { ritmo.setToggleState (v["pantalla"], dontSendNotification); aplicarRitmo(); })
+                   .withEventListener ("diagnostico", [this] (const var& v) { recibirDiagnostico (v); })
                    .withEventListener ("fluidez", [this] (const var& v) { recibirFluidez (Fluidez::leer (v)); }))
     {
         addDefaultFormatsToManager (formatos);
 
         for (Component* c : std::initializer_list<Component*> { &audio, &plugins, &cargar, &abrirVentana, &escuchar, &volumen, &ritmo,
-                                                               &ejemplo, &prueba, &copiar, &estado, &web })
+                                                               &ejemplo, &diagnostico, &prueba, &copiar, &estado, &web })
             addAndMakeVisible (c);
 
         volumen.setRange (0.0, 1.0);
@@ -142,6 +145,13 @@ public:
         ejemplo.onClick = [this] { web.evaluateJavascript (abrirEjemplo, nullptr); };
         ritmo.setToggleState (true, dontSendNotification);
         ritmo.onClick = [this] { aplicarRitmo(); };
+        diagnostico.onClick = [this]
+        {
+            if (probando)
+                terminarPrueba (false);
+            textoDiagnostico.clear();
+            web.evaluateJavascript ("window.trastazoDiagnostico(); 0;", nullptr);
+        };
         prueba.onClick = [this] { if (probando) terminarPrueba (false); else empezarPrueba(); };
         copiar.onClick = [this]
         {
@@ -150,7 +160,7 @@ public:
         };
 
         buscarPlugins();
-        setSize (1360, 820);
+        setSize (1440, 820);
         web.goToURL (WebBrowserComponent::getResourceProviderRoot());
 
         RuntimePermissions::request (RuntimePermissions::recordAudio, [this] (bool concedido)
@@ -188,7 +198,8 @@ public:
         poner (escuchar, 90);
         poner (volumen, 80);
         poner (ritmo, 170);
-        poner (ejemplo, 140);
+        poner (ejemplo, 135);
+        poner (diagnostico, 100);
         poner (prueba, 145);
         poner (copiar, 125);
         estado.setBounds (barra);
@@ -197,9 +208,9 @@ public:
     void paint (Graphics& g) override { g.fillAll (getLookAndFeel().findColour (ResizableWindow::backgroundColourId)); }
 
 private:
-    static String codigoFluidez()
+    static String codigo (const String& nombre)
     {
-        const auto r = buscarRecurso ("fluidez.js");
+        const auto r = buscarRecurso (nombre);
         return String::fromUTF8 (r.datos, r.bytes);
     }
 
@@ -327,6 +338,16 @@ private:
             terminarPrueba (true);
     }
 
+    void recibirDiagnostico (const var& v)
+    {
+        if (v.hasProperty ("aviso"))
+            aviso = v["aviso"].toString();
+        if (v.hasProperty ("linea"))
+            textoDiagnostico << "\n- " << v["linea"].toString();
+        if (v["terminado"])
+            aviso = u ("Diagnóstico terminado. Pulsa Copiar resultado.");
+    }
+
     void terminarPrueba (bool completa)
     {
         probando = false;
@@ -380,6 +401,8 @@ private:
              + "\nPlugin:    " + (p != nullptr ? p->getName() + " " + p->getPluginDescription().version + " ("
                                                    + p->getPluginDescription().pluginFormatName + ")"
                                                 : String ("ninguno"))
+             + (textoDiagnostico.isEmpty() ? String() : u ("\nDiagnóstico:") + textoDiagnostico)
+             + "\nMac:       " + estadoDelMac()
              + "\n" + SystemStats::getOperatingSystemName() + ", " + SystemStats::getDeviceDescription() + ", " + SystemStats::getCpuModel();
     }
 
@@ -391,14 +414,14 @@ private:
     StringArray rutas;
 
     ToggleButton ritmo { "Ritmo de la pantalla" };
-    TextButton audio { "Audio..." }, cargar { "Cargar" }, abrirVentana { "Ventana del plugin" }, ejemplo { u ("Canción de ejemplo") },
+    TextButton audio { "Audio..." }, cargar { "Cargar" }, abrirVentana { "Ventana del plugin" }, ejemplo { u ("Canción de ejemplo") }, diagnostico { u ("Diagnóstico") },
         prueba { "Prueba de 5 minutos" }, copiar { "Copiar resultado" };
     ComboBox plugins;
     ToggleButton escuchar { "Escuchar" };
     Slider volumen;
     Label estado;
 
-    String aviso, resultado, configPrueba, modoRitmo;
+    String aviso, resultado, configPrueba, modoRitmo, textoDiagnostico;
     Fluidez fluidez;
     bool probando = false, esperandoReinicio = false;
     int cortesAlEmpezar = 0;

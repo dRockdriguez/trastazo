@@ -35,3 +35,13 @@ bool usarRitmoDePantalla (juce::Component& web, bool activado)
         }
     return false;
 }
+
+juce::String estadoDelMac()
+{
+    NSProcessInfo* mac = [NSProcessInfo processInfo];
+    juce::String s;
+    s << "pantalla de hasta " << (int) [[NSScreen mainScreen] maximumFramesPerSecond] << " Hz, bajo consumo "
+      << ([mac isLowPowerModeEnabled] ? juce::String::fromUTF8 ("ACTIVADO") : juce::String ("no")) << ", temperatura "
+      << (int) [mac thermalState] << " de 3";
+    return s;
+}

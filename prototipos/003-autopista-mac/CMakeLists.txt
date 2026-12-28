@@ -23,7 +23,7 @@ juce_add_gui_app(PruebaAutopista
     NEEDS_WEB_BROWSER TRUE
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Para recibir la guitarra desde la interfaz de audio.")
-juce_add_binary_data(Pagina SOURCES ${pagina} src/fluidez.js "${ui}/tests/scores/demo.gp")
+juce_add_binary_data(Pagina SOURCES ${pagina} src/fluidez.js src/diagnostico.js "${ui}/tests/scores/demo.gp")
 
 target_sources(PruebaAutopista PRIVATE src/Main.cpp)
 if(APPLE)
