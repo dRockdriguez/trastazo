@@ -145,6 +145,16 @@ h2 {
   text-align: center;
 }
 
+/* Debajo de la autopista, para no taparla. */
+.missing-sounds {
+  margin: 0;
+  padding: 0.5rem 1rem 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-align: center;
+  opacity: 0.8;
+}
+
 /* La autopista o el aviso, con la cuenta atrás encima. */
 .view {
   position: relative;
@@ -185,7 +195,7 @@ h2 {
 }
 
 /* "Quitar repetición" guarda su sitio, para que los demás no se muevan cuando aparece. */
-.controls button[hidden] {
+.controls button:last-child[hidden] {
   display: inline-block;
   visibility: hidden;
 }

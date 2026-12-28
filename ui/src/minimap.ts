@@ -1,5 +1,3 @@
-import type { NoteEvent } from './timeline';
-
 export interface BarSummary {
   /** En segundos de la canción. */
   start: number;
@@ -8,8 +6,14 @@ export interface BarSummary {
   level: number;
 }
 
+/** Una nota o un golpe de batería: aquí solo importa cuándo empieza. */
+interface Attack {
+  /** En segundos de la canción. */
+  start: number;
+}
+
 /** Los límites y los eventos van en orden. Un acorde cuenta como un solo ataque. */
-export function summarizeBars(boundaries: number[], events: NoteEvent[]): BarSummary[] {
+export function summarizeBars(boundaries: number[], events: Attack[]): BarSummary[] {
   const attacks = [...new Set(events.map(({ start }) => start))];
   let nextAttack = 0;
   const bars = boundaries.slice(0, -1).map((start, index) => {
@@ -43,7 +47,7 @@ export interface MinimapActions {
 export interface Minimap {
   element: HTMLElement;
   /** Dibuja la canción entera, vista desde una pista. */
-  show(boundaries: number[], events: NoteEvent[]): void;
+  show(boundaries: number[], events: Attack[]): void;
   /** Se llama en cada fotograma. `text` dice por dónde va a quien no ve el dibujo. */
   advance(seconds: number, text: string): void;
   /** Resalta los bloques del trozo que se repite. Con `null` no hay ninguno. */

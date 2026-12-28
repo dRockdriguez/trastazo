@@ -15,7 +15,7 @@ Para practicar un trozo:
 - La velocidad se elige entre el 50 y el 100 %.
 - Antes de empezar y en cada vuelta del trozo hay una cuenta atrás de un compás, que se puede desactivar.
 
-Todavía no suena, no escucha lo que tocas y no tiene vista de batería.
+Todavía no suena ni escucha lo que tocas.
 
 La autopista necesita un navegador con WebGL 2.
 

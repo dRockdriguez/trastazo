@@ -189,8 +189,16 @@ const BASS_LINE = [
   ':2 5.3 :2 -.3',
   ':1 0.4',
 ];
+const HI_HAT = '"Hi-Hat (closed)"';
+const OPEN_HI_HAT = '"Hi-Hat (open)"';
+const KICK = '"Kick (hit)"';
+const SNARE = '"Snare (hit)"';
+const GROOVE = `:8 (${KICK} "Crash high (hit)") ${HI_HAT} (${SNARE} ${HI_HAT}) ${HI_HAT} (${KICK} ${HI_HAT}) (${KICK} ${HI_HAT}) (${SNARE} ${HI_HAT}) ${OPEN_HI_HAT}`;
+const RIDE_GROOVE = `:8 (${KICK} "Ride (middle)") "Ride (middle)" (${SNARE} "Ride (middle)") ("Ride (middle)" "Pedal Hi-Hat (hit)") (${KICK} "Ride (middle)") "Ride (middle)" (${SNARE} "Ride (middle)") ("Ride (middle)" "Pedal Hi-Hat (hit)")`;
+const FILL = `:16 ${`${SNARE} `.repeat(4)}${'"High Tom (hit)" '.repeat(4)}${'"Mid Tom (hit)" '.repeat(4)}${'"Very Low Tom (hit)" '.repeat(4)}`;
+const DRUM_DEMO = [GROOVE, FILL, `\\ro ${RIDE_GROOVE}`, `\\rc 2 ${FILL}`, GROOVE, RIDE_GROOVE, GROOVE, `:1 (${KICK} "Crash high (hit)")`];
 exportScore('demo.gp', 'Ejercicio de demostración', 'Trastazo', [
   `\\track "Guitarra" "Gtr" \\staff{tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\instrument 29 ${RIFF.join(' | ')}`,
   `\\track "Bajo" "Bj" \\staff{tabs} \\tuning (G2 D2 A1 E1) \\instrument 33 ${BASS_LINE.join(' | ')}`,
-  DRUMS,
+  `\\track "Batería" "Bat" \\instrument percussion \\articulation defaults ${DRUM_DEMO.join(' | ')}`,
 ]);

@@ -249,14 +249,14 @@ export function createLabel(text: string, color: string, outline?: string): Mesh
   return new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
 }
 
-function createCanvas(width: number, height: number) {
+export function createCanvas(width: number, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   return { canvas, brush: canvas.getContext('2d')! };
 }
 
-function createTexture(canvas: HTMLCanvasElement): CanvasTexture {
+export function createTexture(canvas: HTMLCanvasElement): CanvasTexture {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;
