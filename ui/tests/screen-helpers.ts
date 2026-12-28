@@ -1,11 +1,9 @@
 import { expect, vi } from 'vitest';
-import type { Highway } from '../src/highway';
+import type { DrumsView, Highway, StringsView, View } from '../src/highway';
 import { createScreen } from '../src/screen';
 import { readTestScore } from './helpers';
 
 // Cada archivo de test simula '../src/highway', porque el módulo real carga Three.js.
-
-type View = Parameters<Highway['draw']>[0];
 
 interface FakeHighway {
   container: HTMLElement;
@@ -112,7 +110,7 @@ export function visibleBar(): string | undefined {
 
 export const visibleHighways = () => highways.filter(({ container, destroyed }) => !destroyed && isVisible(container));
 
-export function view(): View {
+function currentView(): View {
   const shown = visibleHighways();
   if (shown.length !== 1) throw new Error(`Se esperaba una autopista a la vista y hay ${shown.length}`);
   const { lastView } = shown[0]!;
@@ -120,11 +118,24 @@ export function view(): View {
   return lastView;
 }
 
-/** Segundos que faltan para la próxima nota, o `null` si no se ve ninguna que no haya llegado. */
+/** Lo que pinta la autopista de guitarra o bajo. */
+export function view(): StringsView {
+  const shown = currentView();
+  if (shown.kind === 'drums') throw new Error('Se esperaban cuerdas y la autopista muestra la batería');
+  return shown;
+}
+
+export function drumsView(): DrumsView {
+  const shown = currentView();
+  if (shown.kind !== 'drums') throw new Error('Se esperaba la batería y la autopista muestra cuerdas');
+  return shown;
+}
+
+/** Segundos que faltan para la próxima nota o golpe, o `null` si no se ve ninguno que no haya llegado. */
 export function timeToNextNote(): number | null {
-  const upcoming = view()
-    .notes.map(({ timeLeft }) => timeLeft)
-    .filter((timeLeft) => timeLeft > -0.001);
+  const shown = currentView();
+  const items = shown.kind === 'drums' ? shown.hits : shown.notes;
+  const upcoming = items.map(({ timeLeft }) => timeLeft).filter((timeLeft) => timeLeft > -0.001);
   return upcoming.length === 0 ? null : Math.min(...upcoming);
 }
 

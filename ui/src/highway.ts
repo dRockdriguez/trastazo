@@ -5,6 +5,7 @@ import {
   DirectionalLight,
   EdgesGeometry,
   Fog,
+  Group,
   LineBasicMaterial,
   LineSegments,
   Mesh,
@@ -15,6 +16,9 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
+import type { VisibleHit } from './drum-scene';
+import { createDrumStage } from './drum-stage';
+import { createPool } from './pool';
 import {
   stringLevel,
   stringColor,
@@ -37,12 +41,22 @@ import {
   drawSlot,
 } from './stage';
 
-export interface View {
+export type View = StringsView | DrumsView;
+
+export interface StringsView {
+  kind: 'strings';
   notes: VisibleNote[];
   /** Segundos que faltan para cada inicio o final de compás a la vista. */
   barBoundaries: number[];
   stringCount: number;
   lowOnTop: boolean;
+}
+
+export interface DrumsView {
+  kind: 'drums';
+  hits: VisibleHit[];
+  /** Segundos que faltan para cada inicio o final de compás a la vista. */
+  barBoundaries: number[];
 }
 
 export interface Highway {
@@ -85,7 +99,10 @@ export function createHighway(container: HTMLElement): Highway {
   const light = new DirectionalLight(0xffffff, 2);
   light.position.set(-2, 6, 5);
   const fretboard = createFretboard(FAR_Z);
-  scene.add(light, fretboard.object);
+  /** Todo lo de guitarra y bajo. Se oculta entero al ver la batería. */
+  const stringStage = new Group();
+  stringStage.add(fretboard.object);
+  scene.add(light, stringStage);
 
   const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 100);
   let center = 5;
@@ -104,21 +121,23 @@ export function createHighway(container: HTMLElement): Highway {
   const stringGlow = drawStringGlow();
   const slot = drawSlot();
 
-  // Los objetos se reutilizan de un fotograma a otro: crear y borrar mallas sin parar da tirones.
-  const strings = createPool(() => new Mesh(box, new MeshBasicMaterial({ transparent: true, fog: false })), scene);
-  const stringGlows = createPool(() => new Mesh(plane, createGlow(stringGlow)), scene);
-  const noteGlows = createPool(() => new Mesh(plane, createGlow(noteGlow)), scene);
-  const slots = createPool(() => new Mesh(plane, createGlow(slot)), scene);
-  const faces = createPool(() => new Mesh(plane), scene);
+  const strings = createPool(() => new Mesh(box, new MeshBasicMaterial({ transparent: true, fog: false })), stringStage);
+  const stringGlows = createPool(() => new Mesh(plane, createGlow(stringGlow)), stringStage);
+  const noteGlows = createPool(() => new Mesh(plane, createGlow(noteGlow)), stringStage);
+  const slots = createPool(() => new Mesh(plane, createGlow(slot)), stringStage);
+  const faces = createPool(() => new Mesh(plane), stringStage);
   const barMaterial = new MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.85 });
-  const barLines = createPool(() => new Mesh(box, barMaterial), scene);
-  const heads = createPool(() => new Mesh(box), scene);
-  const tails = createPool(() => new Mesh(box), scene);
-  const feet = createPool(() => new Mesh(box), scene);
-  const texts = createPool(() => new Mesh(plane), scene);
-  const groups = createPool(() => new LineSegments(edges, groupMaterial), scene);
+  const barLines = createPool(() => new Mesh(box, barMaterial), stringStage);
+  const heads = createPool(() => new Mesh(box), stringStage);
+  const tails = createPool(() => new Mesh(box), stringStage);
+  const feet = createPool(() => new Mesh(box), stringStage);
+  const texts = createPool(() => new Mesh(plane), stringStage);
+  const groups = createPool(() => new LineSegments(edges, groupMaterial), stringStage);
 
   const notePools = [heads, faces, noteGlows, slots, tails, feet, texts, groups];
+
+  const drumStage = createDrumStage(UNITS_PER_SECOND, noteGlow);
+  scene.add(drumStage.object);
 
   const observer = new ResizeObserver(resize);
   observer.observe(container);
@@ -209,12 +228,28 @@ export function createHighway(container: HTMLElement): Highway {
     stringGlows.finish();
   }
 
-  function draw({ notes, barBoundaries, stringCount, lowOnTop }: View): void {
+  function draw(view: View): void {
     const now = performance.now();
     const elapsed = Math.min((now - lastTime) / 1000, 0.1);
     lastTime = now;
     const progress = 1 - Math.exp(-elapsed * 8);
 
+    stringStage.visible = view.kind === 'strings';
+    drumStage.object.visible = view.kind === 'drums';
+    if (view.kind === 'drums') {
+      drumStage.placeCamera(camera);
+      drumStage.draw(view.hits, view.barBoundaries, progress);
+    } else {
+      drawStringView(view, elapsed, progress);
+    }
+    renderer.render(scene, camera);
+  }
+
+  function drawStringView(
+    { notes, barBoundaries, stringCount, lowOnTop }: StringsView,
+    elapsed: number,
+    progress: number,
+  ): void {
     moveCamera(notes, elapsed);
     const sceneY = (level: number) => FIRST_STRING_Y + level * STRING_SPACING;
     fretboard.light(handZone(notes), progress);
@@ -298,8 +333,6 @@ export function createHighway(container: HTMLElement): Highway {
       border.scale.set(right - left + 0.3, top - bottom + 0.75, 0.05);
     }
     for (const pool of notePools) pool.finish();
-
-    renderer.render(scene, camera);
   }
 
   function destroy(): void {
@@ -313,6 +346,7 @@ export function createHighway(container: HTMLElement): Highway {
         }
       }
     });
+    drumStage.destroy();
     for (const material of materials.values()) material.dispose();
     for (const texture of [backdrop, noteGlow, stringGlow, slot]) texture.dispose();
     for (const material of [...labels.values(), ...plates.values()]) {
@@ -353,31 +387,4 @@ function expand(
     top: Math.max(previous.top, y),
     z,
   });
-}
-
-interface Pool<T> {
-  begin(): void;
-  nextItem(): T;
-  finish(): void;
-}
-
-function createPool<T extends Mesh | LineSegments>(create: () => T, scene: Scene): Pool<T> {
-  const objects: T[] = [];
-  let used = 0;
-  return {
-    begin: () => void (used = 0),
-    nextItem() {
-      let object = objects[used];
-      if (!object) {
-        objects.push((object = create()));
-        scene.add(object);
-      }
-      object.visible = true;
-      used++;
-      return object;
-    },
-    finish() {
-      for (let i = used; i < objects.length; i++) objects[i]!.visible = false;
-    },
-  };
 }

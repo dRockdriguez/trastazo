@@ -84,12 +84,12 @@ export function visibleBoundaries(boundaries: number[], seconds: number): number
   return boundaries.map((limit) => limit - seconds).filter((timeLeft) => timeLeft >= 0 && timeLeft <= VISIBLE_SECONDS);
 }
 
-/** Con cuánta antelación se enciende una cuerda antes de tocarla. */
-const STRING_LEAD_TIME = 1.5;
+/** Con cuánta antelación se enciende una cuerda, o un carril de la batería, antes de tocarlos. */
+export const LEAD_TIME = 1.5;
 
 /** Las cuerdas que suenan o que se tocan enseguida. */
 export function stringsInUse(notes: VisibleNote[]): Set<number> {
-  return new Set(notes.filter(({ timeLeft }) => timeLeft <= STRING_LEAD_TIME).map(({ string }) => string));
+  return new Set(notes.filter(({ timeLeft }) => timeLeft <= LEAD_TIME).map(({ string }) => string));
 }
 
 /** Los trastes de una guitarra. */
@@ -145,7 +145,7 @@ export function stringLevel(string: number, stringCount: number, lowOnTop: boole
 }
 
 /** Índice del primer elemento que cumple la condición, o la longitud si no hay. Detrás de él, todos la cumplen. */
-function firstIndexWhere<T>(elements: T[], matches: (element: T) => boolean): number {
+export function firstIndexWhere<T>(elements: T[], matches: (element: T) => boolean): number {
   let from = 0;
   let to = elements.length;
   while (from < to) {

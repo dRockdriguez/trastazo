@@ -1,7 +1,8 @@
 import { importer, midi, model, Settings } from '@coderline/alphatab';
+import type { DrumPiece, HiHatStroke } from './drums';
 import { isGuitarPro } from './format';
 import { instrumentName, instrumentKind, type InstrumentKind } from './instruments';
-import { beatsOf, readNotes, readSwingSpans, TICKS_PER_QUARTER, type Span } from './note-reader';
+import { beatsOf, readDrums, readNotes, readSwingSpans, TICKS_PER_QUARTER, type Span } from './note-reader';
 
 export interface Track {
   name: string;
@@ -12,6 +13,10 @@ export interface Track {
   strings: number[];
   /** Ordenadas por compás, posición y cuerda. Vacía si no es guitarra ni bajo. */
   notes: Note[];
+  /** Ordenados por compás y posición. Vacía si no es de batería. */
+  hits: DrumHit[];
+  /** Nombres, sin repetir, de los sonidos que no son de una batería normal. Vacía si no es de batería. */
+  missingSounds: string[];
 }
 
 export interface Note {
@@ -26,6 +31,16 @@ export interface Note {
   fret: number;
   /** Las que Guitar Pro escribe con una X. */
   dead: boolean;
+}
+
+export interface DrumHit {
+  /** Número de compás escrito, desde 1. */
+  bar: number;
+  /** Posición dentro del compás, en negras. */
+  position: number;
+  piece: DrumPiece;
+  /** null si no es el charles. */
+  hiHatStroke: HiHatStroke | null;
 }
 
 export interface Tempo {
@@ -113,6 +128,7 @@ function readTrack(track: model.Track, swingSpans: Map<model.Beat, Span>): Track
     kind,
     strings: isGuitarOrBass ? readStrings(track) : [],
     notes: isGuitarOrBass ? readNotes(track, swingSpans) : [],
+    ...(kind === 'drums' ? readDrums(track, swingSpans) : { hits: [], missingSounds: [] }),
   };
 }
 
