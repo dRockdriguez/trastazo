@@ -24,12 +24,22 @@ En la app de Mac tu guitarra o tu bajo suenan por el plugin que elijas. La canci
 
 Hace falta macOS 12 o posterior. Sirve para Mac con Apple Silicon y con Intel.
 
-1. Entra en [App para Mac](https://github.com/dRockdriguez/trastazo/actions/workflows/app-mac.yml) con tu cuenta de GitHub, abre la última ejecución correcta y descarga **Trastazo-mac**.
-2. Descomprime el archivo y abre `Trastazo.app`. La app no está firmada con una cuenta de Apple: la primera vez, ve a Ajustes del Sistema, Privacidad y seguridad, y pulsa «Abrir igualmente».
+1. Descarga `Trastazo.dmg` de la [última versión](https://github.com/dRockdriguez/trastazo/releases/latest), ábrelo y arrastra Trastazo a Aplicaciones.
+2. Abre la app. No está firmada con una cuenta de Apple: la primera vez, ve a Ajustes del Sistema, Privacidad y seguridad, y pulsa «Abrir igualmente».
 3. En **Sonido**, elige la entrada, la salida y el plugin. macOS pedirá permiso para usar el micrófono: es la entrada de la guitarra. Con cada versión nueva puede volver a pedirlo.
 4. Pulsa «Escuchar mi guitarra». Empieza apagada cada vez que abres la app.
 
 El menú **Medidas** copia las imágenes por segundo y los cortes de audio desde la última vez.
+
+### Publicar una versión
+
+1. Entra en [crear una versión](https://github.com/dRockdriguez/trastazo/releases/new).
+2. En la etiqueta, escribe el número nuevo, como `v0.1.0`, y elige crearla desde `main`.
+3. Pulsa «Publish release».
+
+GitHub compila la app, pasa los tests y añade `Trastazo.dmg` a esa versión. Tarda cerca de media hora: hasta entonces, la versión aparece sin el instalador. También vale con subir la etiqueta: `git tag v0.1.0 && git push origin v0.1.0`.
+
+El instalador de cada cambio fusionado, sin publicar, queda en [App para Mac](https://github.com/dRockdriguez/trastazo/actions/workflows/app-mac.yml), dentro de cada ejecución.
 
 ### Generarla en tu Mac
 
