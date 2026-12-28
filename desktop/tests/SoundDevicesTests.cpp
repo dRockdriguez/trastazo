@@ -267,6 +267,22 @@ private:
             expect (mac.state().input.connected && ! mac.state().canListen && ! mac.state().guitarOn);
         }
 
+        beginTest (utf8 ("Se desenchufa y vuelve antes del aviso: se abre otra vez, con la guitarra apagada"));
+        {
+            FakeMac mac (*this);
+            mac.openApp();
+            mac.chooseUsb();
+            mac.send (SetGuitarOn { true });
+            const auto attempts = mac.devices.attempts.size();
+            mac.devices.stopped = true;
+            mac.devices.changed();
+            expect (mac.devices.attempts.size() == attempts + 1);
+            expect (mac.devices.isRunning());
+            expect (mac.state().canListen);
+            expect (! mac.state().guitarOn);
+            expectEquals (mac.notices(), juce::String());
+        }
+
         beginTest (utf8 ("Conectar otro aparato no apaga la guitarra, y sale en la lista"));
         {
             FakeMac mac (*this);

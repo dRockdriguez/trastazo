@@ -186,6 +186,116 @@ input[type='checkbox'] {
   font-size: 1.25rem;
 }
 
+/* Sonido: una tarjeta, que solo existe en la app de escritorio. */
+.sound {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #2b3d4d;
+  border-radius: 0.75rem;
+  background: #0f1b26;
+}
+
+.sound header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sound h2 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+/* Las tres listas empiezan a la misma altura, detrás de "Entrada", "Salida" y "Plugin". */
+.sound select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem;
+  border: 2px solid #a9bccb;
+  border-radius: 0.5rem;
+  background: #14202c;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.sound > label,
+.plugin label {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.plugin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.plugin label {
+  flex: 1 1 18rem;
+}
+
+.guitar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.guitar label,
+.level {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+}
+
+.guitar input,
+.meter {
+  width: 6rem;
+}
+
+/* Cabe "100 %", para que nada se mueva al cambiar el volumen. */
+.guitar label span {
+  min-width: 3.25rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.meter {
+  height: 0.75rem;
+  overflow: hidden;
+  border: 1px solid #a9bccb;
+  border-radius: 0.375rem;
+  background: #07111b;
+}
+
+.meter div {
+  height: 100%;
+  background: #5fd38a;
+  transform-origin: left;
+  will-change: transform;
+}
+
+.sound-notices:empty {
+  display: none;
+}
+
+.sound-notices p {
+  padding-left: 0.75rem;
+  border-left: 4px solid #ffc94d;
+}
+
+.sound-notices p + p {
+  margin-top: 0.375rem;
+}
+
 /* Siempre a la vista, aunque la partitura tenga muchas pistas. */
 .start {
   position: sticky;
@@ -258,6 +368,21 @@ input[type='checkbox'] {
   flex: 1 1000 auto;
   min-width: 4rem;
   color: #a9bccb;
+}
+
+.game .guitar {
+  flex: none;
+  flex-wrap: nowrap;
+  margin-left: auto;
+}
+
+/* Encima del minimapa, para no tapar las notas. Con muchos se desplaza, para dejar sitio a los controles. */
+.game .sound-notices {
+  flex: none;
+  max-height: 6rem;
+  margin: 0.25rem 1rem 0.5rem;
+  overflow: auto;
+  font-size: 0.875rem;
 }
 
 /* La autopista o el aviso, con la cuenta atrás y los paneles encima. */
@@ -485,6 +610,30 @@ input[type='checkbox'] {
   .legend {
     max-width: min(13rem, 50% - 0.75rem);
     max-height: calc(40% - 0.5rem);
+    font-size: 0.8125rem;
+  }
+
+  .game .guitar {
+    gap: 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  .game .guitar label,
+  .game .level {
+    gap: 0.5rem;
+  }
+
+  .game .guitar input,
+  .game .meter {
+    width: 4rem;
+  }
+
+  .game .guitar label span {
+    min-width: 2.75rem;
+  }
+
+  .game header button {
+    padding-inline: 0.5rem;
     font-size: 0.8125rem;
   }
 

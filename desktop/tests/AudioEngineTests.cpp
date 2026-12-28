@@ -416,6 +416,19 @@ private:
             expectWithinAbsoluteError (engine.takeInputPeak(), 0.8f, tolerance);
         }
 
+        beginTest (utf8 ("Si el plugin devuelve valores que no son números, sale silencio"));
+        {
+            for (const float broken : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() })
+            {
+                AudioEngine engine;
+                engine.prepare (sampleRate, blockSize);
+                engine.setListening (true);
+                PluginUnderTest plugin (Layouts::stereoOnly, broken, 0.5f);
+                expect (engine.setPlugin (std::move (plugin.plugin)));
+                expectOutput (settle (engine, 0.8f), 0.0f, 0.0f);
+            }
+        }
+
         beginTest (utf8 ("Un plugin estéreo recibe la guitarra por los dos canales y cada lado sale por el suyo"));
         {
             for (const auto layouts : { Layouts::stereoOnly, Layouts::monoByDefault })

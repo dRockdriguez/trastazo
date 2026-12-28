@@ -6,14 +6,26 @@ export interface TracksPanel {
   element: HTMLElement;
   /** Pone los interruptores de una partitura recién abierta, todos activados. */
   show(tracks: Track[]): void;
+  /** Lo pliega o lo despliega sin avisar. */
+  setOpen(open: boolean): void;
 }
 
-/** Los interruptores que activan y desactivan cada pista. */
-export function createTracksPanel(onChange: (trackIndex: number, enabled: boolean) => void): TracksPanel {
+/** Los interruptores que activan y desactivan cada pista. `onFold` avisa cuando el usuario pliega o despliega el panel. */
+export function createTracksPanel(
+  onChange: (trackIndex: number, enabled: boolean) => void,
+  onFold: (open: boolean) => void,
+): TracksPanel {
   const list = document.createElement('ul');
   const element = document.createElement('details');
   element.className = 'tracks-panel';
-  element.open = true;
+  let isOpen = true;
+  element.open = isOpen;
+  // El navegador avisa también de los cambios que no hace el usuario.
+  element.addEventListener('toggle', () => {
+    if (element.open === isOpen) return;
+    isOpen = element.open;
+    onFold(isOpen);
+  });
   element.append(createElementWithText('summary', 'Pistas'), list);
   return {
     element,
@@ -28,6 +40,10 @@ export function createTracksPanel(onChange: (trackIndex: number, enabled: boolea
           return item;
         }),
       );
+    },
+    setOpen(open) {
+      isOpen = open;
+      element.open = open;
     },
   };
 }

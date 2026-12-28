@@ -14,8 +14,13 @@ FetchContent_MakeAvailable(JUCE)
 # Lo comparten la app y los tests. Main.cpp y los adaptadores de Mac no van aquí.
 set(core_sources
     src/AudioEngine.cpp
+    src/DeviceSession.cpp
+    src/Hardware.cpp
     src/JsonValues.cpp
+    src/Measurements.cpp
+    src/PluginSession.cpp
     src/SettingsStore.cpp
+    src/SoundController.cpp
     src/SoundProtocol.cpp)
 
 enable_testing()

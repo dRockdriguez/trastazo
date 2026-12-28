@@ -44,6 +44,9 @@ public:
     virtual std::optional<Side> open (const juce::String& input, int channel, const juce::String& output) = 0;
     virtual void close() = 0;
 
+    /** Falso si no hay nada abierto o si lo abierto se ha parado, por ejemplo al desenchufarlo. */
+    virtual bool isRunning() const = 0;
+
     /** Bloques que el sistema ha dado por perdidos desde que se abrió. */
     virtual int xRunCount() const = 0;
 

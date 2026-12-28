@@ -9,8 +9,8 @@ export interface PreparationActions {
   play(): void;
 }
 
-/** La pantalla donde se eligen el archivo y la pista. */
-export function createPreparation(actions: PreparationActions): HTMLElement {
+/** La pantalla donde se eligen el archivo y la pista. `soundPanel` es null en el navegador, sin la app de escritorio. */
+export function createPreparation(soundPanel: HTMLElement | null, actions: PreparationActions): HTMLElement {
   const selector = document.createElement('input');
   selector.type = 'file';
   selector.accept = '.gp3,.gp4,.gp5,.gpx,.gp';
@@ -36,7 +36,7 @@ export function createPreparation(actions: PreparationActions): HTMLElement {
   const element = document.createElement('section');
   element.className = 'preparation';
   element.setAttribute('aria-label', 'Preparación');
-  element.append(label, notice, scoreArea, start);
+  element.append(label, notice, scoreArea, ...(soundPanel ? [soundPanel] : []), start);
 
   let latestOpening = 0;
 

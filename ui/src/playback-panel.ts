@@ -1,6 +1,6 @@
 import { createDrumScene } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
-import { createButton, createElementWithText } from './elements';
+import { createButton, createPercentageSlider } from './elements';
 import { createScene, visibleBoundaries } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
@@ -29,6 +29,8 @@ export interface PlaybackPanel {
   selectTrack(trackIndex: number): void;
   /** Cancela también la cuenta atrás. */
   pause(): void;
+  /** Falso en pausa y durante la cuenta atrás. */
+  isSongMoving(): boolean;
 }
 
 interface Song {
@@ -73,7 +75,10 @@ export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLE
     countInEnabled = pressed;
     song?.player.setCountInEnabled(countInEnabled);
   });
-  const speed = createSpeedControl((selected) => song?.player.setSpeed(selected));
+  const speed = createPercentageSlider(
+    { text: 'Velocidad', accessibleName: 'Velocidad', min: 50, step: 5, value: 100 },
+    (percentage) => song?.player.setSpeed(percentage / 100),
+  );
   const bar = document.createElement('p');
   const clearLoopButton = createButton('Quitar repetición');
 
@@ -197,7 +202,7 @@ export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLE
     open(score) {
       const timeline = createTimeline(score);
       const player = createPlayer(environment.now, timeline.duration, timeline.countInAt);
-      player.setSpeed(speed.selected());
+      player.setSpeed(speed.control.valueAsNumber / 100);
       player.setCountInEnabled(countInEnabled);
       song = { score, timeline, player };
       showLoop();
@@ -223,6 +228,7 @@ export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLE
       legend.element.hidden = highway === null;
     },
     pause: () => song?.player.pause(),
+    isSongMoving: () => song !== null && song.player.isPlaying() && song.player.countIn() === null,
   };
 }
 
@@ -250,30 +256,4 @@ function createToggle(
     onChange(pressed);
   });
   return button;
-}
-
-interface SpeedControl {
-  element: HTMLElement;
-  /** 1 es el 100 %. */
-  selected(): number;
-}
-
-function createSpeedControl(onChange: (speed: number) => void): SpeedControl {
-  const control = document.createElement('input');
-  control.type = 'range';
-  control.min = '50';
-  control.max = '100';
-  control.step = '5';
-  control.value = '100';
-  control.setAttribute('aria-label', 'Velocidad');
-  const percentage = createElementWithText('span', '100 %');
-  const element = createElementWithText('label', 'Velocidad');
-  element.append(control, percentage);
-
-  const selected = () => control.valueAsNumber / 100;
-  control.addEventListener('input', () => {
-    percentage.textContent = `${control.value} %`;
-    onChange(selected());
-  });
-  return { element, selected };
 }

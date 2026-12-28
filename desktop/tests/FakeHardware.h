@@ -51,6 +51,7 @@ public:
             return Side::output;
 
         current = attempts.back();
+        stopped = false;
         xRuns = 0;
         block = chooseBlockSize (supportedBlocks);
         engine->prepare (44100.0, block);
@@ -58,6 +59,7 @@ public:
     }
 
     void close() override { current.reset(); xRuns = 0; }
+    bool isRunning() const override { return current.has_value() && ! stopped; }
     int xRunCount() const override { return xRuns; }
 
     void unplugInput (const juce::String& name) { remove (connectedInputs, name); }
@@ -74,6 +76,8 @@ public:
     std::optional<OpenedDevices> current;
     int block = 64;
     int xRuns = 0;
+    /** El aparato sigue conectado, pero ha dejado de funcionar. */
+    bool stopped = false;
 
 private:
     template <typename Device>

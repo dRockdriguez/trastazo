@@ -1,0 +1,48 @@
+import { createElementWithText } from './elements';
+import type { Notice, NoticeCode } from './sound-bridge';
+
+const TEXTS: Record<NoticeCode, (name: string) => string> = {
+  chooseDevices: () => 'Para oír tu guitarra, elige la entrada y la salida en el apartado Sonido.',
+  permissionDenied: () =>
+    'macOS no deja que la app oiga tu guitarra. Dale permiso en Ajustes del Sistema, en Privacidad y seguridad, Micrófono.',
+  inputMissing: (name) => `La entrada "${name}" no está conectada. Enchúfala o elige otra en el apartado Sonido.`,
+  outputMissing: (name) => `La salida "${name}" no está conectada. Enchúfala o elige otra en el apartado Sonido.`,
+  deviceFailed: (name) => `No se ha podido abrir "${name}". Elige otra en el apartado Sonido.`,
+  feedbackRisk: () =>
+    'El micrófono y los altavoces del Mac se pueden acoplar y dar un pitido fuerte. Es mejor usar auriculares.',
+  pluginMissing: (name) => `No se encuentra el plugin "${name}". Puedes elegir otro o tocar sin plugin.`,
+  pluginFailed: (name) => `No se ha podido cargar el plugin "${name}".`,
+  pluginCrashed: (name) =>
+    `La app se cerró mientras cargaba el plugin "${name}", y esta vez no lo ha cargado. Puedes volver a elegirlo o elegir otro.`,
+  pluginNotEffect: (name) => `El plugin "${name}" no sirve para la guitarra, porque no es un efecto.`,
+};
+
+export interface SoundNotices {
+  /** Los de la preparación y los del juego, siempre los mismos. */
+  elements: [HTMLElement, HTMLElement];
+  show(notices: Notice[]): void;
+}
+
+export function createSoundNotices(): SoundNotices {
+  const elements: [HTMLElement, HTMLElement] = [createList(), createList()];
+  let shown = '';
+  return {
+    elements,
+    show(notices) {
+      const texts = notices.map(({ code, name = '' }) => TEXTS[code](name));
+      // Si no cambian, no se tocan, para que el lector de pantalla no los repita.
+      if (texts.join('\n') === shown) return;
+      shown = texts.join('\n');
+      for (const element of elements) {
+        element.replaceChildren(...texts.map((text) => createElementWithText('p', text)));
+      }
+    },
+  };
+}
+
+function createList(): HTMLElement {
+  const element = document.createElement('div');
+  element.className = 'sound-notices';
+  element.setAttribute('role', 'status');
+  return element;
+}

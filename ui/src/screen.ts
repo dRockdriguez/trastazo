@@ -1,9 +1,11 @@
 import { createButton } from './elements';
+import { createFrameReport } from './frame-report';
 import { createHighway } from './highway';
 import { createPlaybackPanel, type Environment } from './playback-panel';
 import { createPreparation } from './preparation';
 import type { Score } from './score-reader';
 import { createSelection, selectTrack, setTrackEnabled, type TrackSelection } from './selection';
+import { createSound } from './sound';
 import { createSoundBridge } from './sound-bridge';
 import { createTracksPanel } from './tracks-panel';
 
@@ -28,14 +30,23 @@ interface OpenScore {
 
 /** Las dos pantallas, preparación y juego, y el paso de una a otra. */
 export function createScreen(root: HTMLElement, environment: Environment = browserEnvironment): void {
+  const { sound: bridge } = environment;
   let current: OpenScore | null = null;
 
-  const tracksPanel = createTracksPanel((trackIndex, enabled) => {
-    if (current) current.selection = setTrackEnabled(current.selection, trackIndex, enabled);
-  });
+  const tracksPanel = createTracksPanel(
+    (trackIndex, enabled) => {
+      if (current) current.selection = setTrackEnabled(current.selection, trackIndex, enabled);
+    },
+    (open) => bridge?.send({ type: 'setTracksPanelOpen', open }),
+  );
   const playback = createPlaybackPanel(environment, tracksPanel.element);
+  const sound = bridge && createSound(bridge, tracksPanel);
+  if (bridge) {
+    const reportFrame = createFrameReport(environment.now, bridge.send);
+    environment.onEachFrame(() => reportFrame(playback.isSongMoving()));
+  }
 
-  const preparation = createPreparation({
+  const preparation = createPreparation(sound?.panel ?? null, {
     open(score, title) {
       current = { score, title, selection: createSelection(score) };
       playback.open(score);
@@ -71,6 +82,10 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   game.setAttribute('aria-label', 'Juego');
   game.hidden = true;
   game.append(header, playback.element);
+  if (sound) {
+    header.append(sound.gameControls);
+    header.after(sound.gameNotices);
+  }
 
   const stages = [preparation, game];
   // Para que puedan recibir el foco al mostrarlas, sin entrar en el orden del tabulador.

@@ -94,7 +94,7 @@ type NoticeCode =
 
 - Los `id` son opacos: la página los devuelve tal cual. El de una entrada incluye el canal. Los nombres se conservan con sus espacios («USB AUDIO  CODEC» lleva dos).
 - `setVolume`, `setTracksPanelOpen` y `reportFrames` no provocan un `soundState`: la página ya tiene el valor, y así el control no salta mientras se arrastra. Las demás responden siempre, también si el estado no cambia.
-- Una orden desconocida, con campos que faltan o con un `id` que no está en la lista se ignora.
+- Una orden desconocida, con campos que faltan o con un `id` que no está en la lista no cambia nada. En este último caso la app responde con el estado, para que la lista vuelva a lo que hay en uso.
 - `tracksPanelOpen` se aplica solo con el primer `soundState`.
 - La página escribe los textos de los avisos; la app manda códigos.
 - `desktop/protocol/sound-state.json` y `sound-commands.json` son ejemplos de todos los mensajes, con todos los avisos. Los leen los tests de los dos lados, para que no se separen.
@@ -120,7 +120,7 @@ interface SoundBridge {
 ### Motor de audio
 
 - El plugin se cambia desde el hilo de mensajes. El callback solo intenta tomar el cerrojo: si está ocupado, ese bloque sale en silencio.
-- El callback copia la entrada a los canales del plugin (estéreo, o mono si no lo admite) y manda el resultado a los dos primeros canales de salida, con el volumen y un tope de ±1. Un bloque mayor que el preparado sale en silencio.
+- El callback copia la entrada a los canales del plugin (estéreo, o mono si no lo admite) y manda el resultado a los dos primeros canales de salida, con el volumen y un tope de ±1. Un bloque mayor que el preparado sale en silencio, y también uno en el que el plugin devuelva valores que no son números.
 - El volumen es una ganancia lineal: 50 % es 0,5, como en el prototipo.
 - Se respeta la frecuencia de la interfaz: la de David trabaja a 44100 Hz.
 

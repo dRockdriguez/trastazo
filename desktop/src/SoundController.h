@@ -1,7 +1,10 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include "DeviceSession.h"
 #include "Hardware.h"
+#include "Measurements.h"
+#include "PluginSession.h"
 #include "SettingsStore.h"
 #include "SoundProtocol.h"
 
@@ -40,5 +43,40 @@ public:
 
     /** Texto para el portapapeles, con lo medido desde la última vez. Pone la cuenta a cero. */
     juce::String takeMeasurements();
+
+private:
+    // Devuelven si hay que responder con el estado.
+    bool apply (const Ready&);
+    bool apply (const SetInput&);
+    bool apply (const SetOutput&);
+    bool apply (const SetGuitarOn&);
+    bool apply (const SetVolume&);
+    bool apply (const SelectPlugin&);
+    bool apply (const OpenPluginWindow&);
+    bool apply (const SetTracksPanelOpen&);
+    bool apply (const ReportFrames&);
+
+    void useChosenDevices();
+    void setGuitarOn (bool);
+    void applyVolume();
+    void save();
+    void publish();
+
+    SettingsStore& store;
+    AudioEngine& engine;
+    const std::function<double()> secondsNow;
+
+    Settings settings;
+    Measurements measurements;
+    DeviceSession devices;
+    PluginSession plugins;
+
+    /** Sin valor si el volumen ya está guardado. */
+    std::optional<double> volumeChangedAt;
+    bool isSendingLevel = false;
+    /** Se está atendiendo una orden: el estado se manda una vez, al terminar. */
+    bool willPublish = false;
+
+    JUCE_DECLARE_NON_COPYABLE (SoundController)
 };
 }

@@ -20,12 +20,12 @@ Después del grupo 1, los grupos 2 y 3 (`ui/`) y los grupos 4 y 5 (`desktop/`) p
 
 ## 3. Sonido en la página
 
-- [ ] 3.1 Entrada y salida: listas con lo conectado, lo elegido y lo que no está conectado; mandan `setInput` y `setOutput`; los nombres con dos espacios no cambian. Con el puente `null` no se ve nada de Sonido en ninguna pantalla.
-- [ ] 3.2 Controles de la guitarra en las dos pantallas: «Escuchar mi guitarra» encendido, apagado y desactivado según el estado; el volumen manda enteros de 0 a 100 y tiene el mismo valor en las dos; el nivel sigue a `inputLevel` también con la guitarra apagada; volver a la preparación no manda ninguna orden sobre la guitarra.
-- [ ] 3.3 Plugin: lista con nombre y formato, «Sin plugin» y «Elige un plugin» si no está disponible; mientras carga se dice; el botón de su ventana solo se activa con un plugin listo.
-- [ ] 3.4 Avisos: el texto de cada código, con el nombre si lo lleva; se ven en las dos pantallas y desaparecen al salir del estado; el del permiso dice Ajustes del Sistema, Privacidad y seguridad, Micrófono. Ninguno impide pasar al juego ni para la canción.
-- [ ] 3.5 Panel de pistas recordado: se aplica `tracksPanelOpen` del primer estado y no de los siguientes; plegar y desplegar manda `setTracksPanelOpen` una vez.
-- [ ] 3.6 Medida de imágenes: con la canción en marcha manda `reportFrames` cada segundo, con las que tardan más de 25 ms; en pausa, en la preparación o sin puente, nada.
+- [x] 3.1 Entrada y salida: listas con lo conectado, lo elegido y lo que no está conectado; mandan `setInput` y `setOutput`; los nombres con dos espacios no cambian. Con el puente `null` no se ve nada de Sonido en ninguna pantalla.
+- [x] 3.2 Controles de la guitarra en las dos pantallas: «Escuchar mi guitarra» encendido, apagado y desactivado según el estado; el volumen manda enteros de 0 a 100 y tiene el mismo valor en las dos; el nivel sigue a `inputLevel` también con la guitarra apagada; volver a la preparación no manda ninguna orden sobre la guitarra.
+- [x] 3.3 Plugin: lista con nombre y formato, «Sin plugin» y «Elige un plugin» si no está disponible; mientras carga se dice; el botón de su ventana solo se activa con un plugin listo.
+- [x] 3.4 Avisos: el texto de cada código, con el nombre si lo lleva; se ven en las dos pantallas y desaparecen al salir del estado; el del permiso dice Ajustes del Sistema, Privacidad y seguridad, Micrófono. Ninguno impide pasar al juego ni para la canción.
+- [x] 3.5 Panel de pistas recordado: se aplica `tracksPanelOpen` del primer estado y no de los siguientes; plegar y desplegar manda `setTracksPanelOpen` una vez.
+- [x] 3.6 Medida de imágenes: con la canción en marcha manda `reportFrames` cada segundo, con las que tardan más de 25 ms; en pausa, en la preparación o sin puente, nada.
 
 ## 4. Motor y ajustes
 
@@ -35,12 +35,12 @@ Después del grupo 1, los grupos 2 y 3 (`ui/`) y los grupos 4 y 5 (`desktop/`) p
 
 ## 5. SoundController
 
-- [ ] 5.1 Dispositivos: la primera vez no abre nada y avisa; elegir entrada y salida las abre con la guitarra apagada; una opción por canal; 64 muestras o el tamaño admitido siguiente (128 con 128 y 256); respeta 44100 Hz; cambiar apaga la guitarra; error al abrir; se recuerdan al reiniciar.
-- [ ] 5.2 Interfaz que falta: al arrancar sin ella avisa y no abre otra; al desenchufarla apaga la guitarra y avisa de la entrada, la salida o las dos; al volver la recupera con la guitarra apagada.
-- [ ] 5.3 Permiso y acople: permiso denegado al elegir y al arrancar, sin poder encender la guitarra; aviso de acople solo con el micrófono y los altavoces del Mac a la vez, no con auriculares ni con una interfaz.
-- [ ] 5.4 Plugins: lista; elegir, quitar y abrir la ventana; si falla o es un instrumento, sigue el anterior y avisa; si se eligen dos seguidos, vale el último; el sonido del plugin vuelve al reiniciar.
-- [ ] 5.5 Plugin al arrancar: ya no está; falla; quedó pendiente dos arranques seguidos, siendo el guardado y siendo otro; volver a elegirlo lo intenta con su sonido guardado.
-- [ ] 5.6 Volumen, panel y medidas: el volumen se ajusta al margen y se guarda medio segundo después; se guarda el panel; el nivel sale cada 60 ms, al menos 30 veces en 2 segundos, y termina en 0 al cerrar la entrada; las medidas suman imágenes y cortes, y se ponen a cero al copiarlas y al cambiar de interfaz o de plugin.
+- [x] 5.1 Dispositivos: la primera vez no abre nada y avisa; elegir entrada y salida las abre con la guitarra apagada; una opción por canal; 64 muestras o el tamaño admitido siguiente (128 con 128 y 256); respeta 44100 Hz; cambiar apaga la guitarra; error al abrir; se recuerdan al reiniciar.
+- [x] 5.2 Interfaz que falta: al arrancar sin ella avisa y no abre otra; al desenchufarla apaga la guitarra y avisa de la entrada, la salida o las dos; al volver la recupera con la guitarra apagada.
+- [x] 5.3 Permiso y acople: permiso denegado al elegir y al arrancar, sin poder encender la guitarra; aviso de acople solo con el micrófono y los altavoces del Mac a la vez, no con auriculares ni con una interfaz.
+- [x] 5.4 Plugins: lista; elegir, quitar y abrir la ventana; si falla o es un instrumento, sigue el anterior y avisa; si se eligen dos seguidos, vale el último; el sonido del plugin vuelve al reiniciar.
+- [x] 5.5 Plugin al arrancar: ya no está; falla; quedó pendiente dos arranques seguidos, siendo el guardado y siendo otro; volver a elegirlo lo intenta con su sonido guardado.
+- [x] 5.6 Volumen, panel y medidas: el volumen se ajusta al margen y se guarda medio segundo después; se guarda el panel; el nivel sale cada 60 ms, al menos 30 veces en 2 segundos, y termina en 0 al cerrar la entrada; las medidas suman imágenes y cortes, y se ponen a cero al copiarlas y al cambiar de interfaz o de plugin.
 
 ## 6. App para Mac
 

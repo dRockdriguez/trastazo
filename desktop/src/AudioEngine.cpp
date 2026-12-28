@@ -1,5 +1,7 @@
 #include "AudioEngine.h"
 
+#include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace trastazo
@@ -46,7 +48,8 @@ struct AudioEngine::Plugin
         midi.ensureSize (2048);
     }
 
-    // Deja el resultado en buffer. Devuelve false si ahora no se puede usar.
+    // Deja el resultado en buffer. Devuelve false si ahora no se puede usar o si da
+    // valores que no son números.
     bool process (const float* guitar, int numSamples)
     {
         const juce::ScopedTryLock processing (processor->getCallbackLock());
@@ -61,6 +64,17 @@ struct AudioEngine::Plugin
 
         midi.clear();
         processor->processBlock (buffer, midi);
+        return hasValidOutput();
+    }
+
+    bool hasValidOutput() const
+    {
+        for (int channel = 0; channel < processor->getMainBusNumOutputChannels(); ++channel)
+        {
+            const auto* samples = buffer.getReadPointer (channel);
+            if (! std::all_of (samples, samples + buffer.getNumSamples(), [] (float sample) { return std::isfinite (sample); }))
+                return false;
+        }
         return true;
     }
 
