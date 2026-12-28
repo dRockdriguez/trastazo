@@ -11,4 +11,4 @@ __pycache__/
 *.mid
 node_modules/
 build/
-interfaz/dist/
+ui/dist/
