@@ -42,6 +42,8 @@ Cada pista de guitarra o bajo lleva `notas`: compás escrito, posición y duraci
 
 La partitura guarda también la duración de cada compás en negras. Hace falta para sumar los tiempos y no siempre sale del compás indicado: en una anacrusa es más corta.
 
+Las posiciones y duraciones llevan ya el swing. `playbackStart` de alphaTab no lo aplica, pero su `MidiFileGenerator` sí, y deja el instante de cada pulso en `tickLookup`.
+
 ### Orden de los compases
 
 `MidiFileGenerator` de alphaTab rellena `tickLookup.masterBars` en orden de reproducción. El lector lo guarda como `recorrido`, una lista de compases escritos. Comprobado al preparar este cambio:
@@ -73,11 +75,3 @@ No hay un límite en esta spec. Se mide en el navegador en la tarea 4.4 y el res
 - [`tickLookup` es un detalle de alphaTab y puede cambiar] → Solo lo usa el lector, la versión es exacta y hay tests del recorrido.
 - [Una nota ligada puede cruzar un salto: su continuación escrita no es entonces el compás que suena después] → La estela se calcula con el orden escrito. Se acepta; afecta al largo de la estela, no al momento de la nota.
 - [jsdom no puede comprobar lo que se pinta] → `autopista.ts` no toma decisiones, y David mira el resultado en la tarea 5.1.
-
-## Open Questions
-
-Pendientes de David. No están en la spec y hay que resolverlas antes de implementar la tarea indicada:
-
-- Ritmo con swing: `playbackStart` de alphaTab no lo aplica, aunque su MIDI sí. A 120, la segunda corchea quedaría 83 ms antes de lo que suena (tarea 2.1).
-- Qué hace "volver al principio" si la canción se está reproduciendo, y qué hace "reproducir" cuando ya ha terminado (tarea 2.3).
-- Cómo se ven las notas muertas, las que Guitar Pro escribe con una X (tarea 1.1).

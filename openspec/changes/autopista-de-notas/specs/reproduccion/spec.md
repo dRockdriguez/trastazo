@@ -23,6 +23,11 @@ La app SHALL tener un botón para volver al principio de la canción.
 - **WHEN** el usuario pulsa el botón de volver al principio
 - **THEN** la canción está en el segundo 0,000 y en el compás 1
 
+#### Scenario: Volver mientras se reproduce
+- **GIVEN** una canción que se reproduce y va por el segundo 9,000
+- **WHEN** el usuario pulsa el botón de volver al principio
+- **THEN** la canción sigue reproduciéndose, desde el segundo 0,000
+
 ### Requirement: Pararse al final
 Al terminar el último compás que se toca, la reproducción SHALL pararse.
 
@@ -30,6 +35,11 @@ Al terminar el último compás que se toca, la reproducción SHALL pararse.
 - **GIVEN** una partitura de 8 compases en 4/4 a 120 pulsos por minuto, en la que los 4 primeros se repiten
 - **WHEN** se reproduce desde el principio y pasan 30 segundos
 - **THEN** la canción está parada en el segundo 24,000
+
+#### Scenario: Reproducir otra vez
+- **GIVEN** una canción que ha terminado
+- **WHEN** el usuario pulsa reproducir
+- **THEN** empieza de nuevo desde el segundo 0,000
 
 ### Requirement: Ver el compás actual
 La app SHALL mostrar el número del compás en el que está la canción. Es el número escrito en la partitura, así que en una repetición vuelve atrás.

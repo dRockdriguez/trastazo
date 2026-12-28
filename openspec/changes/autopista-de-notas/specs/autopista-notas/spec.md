@@ -29,6 +29,11 @@ Cada nota SHALL llegar a la línea en el instante que marca la partitura, con un
 - **THEN** la primera nota del compás 3 llega a los 4,000 s y la segunda, a los 4,667 s
 - **AND** la tercera nota del compás 5 llega a los 10,667 s y la cuarta, a los 11,095 s
 
+#### Scenario: Ritmo con swing
+- **GIVEN** un compás en 4/4 a 120 pulsos por minuto, con ocho corcheas y swing de corcheas
+- **WHEN** se reproduce desde el principio
+- **THEN** la primera nota llega a los 0,000 s, la segunda a los 0,333 s y la tercera a los 0,500 s
+
 ### Requirement: Las repeticiones se tocan
 Las notas SHALL pasar en el orden en que se toca la canción, con sus repeticiones, casillas y saltos. Al volver a un compás se aplica el tempo que la partitura tiene escrito en ese punto.
 
@@ -65,6 +70,10 @@ Cada cuerda SHALL tener un color distinto del de las demás, y cada nota SHALL l
 #### Scenario: Cuerda al aire
 - **WHEN** pasa una nota al aire
 - **THEN** muestra un 0 y ocupa todo el ancho visible de la autopista
+
+#### Scenario: Nota muerta
+- **WHEN** pasa una nota muerta, que Guitar Pro escribe con una X
+- **THEN** muestra una X en lugar del número de traste
 
 ### Requirement: Estela de las notas largas
 Las notas largas SHALL dejar una estela que dure lo mismo que la nota. Una nota ligada a la anterior alarga la estela y no aparece como nota nueva.

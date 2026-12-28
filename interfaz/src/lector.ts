@@ -1,7 +1,7 @@
-import { importer, model } from '@coderline/alphatab';
+import { importer, midi, model, Settings } from '@coderline/alphatab';
 import { esGuitarPro } from './formato';
 import { nombreDeInstrumento, tipoDeInstrumento, type TipoDeInstrumento } from './instrumentos';
-import { beatsDe, leerNotas } from './lector-notas';
+import { beatsDe, leerNotas, TICKS_POR_NEGRA } from './lector-notas';
 
 export interface Pista {
   nombre: string;
@@ -41,6 +41,10 @@ export interface Partitura {
   artista: string;
   /** Número de compases escritos, sin sumar las repeticiones. */
   compases: number;
+  /** Duración en negras de cada compás escrito. */
+  duraciones: number[];
+  /** Números de los compases escritos, desde 1, en el orden en que se tocan. */
+  recorrido: number[];
   pistas: Pista[];
   /** En orden. El primero es el tempo inicial: alphaTab pone 120 si el archivo no trae ninguno. */
   tempos: Tempo[];
@@ -61,9 +65,23 @@ export function leerPartitura(bytes: Uint8Array): Partitura {
     titulo: partitura.title,
     artista: partitura.artist,
     compases: partitura.masterBars.length,
+    duraciones: partitura.masterBars.map((compas) => compas.calculateDuration() / TICKS_POR_NEGRA),
+    recorrido: leerRecorrido(partitura),
     pistas: partitura.tracks.map(leerPista),
     tempos: leerTempos(carga),
   };
+}
+
+/** alphaTab resuelve repeticiones, casillas y saltos al generar el MIDI. */
+function leerRecorrido(partitura: model.Score): number[] {
+  const salida = new midi.AlphaSynthMidiFileHandler(new midi.MidiFile());
+  const generador = new midi.MidiFileGenerator(partitura, new Settings(), salida);
+  try {
+    generador.generate();
+  } catch (error) {
+    throw new ArchivoIlegible('alphaTab no ha podido calcular el orden de los compases', { cause: error });
+  }
+  return generador.tickLookup.masterBars.map(({ masterBar }) => masterBar.index + 1);
 }
 
 function leerPista(pista: model.Track): Pista {

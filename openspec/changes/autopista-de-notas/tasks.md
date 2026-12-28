@@ -7,20 +7,21 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.1 exige que la pru
 ## 1. Leer las notas
 
 - [x] 1.1 Notas de cada pista: compás, posición, duración, cuerda y traste en bajos de 4 y 5 cuerdas y guitarras de 6 y 7; un acorde da varias notas en la misma posición; las de adorno van donde las pone alphaTab; las pistas que no son de guitarra ni bajo no llevan notas.
-- [ ] 1.2 Notas ligadas: alargan la anterior, también de un compás al siguiente, y no aparecen como nota nueva.
+- [x] 1.2 Notas ligadas: alargan la anterior, también de un compás al siguiente, y no aparecen como nota nueva.
+- [ ] 1.5 Swing: las corcheas con swing llevan la posición y la duración con las que suenan.
 - [ ] 1.3 Los cinco formatos: `quinteto` da las notas correctas en `.gp3`, `.gp4`, `.gp5`, `.gpx` y `.gp`.
-- [ ] 1.4 Recorrido y duración de los compases: repetición, dos casillas, Da Capo al Fine y anacrusa.
+- [x] 1.4 Recorrido y duración de los compases: repetición, dos casillas, Da Capo al Fine y anacrusa.
 
 ## 2. Tiempo
 
 - [ ] 2.1 De notas a segundos, con 1 ms de error máximo: canción con tres tempos, trozo repetido, casillas, salto, cambio de tempo dentro de una repetición y duración de una nota larga y de una ligada.
 - [ ] 2.2 De segundo a compás escrito: compases 4, 1 y 5 en los segundos 7, 9 y 17 de `repeticiones.gp`.
-- [ ] 2.3 Reproductor con la hora controlada por el test: reproducir, pausar y seguir en el mismo punto, volver al principio y pararse al final.
+- [x] 2.3 Reproductor con la hora controlada por el test: reproducir, pausar y seguir en el mismo punto, volver al principio y pararse al final.
 
 ## 3. Escena, sin WebGL
 
 - [ ] 3.1 Profundidad: la nota se acerca y está en la línea en su instante; la estela termina de pasar cuando acaba la nota.
-- [ ] 3.2 Cuerdas y trastes: 4, 5, 6 y 7 cuerdas; un color distinto por cuerda; el número de traste; la cuerda al aire ocupa todo el ancho.
+- [ ] 3.2 Cuerdas y trastes: 4, 5, 6 y 7 cuerdas; un color distinto por cuerda; el número de traste, o una X en las notas muertas; la cuerda al aire ocupa todo el ancho.
 - [ ] 3.3 Orden de las cuerdas: la grave empieza abajo; al cambiarlo pasa arriba y cada cuerda conserva su color.
 - [ ] 3.4 Acordes: las notas simultáneas forman un grupo y las sueltas, no.
 
