@@ -26,6 +26,10 @@ juce_add_gui_app(PruebaAutopista
 juce_add_binary_data(Pagina SOURCES ${pagina} src/fluidez.js "${ui}/tests/scores/demo.gp")
 
 target_sources(PruebaAutopista PRIVATE src/Main.cpp)
+if(APPLE)
+    target_sources(PruebaAutopista PRIVATE src/Ritmo_mac.mm)
+    target_link_libraries(PruebaAutopista PRIVATE "-framework WebKit")
+endif()
 target_include_directories(PruebaAutopista PRIVATE ../002-audio-plugin/src)
 target_link_libraries(PruebaAutopista
     PRIVATE Pagina juce::juce_audio_utils juce::juce_gui_extra

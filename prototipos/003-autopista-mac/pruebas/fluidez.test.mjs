@@ -80,3 +80,12 @@ test('la página sigue recibiendo sus imágenes', () => {
   p.avanzar(16, 10);
   assert.equal(dibujadas, 10);
 });
+
+test('dice qué intervalos son los más frecuentes', () => {
+  const p = montar();
+  p.avanzar(17, 1);
+  p.avanzar(17, 60);
+  p.avanzar(25, 40);
+  p.avanzar(600);
+  assert.equal(p.ultimo().reparto, '17 ms 59.4 %, 25 ms 39.6 %, 600 ms 1.0 %');
+});

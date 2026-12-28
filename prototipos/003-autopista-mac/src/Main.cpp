@@ -1,4 +1,5 @@
 #include "Motor.h"
+#include "Ritmo.h"
 
 #include <BinaryData.h>
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -62,6 +63,7 @@ struct Fluidez
     double milisegundos = 0, peor = 0, trabajoPeor = 0;
     int imagenes = 0, lentas = 0, ancho = 0, alto = 0;
     bool reproduciendo = false;
+    String reparto;
 
     static Fluidez leer (const var& v)
     {
@@ -74,6 +76,7 @@ struct Fluidez
         f.ancho = v["ancho"];
         f.alto = v["alto"];
         f.reproduciendo = v["reproduciendo"];
+        f.reparto = v["reparto"].toString();
         return f;
     }
 
@@ -117,7 +120,7 @@ public:
     {
         addDefaultFormatsToManager (formatos);
 
-        for (Component* c : std::initializer_list<Component*> { &audio, &plugins, &cargar, &abrirVentana, &escuchar, &volumen,
+        for (Component* c : std::initializer_list<Component*> { &audio, &plugins, &cargar, &abrirVentana, &escuchar, &volumen, &ritmo,
                                                                &ejemplo, &prueba, &copiar, &estado, &web })
             addAndMakeVisible (c);
 
@@ -137,6 +140,8 @@ public:
         abrirVentana.onClick = [this] { mostrarPlugin(); };
         escuchar.onClick = [this] { motor.escuchar = escuchar.getToggleState(); };
         ejemplo.onClick = [this] { web.evaluateJavascript (abrirEjemplo, nullptr); };
+        ritmo.setToggleState (true, dontSendNotification);
+        ritmo.onClick = [this] { aplicarRitmo(); };
         prueba.onClick = [this] { if (probando) terminarPrueba (false); else empezarPrueba(); };
         copiar.onClick = [this]
         {
@@ -145,7 +150,7 @@ public:
         };
 
         buscarPlugins();
-        setSize (1280, 820);
+        setSize (1360, 820);
         web.goToURL (WebBrowserComponent::getResourceProviderRoot());
 
         RuntimePermissions::request (RuntimePermissions::recordAudio, [this] (bool concedido)
@@ -177,14 +182,15 @@ public:
         auto fila = barra.removeFromTop (30);
         auto poner = [&fila] (Component& c, int ancho) { c.setBounds (fila.removeFromLeft (ancho)); fila.removeFromLeft (6); };
         poner (audio, 80);
-        poner (plugins, 230);
+        poner (plugins, 170);
         poner (cargar, 70);
         poner (abrirVentana, 130);
         poner (escuchar, 90);
-        poner (volumen, 110);
-        poner (ejemplo, 150);
-        poner (prueba, 150);
-        poner (copiar, 130);
+        poner (volumen, 80);
+        poner (ritmo, 170);
+        poner (ejemplo, 140);
+        poner (prueba, 145);
+        poner (copiar, 125);
         estado.setBounds (barra);
     }
 
@@ -246,6 +252,15 @@ private:
                 if (problema.isEmpty())
                     seguro->mostrarPlugin();
             });
+    }
+
+    void aplicarRitmo()
+    {
+        const bool querido = ritmo.getToggleState();
+        const bool cambiado = usarRitmoDePantalla (web, querido);
+        modoRitmo = ! cambiado ? u ("sin cambiar, WebKit no lo permite") : querido ? String ("el de la pantalla") : String ("normal de WebKit");
+        if (probando)
+            terminarPrueba (false);
     }
 
     void mostrarPlugin()
@@ -323,6 +338,8 @@ private:
                                : fluidez.cumple() && n == 0 ? String ("CUMPLE") : String ("NO CUMPLE");
         resultado = "Prueba:    " + String (roundToInt (fluidez.milisegundos / 1000)) + u (" s de canción -> ") + veredicto
                   + "\nAutopista: " + fluidez.texto()
+                  + "\nReparto:   " + fluidez.reparto
+                  + "\nRitmo:     " + modoRitmo
                   + "\nAudio:     " + String (n) + u (" cortes, carga máxima ") + String (roundToInt (motor.cargaMaxima.load() * 100)) + " %";
         aviso = "Prueba terminada (" + veredicto + "). Pulsa Copiar resultado.";
     }
@@ -339,6 +356,10 @@ private:
 
     void timerCallback() override
     {
+        // La página necesita estar ya en una ventana para encontrar su vista.
+        if (modoRitmo.isEmpty())
+            aplicarRitmo();
+
         String linea2 = "Autopista: ";
         if (fluidez.imagenes > 0)
             linea2 << fluidez.texto();
@@ -369,6 +390,7 @@ private:
     std::unique_ptr<VentanaAuxiliar> ventanaPlugin, ventanaAudio;
     StringArray rutas;
 
+    ToggleButton ritmo { "Ritmo de la pantalla" };
     TextButton audio { "Audio..." }, cargar { "Cargar" }, abrirVentana { "Ventana del plugin" }, ejemplo { u ("Canción de ejemplo") },
         prueba { "Prueba de 5 minutos" }, copiar { "Copiar resultado" };
     ComboBox plugins;
@@ -376,7 +398,7 @@ private:
     Slider volumen;
     Label estado;
 
-    String aviso, resultado, configPrueba;
+    String aviso, resultado, configPrueba, modoRitmo;
     Fluidez fluidez;
     bool probando = false, esperandoReinicio = false;
     int cortesAlEmpezar = 0;
