@@ -17,6 +17,8 @@ export let root: HTMLElement;
 let clock: number;
 /** Lo que el reloj de la canción se separa del de la página, en segundos. */
 let clockCorrection: number;
+/** Segundos que tarda en tomar efecto una orden del juego. */
+let lead: number;
 let frameCallbacks: (() => void)[];
 export let highways: FakeHighway[];
 
@@ -37,6 +39,7 @@ function createFakeHighway(container: HTMLElement): Highway {
 function prepareRoot(): void {
   clock = 1000;
   clockCorrection = 0;
+  lead = 0;
   frameCallbacks = [];
   highways = [];
   root = document.createElement('main');
@@ -56,8 +59,8 @@ export function startApp(
 ): void {
   prepareRoot();
   createScreen(root, {
-    now: () => clock + clockCorrection,
-    lead: () => 0,
+    now: songClock,
+    lead: () => lead,
     frameNow: () => clock,
     onEachFrame: (draw) => frameCallbacks.push(draw),
     createHighway,
@@ -65,11 +68,18 @@ export function startApp(
   });
 }
 
+export type SongCommand = Extract<SoundCommand, { type: 'loadSong' | 'setTransport' }>;
+
+const isSongCommand = (command: SoundCommand): command is SongCommand =>
+  command.type === 'loadSong' || command.type === 'setTransport';
+
 /** Lo que haría la app de escritorio al otro lado del puente. */
 export interface FakeDesktopApp {
   bridge: SoundBridge;
-  /** Las órdenes que ha mandado la página, sin las medidas de imágenes. */
+  /** Las órdenes que ha mandado la página, sin las medidas de imágenes ni las de la canción. */
   commands(): SoundCommand[];
+  /** Las que mueven la canción en el motor, en el orden en que han llegado. */
+  songCommands(): SongCommand[];
   frameReports(): Extract<SoundCommand, { type: 'reportFrames' }>[];
   stateSubscriptions(): number;
   /** Manda el estado completo: el anterior con estos cambios. */
@@ -89,7 +99,8 @@ export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
       onAudioClock: () => {},
       send: (command) => void sent.push(command),
     },
-    commands: () => sent.filter(({ type }) => type !== 'reportFrames'),
+    commands: () => sent.filter((command) => command.type !== 'reportFrames' && !isSongCommand(command)),
+    songCommands: () => sent.filter(isSongCommand),
     frameReports: () => sent.filter((command) => command.type === 'reportFrames'),
     stateSubscriptions: () => stateListeners.length,
     sendState(changes = {}) {
@@ -117,6 +128,14 @@ export function elapse(secondCount: number): void {
 /** Adelanta el reloj de la canción, como al corregirlo con el del audio, sin que pase el tiempo. */
 export function correctClock(secondCount: number): void {
   clockCorrection += secondCount;
+}
+
+/** La hora de la canción, en segundos. */
+export const songClock = () => clock + clockCorrection;
+
+/** Como al cambiar el retardo de la salida de audio. */
+export function setLead(secondCount: number): void {
+  lead = secondCount;
 }
 
 function stage(name: string): HTMLElement {

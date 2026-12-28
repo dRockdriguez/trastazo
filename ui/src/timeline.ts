@@ -1,5 +1,6 @@
 import type { DrumPiece, HiHatStroke } from './drums';
 import type { Score } from './score-reader';
+import type { SongClick } from './sound-bridge';
 
 /** Una nota cada vez que suena. En una repetición, la misma nota da varios eventos. */
 export interface NoteEvent {
@@ -53,6 +54,8 @@ export interface Timeline {
   drumEvents(track: number): DrumEvent[];
   /** Lo que se oye de una pista, en orden y sin dos sonidos del mismo tono a la vez. `track` es su índice. */
   soundEvents(track: number): SoundEvent[];
+  /** Un clic por pulso, en orden. Es fuerte el primero de cada compás, salvo en una anacrusa. */
+  clicks(): SongClick[];
   /** Segundos en los que empieza cada compás, en el orden en que se tocan, y al final el fin del último. */
   barBoundaries: number[];
   /** Número del compás escrito que suena en ese segundo. */
@@ -131,6 +134,11 @@ export function createTimeline(score: Score): Timeline {
           return { start, duration: secondsAt(position + duration) - start, key, velocity };
         }),
       ),
+    clicks: () =>
+      inPlayOrder(writtenBeats(score), ({ position, strong }, secondsAt) => ({
+        start: secondsAt(position),
+        strong,
+      })).map(({ start, strong }) => [start, strong]),
     barAt: (seconds) => passAt(seconds).bar,
     countInAt(seconds) {
       const secondsWithMargin = seconds + ROUNDING_MARGIN;
@@ -140,6 +148,17 @@ export function createTimeline(score: Score): Timeline {
       return { beats: numerator, secondsPerBeat: (4 / denominator) * secondsPerQuarterAt(writtenSeconds) };
     },
   };
+}
+
+/** Pulsos de cada compás escrito, con la posición en negras. Una anacrusa solo tiene los últimos de su compás. */
+function writtenBeats({ durations, timeSignatures }: Score): { bar: number; position: number; strong: boolean }[] {
+  return timeSignatures.flatMap(({ numerator, denominator }, index) =>
+    Array.from({ length: numerator }, (_, beat) => ({
+      bar: index + 1,
+      position: durations[index]! - (numerator - beat) * (4 / denominator),
+      strong: beat === 0,
+    })).filter(({ position }) => position >= 0),
+  );
 }
 
 /**

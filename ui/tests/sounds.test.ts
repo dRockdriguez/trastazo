@@ -101,21 +101,24 @@ describe('Oír las pistas activadas: Cinco pistas', () => {
   });
 });
 
+afterEach(() => vi.restoreAllMocks());
+
+/** Una pista de piano escrita en alphaTex, que se da ya leída, para lo que no está en los archivos de prueba. */
+function pianoFromTex(content: string): Track {
+  const reader = new importer.AlphaTexImporter();
+  reader.initFromString(`\\track "Piano" ${content}`, new Settings());
+  vi.spyOn(importer.ScoreLoader, 'loadScoreFromBytes').mockReturnValue(reader.readScore());
+  return open('quintet.gp').tracks[0]!;
+}
+
 describe('Pentagramas que no suenan', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  // Los archivos de Guitar Pro no guardan este dato: la partitura se escribe en alphaTex y se da ya leída.
+  // Los archivos de Guitar Pro no guardan este dato.
   it.each(['alternate', 'cue', 'ossia', 'editorial'])('uno de tipo "%s" no añade sonidos', (role) => {
-    const reader = new importer.AlphaTexImporter();
-    reader.initFromString(
-      `\\track "Piano" \\staff{score} \\instrument 0 :1 C4 \\staff{score} \\staffRole ${role} :1 E4`,
-      new Settings(),
+    const piano = pianoFromTex(
+      `\\staff{score} \\instrument 0 :1 C4 \\staff{score} \\staffRole ${role} :1 E4`,
     );
-    const score = reader.readScore();
-    expect(score.tracks[0]!.staves).toHaveLength(2);
-    vi.spyOn(importer.ScoreLoader, 'loadScoreFromBytes').mockReturnValue(score);
 
-    expect(melody(open('quintet.gp').tracks[0]!)).toEqual(rows([1, 0, 4, 60]));
+    expect(melody(piano)).toEqual(rows([1, 0, 4, 60]));
   });
 });
 
@@ -165,6 +168,20 @@ describe('Intensidad de cada nota', () => {
   it('sube un paso en las acentuadas, sin pasar de 127, y baja uno en las fantasma', () => {
     // mf acentuada, mf fantasma, mf y fff acentuada.
     expect(velocities(2)).toEqual([95, 63, 79, 127]);
+  });
+
+  it('sube dos pasos en las de acento fuerte', () => {
+    const { sounds } = pianoFromTex('\\staff{score} \\instrument 0 :4 C4{dy mf} C4{dy mf hac} r r');
+
+    expect(sounds.map(({ velocity }) => velocity)).toEqual([79, 111]);
+  });
+
+  it('la intensidad que trae el archivo manda tal cual sobre la dinámica y el acento', () => {
+    const { sounds } = pianoFromTex(
+      '\\staff{score} \\instrument 0 :4 C4{dy ppp playbackvelocity 100} C4{dy fff hac playbackvelocity 7} r r',
+    );
+
+    expect(sounds.map(({ velocity }) => velocity)).toEqual([100, 7]);
   });
 
   it('una nota con intensidad 0 no suena', () => {

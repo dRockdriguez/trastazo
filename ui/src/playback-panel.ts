@@ -7,7 +7,7 @@ import { createTimeline, type Timeline } from './timeline';
 import { createLegend } from './legend';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
-import type { SoundBridge } from './sound-bridge';
+import type { SoundBridge, SoundCommand } from './sound-bridge';
 
 /** Lo que la pantalla necesita del navegador. Los tests ponen el suyo. */
 export interface Environment {
@@ -205,7 +205,12 @@ export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLE
     element,
     open(score) {
       const timeline = createTimeline(score);
-      const player = createPlayer(environment.now, timeline.duration, timeline.countInAt);
+      // Antes que las órdenes del reproductor, que ya manda alguna al prepararlo.
+      environment.sound?.send(loadSongCommand(score, timeline));
+      const player = createPlayer(environment.now, timeline.duration, timeline.countInAt, {
+        lead: environment.lead,
+        onTransport: (transport) => environment.sound?.send({ type: 'setTransport', ...transport }),
+      });
       player.setSpeed(speed.control.valueAsNumber / 100);
       player.setCountInEnabled(countInEnabled);
       song = { score, timeline, player };
@@ -233,6 +238,23 @@ export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLE
     },
     pause: () => song?.player.pause(),
     isSongMoving: () => song !== null && song.player.isPlaying() && song.player.countIn() === null,
+  };
+}
+
+/** Todo lo que el motor necesita para tocar la canción. */
+function loadSongCommand(score: Score, timeline: Timeline): SoundCommand {
+  return {
+    type: 'loadSong',
+    duration: timeline.duration,
+    tracks: score.tracks.map(({ program, isPercussion, gain }, index) => ({
+      program,
+      percussion: isPercussion,
+      gain,
+      notes: timeline
+        .soundEvents(index)
+        .map(({ start, duration, key, velocity }) => [start, duration, key, velocity]),
+    })),
+    clicks: timeline.clicks(),
   };
 }
 
