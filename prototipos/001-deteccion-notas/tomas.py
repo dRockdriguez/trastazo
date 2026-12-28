@@ -69,10 +69,9 @@ ACORDES = {
 
 
 def _acordes():
-    out = []
-    for i, (nombre, pos) in enumerate(ACORDES.items()):
-        out += [Evento(4 * i, 2, pos, nombre), Evento(4 * i + 2, 2, pos, nombre)]
-    return tuple(out)
+    """La serie completa dos veces, un rasgueo por acorde: así la grabó David."""
+    serie = list(ACORDES.items()) * 2
+    return tuple(Evento(2 * i, 2, pos, nombre) for i, (nombre, pos) in enumerate(serie))
 
 
 _PENTA = [(c, t) for c, ts in ((6, (5, 8)), (5, (5, 7)), (4, (5, 7)), (3, (5, 7)), (2, (5, 8)), (1, (5, 8))) for t in ts]
@@ -88,8 +87,8 @@ TOMAS = (
          "Después, 8 veces la 6.ª cuerda en el traste 5.",
          _seguidas((_PENTA + _PENTA[::-1]) * 2 + [(6, 5)] * 8, 0.5)),
     Toma("g3-acordes", "Acordes", "guitarra", 80,
-         "Un rasgueo hacia abajo cada dos clics, dos por acorde, dejándolos sonar: "
-         + ", ".join(ACORDES) + ".", _acordes(), grupo="acordes"),
+         "Un rasgueo hacia abajo cada dos clics, uno por acorde, dejándolos sonar. La serie completa "
+         "dos veces: " + ", ".join(ACORDES) + ".", _acordes(), grupo="acordes"),
     Toma("g4-tecnicas", "Técnicas", "guitarra", 100,
          "Dos notas por clic. 8 notas de la 6.ª al aire con palm mute. Luego, en la 3.ª cuerda, "
          "5-7-5-7-5-7-5-7 picando solo la primera (ligados). Luego, en la 2.ª, 5-7-5-7-5-7-5-7 "

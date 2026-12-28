@@ -5,9 +5,11 @@
    cuánta energía corresponde a cada una.
 3. aperiodicidad(): cuánto se repite la señal en el periodo de cada nota (YIN).
 4. suena_nota() y suena_acorde(): deciden si está presente lo que pide la partitura.
+5. comprobar(): prueba todos los ataques cercanos al momento esperado. Al tocar de verdad
+   suele haber un roce de púa o de dedo justo antes de la nota, y ese no es el bueno.
 
-Solo usa audio hasta `ataque + ventana`, así que `ventana` es el retraso con el
-que la app podría mostrar el resultado.
+Solo usa audio hasta `ataque + ventana` (`ventana_acorde` en acordes), así que ese es el
+retraso con el que la app podría mostrar el resultado.
 """
 from dataclasses import dataclass
 from functools import lru_cache
@@ -22,18 +24,22 @@ SALTO = 128
 class Ajustes:
     ventana: float = 0.12  # s de audio tras el ataque
     espera: float = 0.008  # s que se saltan: el golpe de púa no tiene tono
-    umbral: float = 0.2  # acordes: peso mínimo respecto a la nota más fuerte
-    dominio: float = 0.25  # acordes: parte del peso total que debe ser de las notas pedidas
+    grave: int = 38  # nota más grave que se tiene en cuenta, dos semitonos bajo la cuerda al aire
+    ventana_acorde: float = 0.16  # un rasgueo tarda más en completarse que una nota
+    espera_acorde: float = 0.03
+    umbral: float = 0.12  # acordes: peso mínimo respecto a la nota más fuerte
+    dominio: float = 0.2  # acordes: parte del peso total que debe ser de las notas pedidas
     ap_clara: float = 0.35  # nota suelta: aperiodicidad con la que se acepta sin más
     ap_dudosa: float = 0.6  # nota suelta: a partir de aquí se rechaza sin más
     margen_octava: float = 0.1
     peso_nota: float = 0.8  # nota suelta dudosa: peso mínimo respecto a la más fuerte
-    flujo_min: float = 0.12  # sensibilidad del detector de ataques
+    flujo_min: float = 0.1  # sensibilidad del detector de ataques
+    fondo: float = 0.03  # nivel, respecto a lo más fuerte reciente, que se trata como ruido
     nivel_min: float = 0.004  # RMS por debajo del cual no hay nota
 
 
 GUITARRA = Ajustes()
-BAJO = Ajustes(ventana=0.15, flujo_min=0.05)
+BAJO = Ajustes(grave=26, ventana=0.15, fondo=0.02)
 
 
 def ataques(y, fs, aj):
@@ -41,10 +47,16 @@ def ataques(y, fs, aj):
     N = 1024
     marcos = np.lib.stride_tricks.sliding_window_view(np.pad(y, (N - SALTO, 0)), N)[::SALTO]
     S = np.abs(np.fft.rfft(marcos * np.hanning(N), axis=1))[:, 1:int(5000 * N / fs)] / (N / 4)
-    L = np.log1p(1000 * S)
+    # el nivel se mide respecto a lo más fuerte del último segundo: un roce no cuenta como una nota
+    ref = np.empty(len(S))
+    tope = 1e-3
+    for i, pico in enumerate(S.max(1)):
+        tope = max(pico, tope * np.exp(-SALTO / fs), 1e-3)
+        ref[i] = aj.fondo * tope
     atras = 4
-    flujo = np.zeros(len(L))
-    flujo[atras:] = np.maximum(L[atras:] - L[:-atras], 0).mean(1)
+    flujo = np.zeros(len(S))
+    r = ref[atras:, None]
+    flujo[atras:] = np.maximum(np.log1p(S[atras:] / r) - np.log1p(S[:-atras] / r), 0).mean(1)
     out, ultimo = [], -1.0
     antes, despues = int(0.1 * fs / SALTO), int(0.016 * fs / SALTO)
     for i in range(antes, len(flujo) - despues):
@@ -80,12 +92,12 @@ def _plantillas(fs, n, nfft, notas):
     return sel, A / np.linalg.norm(A, axis=0)
 
 
-def pesos(y, fs, t, aj, grave=26, agudo=88):
+def pesos(y, fs, t, aj, espera, ventana, agudo=88):
     """(peso por nota MIDI, parte del espectro explicada)."""
-    a = int((t + aj.espera) * fs)
-    b = int((t + aj.ventana) * fs)
+    a = int((t + espera) * fs)
+    b = int((t + ventana) * fs)
     x = y[a:b]
-    notas = tuple(range(grave, agudo + 1))
+    notas = tuple(range(26, agudo + 1))
     if len(x) < (b - a) or np.sqrt(np.mean(x ** 2)) < aj.nivel_min:
         return dict.fromkeys(notas, 0.0), 0.0
     nfft = 16384
@@ -93,7 +105,8 @@ def pesos(y, fs, t, aj, grave=26, agudo=88):
     sel, A = _plantillas(fs, len(x), nfft, notas)
     X = np.sqrt(X[sel])  # comprime para que un armónico fuerte no lo tape todo
     w, resto = nnls(np.sqrt(A), X)
-    return dict(zip(notas, w)), 1 - (resto / np.linalg.norm(X)) ** 2
+    # las notas más graves que el instrumento recogen golpes y retumbes: se calculan y se descartan
+    return {m: v for m, v in zip(notas, w) if m >= aj.grave}, 1 - (resto / np.linalg.norm(X)) ** 2
 
 
 def aperiodicidad(y, fs, t, aj, notas):
@@ -127,16 +140,28 @@ def suena_nota(y, fs, t, aj, m):
         return False  # también encaja la octava (o la doceava): suena esa, más aguda
     if ap[m] < aj.ap_clara:
         return True
-    w, _ = pesos(y, fs, t, aj)  # otra cuerda sigue sonando: que decida el espectro
+    w, _ = pesos(y, fs, t, aj, aj.espera, aj.ventana)  # otra cuerda sigue sonando: que decida el espectro
     peso = w.get(m, 0)
     return bool(peso > 0 and peso >= aj.peso_nota * max(w.values()))
 
 
 def suena_acorde(y, fs, t, aj, notas):
     """Para cada nota del acorde, si está presente."""
-    w, _ = pesos(y, fs, t, aj)
+    w, _ = pesos(y, fs, t, aj, aj.espera_acorde, aj.ventana_acorde)
     tope = max(w.values())
     total = sum(w.values())
     if tope <= 0 or sum(w[m] for m in notas) < aj.dominio * total:
         return [False] * len(notas)
     return [bool(w[m] >= aj.umbral * tope) for m in notas]
+
+
+def comprobar(y, fs, det, t, aj, notas, tolerancia):
+    """(parte de `notas` que suena, instante del ataque) para lo que se espera en `t`."""
+    mejor = (0.0, None)
+    for o in sorted(det, key=lambda o: abs(o - t)):
+        if abs(o - t) > tolerancia:
+            break
+        p = float(suena_nota(y, fs, o, aj, notas[0])) if len(notas) == 1 else float(np.mean(suena_acorde(y, fs, o, aj, notas)))
+        if p > mejor[0]:
+            mejor = (p, o)
+    return mejor
