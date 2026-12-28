@@ -46,4 +46,30 @@ GitHub genera la app para Mac en cada pull request que toque esta carpeta (flujo
 
 ## Resultado
 
-Pendiente de la prueba de David.
+**Cumple** (28 de diciembre de 2026), después de quitar el límite de ritmo de WebKit.
+
+Equipo: MacBook Pro con M1 Pro y pantalla ProMotion, macOS 27.2.1, M-Audio («USB AUDIO CODEC») a 44100 Hz con 64 muestras, ToneGrid 1.1.89 (AU) y la autopista a 3456x1128.
+
+| Medida | Límite | Con el límite de WebKit | Sin él |
+| --- | --- | --- | --- |
+| Imágenes por segundo, de media | ≥ 59 | 56,2 | 120,0 |
+| Imágenes de más de 25 ms | ≤ 1 % | 16,91 % | 0,01 % (2 de 35993) |
+| Cortes de audio | 0 | 0 | 0 |
+
+La primera medida usó Neurontube y David cambió de plugin a mitad, así que no es comparable del todo. Otras dos medidas más cortas, también con el límite puesto, lo confirman: 52,3 imágenes por segundo con la pantalla a 120 Hz y 30,0 a 60 Hz.
+
+**Qué no era:** ni la ventana del plugin, ni la gráfica (cada imagen le cuesta 2 ms), ni el minimapa o las luces: el diagnóstico da 120 con y sin ellos.
+
+**Qué no está claro:** por qué WebKit iba a tirones con su límite. En el diagnóstico, volver a ponerlo con la página ya abierta no cambió nada, así que no hay una comparación limpia entre las dos opciones en la misma sesión.
+
+## Decisión
+
+Seguir con la ventana web de JUCE. No hace falta Electron.
+
+## Para la spec
+
+- Quitar el límite de WebKit al abrir la ventana (`PreferPageRenderingUpdatesNear60FPSEnabled`). Es una función privada: puede desaparecer en otra versión de macOS y no vale para el App Store. Si no está, la app tiene que seguir funcionando.
+- La interfaz de `ui/` funciona dentro de la app sin cambios.
+- Elegir la interfaz de audio y recordarla: por defecto macOS da el micrófono y los altavoces del Mac, que se acoplan.
+- Cargar un plugin para la ventana un momento: no hacerlo con la canción en marcha.
+- Tocar con ToneGrid y la autopista a la vez usó como mucho el 25 % del tiempo de audio.
