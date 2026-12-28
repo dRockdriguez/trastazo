@@ -4,6 +4,7 @@ import { createElementWithText } from './elements';
 import { UnreadableFileError, parseScore, type Score, type Track } from './score-reader';
 import { createPlaybackPanel, type Environment, type PlaybackPanel } from './playback-panel';
 import { setTrackEnabled, createSelection, selectTrack } from './selection';
+import { createSoundBridge } from './sound-bridge';
 
 const browserEnvironment: Environment = {
   now: () => performance.now() / 1000,
@@ -15,6 +16,7 @@ const browserEnvironment: Environment = {
     });
   },
   createHighway,
+  sound: createSoundBridge(window),
 };
 
 export function createScreen(root: HTMLElement, environment: Environment = browserEnvironment): void {

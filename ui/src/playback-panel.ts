@@ -7,6 +7,7 @@ import { createTimeline, type Timeline } from './timeline';
 import { createLegend } from './legend';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
+import type { SoundBridge } from './sound-bridge';
 
 /** Lo que la pantalla necesita del navegador. Los tests ponen el suyo. */
 export interface Environment {
@@ -15,6 +16,8 @@ export interface Environment {
   /** Llama a `draw` en cada fotograma, sin parar. */
   onEachFrame(draw: () => void): void;
   createHighway(container: HTMLElement): Highway;
+  /** null en el navegador, donde no está la app de escritorio. */
+  sound: SoundBridge | null;
 }
 
 /** La autopista y sus controles. Hay uno para toda la vida de la página. */

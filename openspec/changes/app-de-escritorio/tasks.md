@@ -6,9 +6,9 @@ Después del grupo 1, los grupos 2 y 3 (`ui/`) y los grupos 4 y 5 (`desktop/`) p
 
 ## 1. Base y protocolo
 
-- [ ] 1.1 Protocolo en la página: `sound-bridge.ts` con los tipos de `design.md` y los ejemplos `desktop/protocol/*.json`. Sin `window.__JUCE__` el puente es `null`; con él, recibe `soundState` e `inputLevel`, manda cada orden como en los ejemplos, y manda `ready` al cargar y al volver a estar visible.
-- [ ] 1.2 Proyecto `desktop/` con CMake, JUCE 9.0.7, el ejecutable de tests y el trabajo `desktop` de `checks.yml`, añadido al `needs` de `all-checks`. Es configuración y no lleva test previo: se comprueba que un test que falla hace fallar el trabajo.
-- [ ] 1.3 `SoundProtocol`: el estado de ejemplo sale igual que en `sound-state.json`, con todos los avisos; se leen todas las órdenes de `sound-commands.json`; una orden desconocida o con campos que faltan se ignora.
+- [x] 1.1 Protocolo en la página: `sound-bridge.ts` con los tipos de `design.md` y los ejemplos `desktop/protocol/*.json`. Sin `window.__JUCE__` el puente es `null`; con él, recibe `soundState` e `inputLevel`, manda cada orden como en los ejemplos, y manda `ready` al cargar y al volver a estar visible.
+- [x] 1.2 Proyecto `desktop/` con CMake, JUCE 9.0.7, el ejecutable de tests y el trabajo `desktop` de `checks.yml`, añadido al `needs` de `all-checks`. Es configuración y no lleva test previo: se comprueba que un test que falla hace fallar el trabajo.
+- [x] 1.3 `SoundProtocol`: el estado de ejemplo sale igual que en `sound-state.json`, con todos los avisos; se leen todas las órdenes de `sound-commands.json`; una orden desconocida o con campos que faltan se ignora.
 
 ## 2. Dos pantallas
 

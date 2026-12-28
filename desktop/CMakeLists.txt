@@ -11,11 +11,15 @@ FetchContent_Declare(JUCE
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(JUCE)
 
+# Lo comparten la app y los tests. Main.cpp y los adaptadores de Mac no van aquí.
+set(core_sources
+    src/SoundProtocol.cpp)
+
 enable_testing()
 
 juce_add_console_app(TrastazoTests PRODUCT_NAME "TrastazoTests")
 file(GLOB test_files CONFIGURE_DEPENDS tests/*.cpp)
-target_sources(TrastazoTests PRIVATE ${test_files})
+target_sources(TrastazoTests PRIVATE ${core_sources} ${test_files})
 target_include_directories(TrastazoTests PRIVATE src)
 target_compile_definitions(TrastazoTests PRIVATE
     JUCE_WEB_BROWSER=0

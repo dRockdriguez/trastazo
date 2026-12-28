@@ -37,7 +37,12 @@ export function startApp(createHighway: (container: HTMLElement) => Highway = cr
   highways = [];
   root = document.createElement('main');
   document.body.replaceChildren(root);
-  createScreen(root, { now: () => clock, onEachFrame: (draw) => frameCallbacks.push(draw), createHighway });
+  createScreen(root, {
+    now: () => clock,
+    onEachFrame: (draw) => frameCallbacks.push(draw),
+    createHighway,
+    sound: null,
+  });
 }
 
 export function frame(): void {
