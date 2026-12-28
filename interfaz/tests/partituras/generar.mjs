@@ -67,6 +67,12 @@ const LIGADAS = [
   guitarra('Acorde', ':2 (4.3 5.4 7.5) (6.3 -.4 9.5) | :1 r'),
 ];
 
+// Swing de corcheas en el compás 1 y ninguno en el 2. "\tf" sigue en vigor hasta que se cambia.
+const CON_SWING = [
+  guitarra('Corcheas', `\\tf triplet8th :8 ${'5.4 '.repeat(8)}| \\tf none :8 ${'7.4 '.repeat(8)}`),
+  guitarra('Ligada', ':8 5.4 7.4 -.4 9.4 :2 r | :1 r'),
+];
+
 function exportar(archivo, titulo, artista, pistas) {
   const ajustes = new alphaTab.Settings();
   const lector = new alphaTab.importer.AlphaTexImporter();
@@ -87,3 +93,4 @@ exportar('casillas.gp', 'Con dos casillas', 'Trastazo', [CON_CASILLAS]);
 exportar('da-capo.gp', 'Da Capo al Fine', 'Trastazo', [CON_DA_CAPO]);
 exportar('anacrusa.gp', 'Con anacrusa', 'Trastazo', [CON_ANACRUSA]);
 exportar('ligadas.gp', 'Notas ligadas', 'Trastazo', LIGADAS);
+exportar('swing.gp', 'Con swing', 'Trastazo', CON_SWING);

@@ -14,8 +14,8 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.1 exige que la pru
 
 ## 2. Tiempo
 
-- [ ] 2.1 De notas a segundos, con 1 ms de error máximo: canción con tres tempos, trozo repetido, casillas, salto, cambio de tempo dentro de una repetición y duración de una nota larga y de una ligada.
-- [ ] 2.2 De segundo a compás escrito: compases 4, 1 y 5 en los segundos 7, 9 y 17 de `repeticiones.gp`.
+- [x] 2.1 De notas a segundos, con 1 ms de error máximo: canción con tres tempos, trozo repetido, casillas, salto, cambio de tempo dentro de una repetición y duración de una nota larga y de una ligada.
+- [x] 2.2 De segundo a compás escrito: compases 4, 1 y 5 en los segundos 7, 9 y 17 de `repeticiones.gp`.
 - [x] 2.3 Reproductor con la hora controlada por el test: reproducir, pausar y seguir en el mismo punto, volver al principio y pararse al final.
 
 ## 3. Escena, sin WebGL
