@@ -79,6 +79,55 @@ export function crearEscena(eventos: Evento[], numeroDeCuerdas: number): Escena 
   };
 }
 
+/** Los segundos que faltan para cada límite de compás a la vista. */
+export function limitesALaVista(limites: number[], segundo: number): number[] {
+  return limites.map((limite) => limite - segundo).filter((faltan) => faltan >= 0 && faltan <= SEGUNDOS_VISIBLES);
+}
+
+/** Con cuánta antelación se enciende una cuerda antes de tocarla. */
+const SEGUNDOS_DE_AVISO = 1.5;
+
+/** Las cuerdas que suenan o que se tocan enseguida. */
+export function cuerdasEnUso(notas: NotaVisible[]): Set<number> {
+  return new Set(notas.filter(({ faltan }) => faltan <= SEGUNDOS_DE_AVISO).map(({ cuerda }) => cuerda));
+}
+
+/** Los trastes de una guitarra. */
+export const TRASTES = 24;
+
+/** Uno por dedo. */
+const TRASTES_DE_LA_MANO = 4;
+
+export interface ZonaDeLaMano {
+  desde: number;
+  hasta: number;
+}
+
+/** Los trastes que se alcanzan sin mover la mano para tocar lo más próximo, o null si no hay nada que pisar. */
+export function zonaDeLaMano(notas: NotaVisible[]): ZonaDeLaMano | null {
+  const proximo = notas.find(({ faltan, alAire }) => faltan > 0 && !alAire)?.faltan ?? Infinity;
+  // Una nota que se mantiene mientras se tocan otras, como un bajo bajo una melodía, no dice dónde está la mano.
+  const todas = notas.filter(({ alAire, faltan, estela }) => !alAire && (faltan > 0 || estela <= proximo + 1e-6));
+  // La mano está en lo último que se ha tocado. Si no suena nada, en lo próximo.
+  const ultimoAtaque = todas.filter(({ faltan }) => faltan <= 0).at(-1)?.faltan;
+  const pisadas = ultimoAtaque === undefined ? todas : todas.filter(({ faltan }) => faltan >= ultimoAtaque);
+  const primera = pisadas[0];
+  if (!primera) return null;
+
+  let desde = primera.traste;
+  let hasta = primera.traste;
+  for (const { traste, grupo } of pisadas) {
+    const abajo = Math.min(desde, traste);
+    const arriba = Math.max(hasta, traste);
+    const esDelPrimerAcorde = grupo !== null && grupo === primera.grupo;
+    if (arriba - abajo >= TRASTES_DE_LA_MANO && !esDelPrimerAcorde) break;
+    desde = abajo;
+    hasta = arriba;
+  }
+  hasta = Math.min(Math.max(hasta, desde + TRASTES_DE_LA_MANO - 1), Math.max(hasta, TRASTES));
+  return { desde: Math.min(desde, hasta - TRASTES_DE_LA_MANO + 1), hasta };
+}
+
 /** De Mi grave a Mi agudo en una guitarra de 6. El último es el de la cuerda grave añadida. */
 const COLORES = ['#ff4d4d', '#ffd92e', '#3d8bff', '#ff9230', '#46d957', '#b566ff', '#5cf2f2'];
 

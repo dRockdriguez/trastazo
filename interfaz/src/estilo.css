@@ -1,11 +1,13 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
 }
 
 body {
   margin: 0;
+  background: #0a121b;
+  color: #e8f1f8;
 }
 
 /* El contenido va en la columna central; la autopista ocupa las tres. */
@@ -126,7 +128,7 @@ h2 {
   height: min(56vh, 40rem);
   min-height: 18rem;
   overflow: hidden;
-  background: #0b0e17;
+  background: #10283a;
 }
 
 /* Fuera del flujo, para que su tamaño no impida encoger la ventana. */
@@ -138,7 +140,7 @@ h2 {
 .aviso-de-vista {
   margin: 0;
   padding: 4rem 1rem;
-  background: #0b0e17;
+  background: #10283a;
   color: #fff;
   text-align: center;
 }
@@ -159,4 +161,44 @@ h2 {
 
 .controles p {
   font-variant-numeric: tabular-nums;
+}
+
+.minimapa {
+  position: relative;
+  height: 3.5rem;
+  padding: 0.5rem 0;
+  background: #0a1a29;
+}
+
+.minimapa[hidden] {
+  display: none;
+}
+
+.minimapa svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.minimapa rect {
+  fill: #b43cf0;
+}
+
+.minimapa .pasado {
+  fill: #4b2a63;
+}
+
+.minimapa .actual {
+  fill: #ff7bf5;
+}
+
+/* La marca de por dónde va. */
+.minimapa::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: min(var(--avance, 0%), 100% - 2px);
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 8px #8fe6ff;
 }

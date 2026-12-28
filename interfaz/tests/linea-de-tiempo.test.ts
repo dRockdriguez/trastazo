@@ -248,3 +248,13 @@ it('los eventos van en orden aunque un compás tenga más notas de las que caben
 
   expect(inicios).toEqual([...inicios].sort((a, b) => a - b));
 });
+
+describe('Límites de los compases', () => {
+  it('da el inicio de cada compás en el orden en que se toca y el final del último', () => {
+    const linea = crearLineaDeTiempo(
+      partitura(3, { recorrido: [1, 2, 1, 3], tempos: [tempo(1, 0, 120), tempo(3, 0, 60)] }),
+    );
+
+    expect(linea.limitesDeCompas).toEqual([0, 2, 4, 6, 10].map((segundo) => expect.closeTo(segundo, DECIMALES)));
+  });
+});

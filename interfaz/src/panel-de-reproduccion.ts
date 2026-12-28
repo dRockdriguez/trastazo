@@ -1,8 +1,9 @@
 import { SinDibujo3D, type Autopista } from './autopista';
 import { crearElemento } from './elementos';
-import { crearEscena, type Escena } from './escena';
+import { crearEscena, limitesALaVista, type Escena } from './escena';
 import type { Partitura } from './lector';
 import { crearLineaDeTiempo, type LineaDeTiempo } from './linea-de-tiempo';
+import { crearMinimapa } from './minimapa';
 import { crearReproductor, type Reproductor } from './reproductor';
 
 /** Lo que la pantalla necesita del navegador. Los tests ponen el suyo. */
@@ -35,6 +36,7 @@ interface PistaALaVista {
 }
 
 export function crearPanelDeReproduccion(entorno: Entorno): PanelDeReproduccion {
+  const minimapa = crearMinimapa();
   const zonaAutopista = document.createElement('div');
   zonaAutopista.className = 'autopista';
   /** Ocupa el lugar de la autopista cuando no se puede ver. */
@@ -56,7 +58,7 @@ export function crearPanelDeReproduccion(entorno: Entorno): PanelDeReproduccion 
   elemento.className = 'reproduccion';
   elemento.setAttribute('aria-label', 'Reproducción');
   elemento.hidden = true;
-  elemento.append(zonaAutopista, aviso, controles);
+  elemento.append(minimapa.elemento, zonaAutopista, aviso, controles);
 
   let graveArriba = false;
   let cancion: Cancion | null = null;
@@ -81,10 +83,17 @@ export function crearPanelDeReproduccion(entorno: Entorno): PanelDeReproduccion 
     const { partitura, lineaDeTiempo, reproductor } = cancion;
     const segundo = reproductor.segundo();
     cambiarTexto(botonDeMarcha, reproductor.enMarcha() ? 'Pausar' : 'Reproducir');
-    cambiarTexto(compas, `Compás ${lineaDeTiempo.compasEn(segundo)} de ${partitura.compases}`);
+    const textoDelCompas = `Compás ${lineaDeTiempo.compasEn(segundo)} de ${partitura.compases}`;
+    cambiarTexto(compas, textoDelCompas);
     if (!pistaALaVista) return;
+    minimapa.avanzar(segundo, textoDelCompas);
     const { escena, numeroDeCuerdas } = pistaALaVista;
-    autopista?.pintar({ notas: escena.en(segundo, graveArriba), numeroDeCuerdas, graveArriba });
+    autopista?.pintar({
+      notas: escena.en(segundo, graveArriba),
+      limitesDeCompas: limitesALaVista(lineaDeTiempo.limitesDeCompas, segundo),
+      numeroDeCuerdas,
+      graveArriba,
+    });
   });
 
   /** Pone el aviso en lugar de la autopista o, sin texto, deja la autopista a la vista. */
@@ -108,14 +117,17 @@ export function crearPanelDeReproduccion(entorno: Entorno): PanelDeReproduccion 
       if (!cancion) return;
       const { tipo, cuerdas } = cancion.partitura.pistas[indicePista]!;
       elemento.hidden = false;
+      minimapa.elemento.hidden = tipo === 'bateria';
       if (tipo === 'bateria') {
         pistaALaVista = null;
         avisar('La vista de batería aún no existe.');
         return;
       }
 
+      const eventos = cancion.lineaDeTiempo.eventos(indicePista);
+      minimapa.mostrar(cancion.lineaDeTiempo.limitesDeCompas, eventos);
       pistaALaVista = {
-        escena: crearEscena(cancion.lineaDeTiempo.eventos(indicePista), cuerdas.length),
+        escena: crearEscena(eventos, cuerdas.length),
         numeroDeCuerdas: cuerdas.length,
       };
       avisar('');
