@@ -1,0 +1,43 @@
+name: Prototipos
+
+on:
+  pull_request:
+    paths:
+      - prototipos/002-audio-plugin/**
+      - .github/workflows/prototipos.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prototipos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audio-plugin-mac:
+    # Los Mac con Apple Silicon de GitHub no tenían máquinas libres; la app sale universal igualmente.
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: prototipos/002-audio-plugin
+    steps:
+      - uses: actions/checkout@v4
+      # Universal: vale para Mac con Apple Silicon y con Intel.
+      - run: >
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure -V
+      - name: Firmar y comprimir
+        run: |
+          app="build/PruebaAudio_artefacts/Release/Trastazo Prueba Audio.app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist"
+          lipo -archs "$app/Contents/MacOS/Trastazo Prueba Audio"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Trastazo-Prueba-Audio.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Trastazo-Prueba-Audio-mac
+          path: ${{ runner.temp }}/Trastazo-Prueba-Audio.zip
