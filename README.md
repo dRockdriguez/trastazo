@@ -29,4 +29,4 @@ npm install
 npm run dev
 ```
 
-Después se abre en el navegador la dirección que aparece. Los tests se ejecutan con `npm test`.
+Después se abre en el navegador la dirección que aparece. Los tests se ejecutan con `npm test` y el linter con `npm run lint`.
