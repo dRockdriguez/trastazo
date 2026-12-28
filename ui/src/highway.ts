@@ -28,7 +28,7 @@ import {
   handZone,
   type VisibleNote,
 } from './scene';
-import { opacityAt } from './fade';
+import { BAR_LINE_ORDER, opacityAt } from './fade';
 import {
   HORIZON_COLOR,
   createBackdrop,
@@ -269,6 +269,7 @@ export function createHighway(container: HTMLElement): Highway {
     barLines.begin();
     for (const timeLeft of barBoundaries) {
       const barLine = barLines.nextItem();
+      barLine.renderOrder = BAR_LINE_ORDER;
       barLine.position.set(FRETS / 2, 0.01, -timeLeft * UNITS_PER_SECOND);
       barLine.scale.set(FRETS, 0.02, 0.3);
     }

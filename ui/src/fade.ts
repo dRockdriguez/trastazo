@@ -8,6 +8,8 @@ const STEPS = 20;
 
 /** El suelo se pinta antes que las notas, para que se vea a través de las lejanas. */
 export const FLOOR_ORDER = -1000;
+/** Las rayas de compás, encima del suelo y debajo de las notas. */
+export const BAR_LINE_ORDER = FLOOR_ORDER + 1;
 
 /** De 0 a 1. Las notas lejanas se transparentan para no tapar ni distraer de las próximas. */
 export function opacityAt(timeLeft: number): number {

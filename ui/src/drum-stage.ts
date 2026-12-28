@@ -13,7 +13,7 @@ import {
   type PerspectiveCamera,
 } from 'three';
 import { LANES, lanesInUse, type HitShape, type VisibleHit } from './drum-scene';
-import { FLOOR_ORDER, opacityAt } from './fade';
+import { BAR_LINE_ORDER, FLOOR_ORDER, opacityAt } from './fade';
 import { createPool } from './pool';
 import { VISIBLE_SECONDS } from './scene';
 import { createCanvas, createGlow, createLabel, createTexture } from './stage';
@@ -89,7 +89,7 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
   const openCymbals = solidPool(ring);
   const kicks = solidPool(box);
   const pedalLabel = createLabel('P', '#ffffff', '#0b0e17');
-  const pedalMarks = createPool(() => new Mesh(plane, pedalLabel), object);
+  const pedalMarks = createPool(() => new Mesh(plane, pedalLabel.clone()), object);
   const glows = createPool(() => new Mesh(plane, createGlow(noteGlow)), object);
   const hitPools = [drums, cymbals, openCymbals, kicks, pedalMarks, glows];
   const poolFor: Record<HitShape, typeof drums> = {
@@ -133,6 +133,8 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
 
     if (shape === 'pedal') {
       const mark = pedalMarks.nextItem();
+      mark.material.opacity = opacityAt(timeLeft);
+      mark.renderOrder = z + 0.001;
       mark.rotation.x = -Math.PI / 2;
       mark.position.set(x, 0.26, z);
       mark.scale.set(0.85, 1.05, 1);
@@ -146,6 +148,7 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
       barLines.begin();
       for (const timeLeft of barBoundaries) {
         const barLine = barLines.nextItem();
+        barLine.renderOrder = BAR_LINE_ORDER;
         barLine.position.set(0, 0.01, -timeLeft * unitsPerSecond);
         barLine.scale.set(ROAD_WIDTH, 0.02, 0.3);
       }
