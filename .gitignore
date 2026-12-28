@@ -10,4 +10,5 @@ __pycache__/
 *.m4a
 *.mid
 node_modules/
+build/
 ui/dist/
