@@ -76,7 +76,7 @@ El orden de las cuerdas vive fuera de la partitura abierta, así que no cambia a
 
 No hay un límite en esta spec. Se mide en el navegador en la tarea 4.4 y el resultado se anota aquí. El objetivo del diseño técnico, 60 por segundo dentro de JUCE, queda para esa prueba.
 
-Medido el 28 de diciembre de 2026 con `demostracion.gp`, en Chromium sin tarjeta gráfica (dibuja el procesador) y a 1280 × 900: 60 por segundo, el máximo de la pantalla.
+Medido el 28 de diciembre de 2026 con `demostracion.gp`, en Chromium sin tarjeta gráfica (dibuja el procesador) y a 1280 × 900: 60 por segundo, el máximo de la pantalla. Con el escenario, los halos y el carril añadidos después de la prueba de David, unas 20 en las mismas condiciones. Falta medirlo con tarjeta gráfica.
 
 ## Risks / Trade-offs
 

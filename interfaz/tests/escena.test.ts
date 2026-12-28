@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crearEscena, SEGUNDOS_VISIBLES } from '../src/escena';
+import { crearEscena, cuerdasEnUso, SEGUNDOS_VISIBLES, zonaDeLaMano, type NotaVisible } from '../src/escena';
 
 const GRAVE_ABAJO = false;
 const GRAVE_ARRIBA = true;
@@ -167,5 +167,59 @@ describe('Acordes', () => {
     const eventos = [nota({ inicio: 2, cuerda: 2 }), nota({ inicio: segunda, cuerda: 3 })];
 
     expect(ver(eventos, 1.5).map(({ grupo }) => grupo)).toEqual([null, null]);
+  });
+});
+
+describe('Qué se ilumina', () => {
+  type DatosDeNota = { faltan: number; cuerda?: number; traste?: number; grupo?: number };
+  const visibles = (...notas: DatosDeNota[]): NotaVisible[] =>
+    notas.map(({ faltan, cuerda = 1, traste = 5, grupo = null }) => ({
+      faltan,
+      cuerda,
+      traste,
+      grupo,
+      estela: 0,
+      altura: cuerda - 1,
+      color: '#ffffff',
+      texto: String(traste),
+      alAire: traste === 0,
+    }));
+
+  it('las cuerdas en uso son las que suenan o se tocan en el próximo segundo y medio', () => {
+    const notas = visibles(
+      { faltan: -0.5, cuerda: 1 },
+      { faltan: 0, cuerda: 2 },
+      { faltan: 1.5, cuerda: 5 },
+      { faltan: 1.6, cuerda: 6 },
+    );
+    expect(cuerdasEnUso(notas)).toEqual(new Set([1, 2, 5]));
+    expect(cuerdasEnUso([])).toEqual(new Set());
+  });
+
+  it.each([
+    { caso: 'una nota suelta abre cuatro trastes', notas: visibles({ faltan: 1, traste: 5 }), zona: [5, 8] },
+    {
+      caso: 'reúne las notas seguidas que caben en cuatro trastes',
+      notas: visibles({ faltan: 0, traste: 7 }, { faltan: 1, traste: 5 }, { faltan: 2, traste: 8 }),
+      zona: [5, 8],
+    },
+    {
+      caso: 'no cuenta con las que aún obligan a mover la mano',
+      notas: visibles({ faltan: 0, traste: 3 }, { faltan: 1, traste: 12 }, { faltan: 2, traste: 1 }),
+      zona: [3, 6],
+    },
+    {
+      caso: 'un acorde más ancho cabe entero',
+      notas: visibles({ faltan: 0, traste: 2, grupo: 0 }, { faltan: 0, traste: 7, grupo: 0 }),
+      zona: [2, 7],
+    },
+    { caso: 'las cuerdas al aire no cuentan', notas: visibles({ faltan: 0, traste: 0 }, { faltan: 1, traste: 9 }), zona: [9, 12] },
+    { caso: 'no se sale del mástil', notas: visibles({ faltan: 0, traste: 24 }), zona: [21, 24] },
+  ])('zona de la mano: $caso', ({ notas, zona }) => {
+    expect(zonaDeLaMano(notas)).toEqual({ desde: zona[0], hasta: zona[1] });
+  });
+
+  it('sin notas pisadas no hay zona de la mano', () => {
+    expect(zonaDeLaMano(visibles({ faltan: 0, traste: 0 }))).toBeNull();
   });
 });

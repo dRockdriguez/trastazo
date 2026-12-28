@@ -1,6 +1,6 @@
 import { SinDibujo3D, type Autopista } from './autopista';
 import { crearElemento } from './elementos';
-import { crearEscena, type Escena } from './escena';
+import { crearEscena, limitesALaVista, type Escena } from './escena';
 import type { Partitura } from './lector';
 import { crearLineaDeTiempo, type LineaDeTiempo } from './linea-de-tiempo';
 import { crearReproductor, type Reproductor } from './reproductor';
@@ -84,7 +84,12 @@ export function crearPanelDeReproduccion(entorno: Entorno): PanelDeReproduccion 
     cambiarTexto(compas, `Compás ${lineaDeTiempo.compasEn(segundo)} de ${partitura.compases}`);
     if (!pistaALaVista) return;
     const { escena, numeroDeCuerdas } = pistaALaVista;
-    autopista?.pintar({ notas: escena.en(segundo, graveArriba), numeroDeCuerdas, graveArriba });
+    autopista?.pintar({
+      notas: escena.en(segundo, graveArriba),
+      limitesDeCompas: limitesALaVista(lineaDeTiempo.limitesDeCompas, segundo),
+      numeroDeCuerdas,
+      graveArriba,
+    });
   });
 
   /** Pone el aviso en lugar de la autopista o, sin texto, deja la autopista a la vista. */

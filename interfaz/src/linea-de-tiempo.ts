@@ -17,6 +17,8 @@ export interface LineaDeTiempo {
   duracion: number;
   /** Notas de una pista en el orden en que se tocan. `pista` es su índice en la partitura. */
   eventos(pista: number): Evento[];
+  /** Segundos en los que empieza cada compás, en el orden en que se tocan, y al final el fin del último. */
+  limitesDeCompas: number[];
   /** Número del compás escrito que suena en ese segundo. */
   compasEn(segundo: number): number;
 }
@@ -35,7 +37,7 @@ export function crearLineaDeTiempo(partitura: Partitura): LineaDeTiempo {
   /** Compases en el orden en que se tocan, con el segundo de la canción en el que empiezan. */
   const vueltas: { compas: number; inicio: number }[] = [];
   // Si la canción empieza con una nota de adorno, el primer compás espera a que suene.
-  let duracion = -segundosEscritos(Math.min(0, ...adornosIniciales(partitura)));
+  let duracion = 0 - segundosEscritos(Math.min(0, ...adornosIniciales(partitura)));
   for (const compas of partitura.recorrido) {
     vueltas.push({ compas, inicio: duracion });
     const principio = negrasDeCompases[compas - 1]!;
@@ -44,6 +46,7 @@ export function crearLineaDeTiempo(partitura: Partitura): LineaDeTiempo {
 
   return {
     duracion,
+    limitesDeCompas: [...vueltas.map(({ inicio }) => inicio), duracion],
     eventos(pista) {
       const notasPorCompas = partitura.duraciones.map((): Nota[] => []);
       for (const nota of partitura.pistas[pista]!.notas) notasPorCompas[nota.compas - 1]!.push(nota);

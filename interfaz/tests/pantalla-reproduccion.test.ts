@@ -434,3 +434,16 @@ describe('4.5 Avisos en el lugar de la autopista', () => {
     expect(datos).toContain('Mi La Re Sol Si Mi');
   });
 });
+
+it('las rayas de compás se acercan con las notas, también al repetir', async () => {
+  await abrirRepeticiones();
+  elegir('Guitarra');
+  pulsar('Reproducir');
+  expect(vista().limitesDeCompas).toEqual([0, 2]);
+
+  pasan(7);
+  expect(vista().limitesDeCompas).toEqual([1, 3].map((faltan) => expect.closeTo(faltan, 3)));
+
+  pasan(16);
+  expect(vista().limitesDeCompas).toEqual([expect.closeTo(1, 3)]);
+});

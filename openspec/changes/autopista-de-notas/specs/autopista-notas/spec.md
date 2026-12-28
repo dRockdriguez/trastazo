@@ -88,6 +88,30 @@ Las notas largas SHALL dejar una estela que dure lo mismo que la nota. Una nota 
 - **WHEN** se reproduce ese trozo
 - **THEN** aparece una sola nota, con una estela que termina en el segundo 3,000
 
+### Requirement: Cuerdas en uso
+La autopista SHALL mostrar brillantes las cuerdas que suenan o que se tocan en el próximo segundo y medio, y casi transparentes las demás.
+
+#### Scenario: Cuerda que se toca enseguida
+- **GIVEN** una pista cuya próxima nota va en la cuerda 5 y llega dentro de 1 segundo
+- **WHEN** David mira la autopista
+- **THEN** la cuerda 5 brilla y las demás se ven casi transparentes
+
+### Requirement: Zona de la mano
+La autopista SHALL iluminar los trastes que se alcanzan sin mover la mano para tocar lo más próximo: cuatro, o más si un acorde los necesita.
+
+#### Scenario: Nota suelta
+- **GIVEN** una pista cuya próxima nota va en el traste 5
+- **WHEN** David mira la autopista
+- **THEN** se iluminan los trastes 5 a 8
+
+### Requirement: Límites de los compases
+La autopista SHALL marcar con una raya el inicio de cada compás y el final del último, y las rayas SHALL acercarse con las notas.
+
+#### Scenario: Compases en una repetición
+- **GIVEN** una canción a 120 en 4/4 que repite los compases 1 a 4
+- **WHEN** la canción está en el segundo 7
+- **THEN** se ve una raya a 1 segundo, donde vuelve a empezar el compás 1, y otra a 3 segundos
+
 ### Requirement: Acordes
 Las notas de un acorde SHALL llegar juntas a la línea y verse como un grupo.
 
