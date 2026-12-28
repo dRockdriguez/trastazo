@@ -1,6 +1,7 @@
 import { expect, vi } from 'vitest';
 import type { DrumsView, Highway, StringsView, View } from '../src/highway';
 import { createScreen } from '../src/screen';
+import type { SoundBridge, SoundCommand, SoundState } from '../src/sound-bridge';
 import { readTestScore } from './helpers';
 
 // Cada archivo de test simula '../src/highway', porque el módulo real carga Three.js.
@@ -45,14 +46,57 @@ export function startAppInBrowser(): void {
   createScreen(root);
 }
 
-export function startApp(createHighway: (container: HTMLElement) => Highway = createFakeHighway): void {
+/** `sound` es el puente con la app de escritorio. Sin él, la página está en el navegador. */
+export function startApp(
+  createHighway: (container: HTMLElement) => Highway = createFakeHighway,
+  sound: SoundBridge | null = null,
+): void {
   prepareRoot();
   createScreen(root, {
     now: () => clock,
     onEachFrame: (draw) => frameCallbacks.push(draw),
     createHighway,
-    sound: null,
+    sound,
   });
+}
+
+/** Lo que haría la app de escritorio al otro lado del puente. */
+export interface FakeDesktopApp {
+  bridge: SoundBridge;
+  /** Las órdenes que ha mandado la página, sin las medidas de imágenes. */
+  commands(): SoundCommand[];
+  frameReports(): Extract<SoundCommand, { type: 'reportFrames' }>[];
+  stateSubscriptions(): number;
+  /** Manda el estado completo: el anterior con estos cambios. */
+  sendState(changes?: Partial<SoundState>): void;
+  sendInputLevel(peak: number): void;
+}
+
+export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
+  const stateListeners: ((state: SoundState) => void)[] = [];
+  const levelListeners: ((peak: number) => void)[] = [];
+  const sent: SoundCommand[] = [];
+  let current = initialState;
+  return {
+    bridge: {
+      onState: (listener) => void stateListeners.push(listener),
+      onInputLevel: (listener) => void levelListeners.push(listener),
+      send: (command) => void sent.push(command),
+    },
+    commands: () => sent.filter(({ type }) => type !== 'reportFrames'),
+    frameReports: () => sent.filter((command) => command.type === 'reportFrames'),
+    stateSubscriptions: () => stateListeners.length,
+    sendState(changes = {}) {
+      current = { ...current, ...changes };
+      // Cada mensaje llega como un objeto nuevo.
+      for (const listener of stateListeners) listener(structuredClone(current));
+      frame();
+    },
+    sendInputLevel(peak) {
+      for (const listener of levelListeners) listener(peak);
+      frame();
+    },
+  };
 }
 
 export function frame(): void {
