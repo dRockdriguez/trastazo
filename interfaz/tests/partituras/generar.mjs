@@ -22,6 +22,16 @@ const BAJO = `\\track "Bajo" "Bj" \\staff{tabs} \\tuning (G2 D2 A1 E1) \\instrum
 const BATERIA = `\\track "Batería" "Bat" \\instrument percussion \\articulation defaults ${compases('"Kick (hit)"')}`;
 const VOZ = `\\track "Voz" "Voz" \\staff{score} \\instrument 52 ${compases('C4')}`;
 const TECLADO = `\\track "Teclado" "Tec" \\staff{score} \\instrument 4 ${compases('C4')}`;
+// Los números de instrumento van desde 0: 105 es el banjo y 32 el contrabajo.
+const CONGAS = `\\track "Congas" "Con" \\instrument percussion \\articulation defaults ${compases('"Conga low (hit)"')}`;
+const BANJO = `\\track "Banjo" "Ban" \\staff{tabs} \\tuning (D4 B3 G3 D3 G4) \\instrument 105 ${compases('0.1')}`;
+const CONTRABAJO = `\\track "Contrabajo" "Cb" \\staff{tabs} \\tuning (G2 D2 A1 E1) \\instrument 32 ${compases('0.1')}`;
+
+const conRepeticion = Array.from({ length: COMPASES }, (_, i) => {
+  const marca = i === 0 ? '\\ro ' : i === 3 ? '\\rc 2 ' : '';
+  return `${marca}${compas('0.1')}`;
+}).join('| ');
+const GUITARRA_CON_REPETICION = `\\track "Guitarra" "Gtr" \\staff{tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\instrument 29 ${conRepeticion}`;
 
 function exportar(archivo, titulo, artista, pistas) {
   const ajustes = new alphaTab.Settings();
@@ -33,4 +43,7 @@ function exportar(archivo, titulo, artista, pistas) {
 }
 
 exportar('quinteto.gp', 'Ejercicio de prueba', 'Trastazo', [GUITARRA, BAJO, BATERIA, VOZ, TECLADO]);
+exportar('sin-titulo.gp', '', '', [GUITARRA]);
+exportar('parecidos.gp', 'Instrumentos parecidos', 'Trastazo', [CONGAS, BANJO, CONTRABAJO]);
+exportar('repeticiones.gp', 'Con repeticiones', 'Trastazo', [GUITARRA_CON_REPETICION]);
 exportar('sin-pistas-tocables.gp', 'Solo voz y teclado', 'Trastazo', [VOZ, TECLADO]);

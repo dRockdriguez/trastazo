@@ -17,3 +17,15 @@ describe('Mostrar los datos de la partitura', () => {
     ]);
   });
 });
+
+describe('Conservar los cambios de tempo', () => {
+  it('Canción con tres tempos: conserva 120, 90 y 140, cada uno en su posición original', () => {
+    const partitura = leerPartitura(leerPartituraDePrueba('quinteto.gp'));
+
+    expect(partitura.tempos).toEqual([
+      { compas: 1, posicion: 0, pulsosPorMinuto: 120 },
+      { compas: 3, posicion: 0, pulsosPorMinuto: 90 },
+      { compas: 5, posicion: 0.5, pulsosPorMinuto: 140 },
+    ]);
+  });
+});

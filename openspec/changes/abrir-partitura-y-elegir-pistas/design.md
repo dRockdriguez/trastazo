@@ -35,7 +35,7 @@ alphaTab (MPL-2.0) lee los cinco formatos; escribir un lector propio sería much
 
 ### Tipo de instrumento
 
-Se usa el sonido MIDI de la pista: guitarras (programas 25 a 32, contando desde 1), bajos (33 a 40) y percusión. Todo lo demás no se puede tocar. El nombre de la pista no sirve, porque cada autor escribe lo que quiere.
+Se usa el sonido MIDI de la pista: guitarras (programas 25 a 32, contando desde 1), bajos (34 a 40) y percusión. El 33 es el contrabajo, que no se puede elegir. alphaTab numera los programas desde 0. Todo lo demás no se puede tocar. El nombre de la pista no sirve, porque cada autor escribe lo que quiere.
 
 ### Tempo
 
@@ -60,12 +60,3 @@ Si un formato no se puede generar, no se sube un archivo ajeno ni se da el forma
 - [alphaTab puede leer un archivo cortado sin dar error] → Se prueba con archivos cortados por varios puntos y el lector rechaza resultados sin pistas o sin compases.
 - [Una voz puede llevar un sonido MIDI de guitarra y aparecer como guitarra] → Se acepta; el archivo no siempre da un dato mejor.
 - [Un formato puede quedarse sin archivo de prueba propio] → Se comprueba pronto si hay vía y, si no, se decide con David.
-
-## Open Questions
-
-Decisiones de producto que David no ha tomado. La spec no las resuelve y hay que cerrarlas antes de la tarea que se indica:
-
-- Al abrir, ¿hay ya una pista elegida para tocar? (3.2)
-- ¿Qué se ve si el archivo no tiene título o artista? (2.1)
-- ¿Cuentan como guitarra o batería los instrumentos parecidos, como banjo o congas? (2.2)
-- En canciones con repeticiones, ¿se cuentan los compases escritos o los que se tocan? (3.3)
