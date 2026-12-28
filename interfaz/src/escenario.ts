@@ -12,7 +12,7 @@ import {
 import { TRASTES, type ZonaDeLaMano } from './escena';
 
 /** El color al que se funden el suelo y las notas a lo lejos. */
-export const COLOR_DEL_HORIZONTE = 0x1a4259;
+export const COLOR_DEL_HORIZONTE = 0x0f2635;
 
 const TRASTES_MARCADOS = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
 const APAGADO = 0;
@@ -104,14 +104,16 @@ export function crearFondo(): CanvasTexture {
   const { lienzo, pincel } = crearLienzo(ancho, alto);
 
   const cielo = pincel.createLinearGradient(0, 0, 0, alto);
-  cielo.addColorStop(0, '#0a1a29');
-  cielo.addColorStop(0.36, '#1d4a66');
-  cielo.addColorStop(0.55, '#123044');
+  cielo.addColorStop(0, '#07111b');
+  cielo.addColorStop(0.36, '#102b3c');
+  cielo.addColorStop(0.55, '#0b1d2a');
   cielo.addColorStop(1, '#05080e');
   pincel.fillStyle = cielo;
   pincel.fillRect(0, 0, ancho, alto);
 
   pincel.globalCompositeOperation = 'lighter';
+  // Los adornos se quedan atrás: lo que tiene que llamar la atención son las notas.
+  pincel.globalAlpha = 0.3;
   const FOCOS = [
     { x: 0.05, y: 0.16, radio: 60, color: '80, 200, 255' },
     { x: 0.14, y: 0.24, radio: 46, color: '80, 200, 255' },

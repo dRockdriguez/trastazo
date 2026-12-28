@@ -128,7 +128,7 @@ h2 {
   height: min(56vh, 40rem);
   min-height: 18rem;
   overflow: hidden;
-  background: #10283a;
+  background: #0b1d2a;
 }
 
 /* Fuera del flujo, para que su tamaño no impida encoger la ventana. */
@@ -140,7 +140,7 @@ h2 {
 .aviso-de-vista {
   margin: 0;
   padding: 4rem 1rem;
-  background: #10283a;
+  background: #0b1d2a;
   color: #fff;
   text-align: center;
 }
@@ -167,7 +167,7 @@ h2 {
   position: relative;
   height: 3.5rem;
   padding: 0.5rem 0;
-  background: #0a1a29;
+  background: #07111b;
 }
 
 .minimapa[hidden] {
@@ -176,6 +176,7 @@ h2 {
 
 .minimapa svg {
   display: block;
+  opacity: 0.4;
   width: 100%;
   height: 100%;
 }
@@ -200,5 +201,5 @@ h2 {
   left: min(var(--avance, 0%), 100% - 2px);
   width: 2px;
   background: #fff;
-  box-shadow: 0 0 8px #8fe6ff;
+  opacity: 0.7;
 }
