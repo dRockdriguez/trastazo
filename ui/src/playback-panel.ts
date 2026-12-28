@@ -11,8 +11,12 @@ import type { SoundBridge } from './sound-bridge';
 
 /** Lo que la pantalla necesita del navegador. Los tests ponen el suyo. */
 export interface Environment {
-  /** Hora en segundos, desde cualquier origen. */
+  /** Hora de la canción en segundos, desde cualquier origen. En la app, la del audio que se oye. */
   now(): number;
+  /** Segundos que tarda en tomar efecto una orden. 0 en el navegador. */
+  lead(): number;
+  /** Hora de la página en segundos, sin las correcciones de `now`. */
+  frameNow(): number;
   /** Llama a `draw` en cada fotograma, sin parar. */
   onEachFrame(draw: () => void): void;
   createHighway(container: HTMLElement): Highway;

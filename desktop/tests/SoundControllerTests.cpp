@@ -19,6 +19,7 @@ public:
         testAnswers();
         testVolumeAndPanel();
         testLevel();
+        testAudioClock();
         testMeasurements();
     }
 
@@ -176,6 +177,48 @@ private:
             tick (mac);
             expectEquals (static_cast<int> (mac.levels.size()), 1, "Sigue mandando el nivel");
         }
+    }
+
+    void testAudioClock()
+    {
+        beginTest (utf8 ("El reloj se manda en cada tick, con y sin aparato, sin mandar el estado"));
+        {
+            FakeMac mac (*this);
+            mac.openApp();
+            mac.sent.clear();
+            mac.audioClock = 20.0;
+            expectClock (mac, 20.0, 0.0, false);
+            mac.audioClock = 20.06;
+            expectClock (mac, 20.06, 0.0, false);
+            expect (mac.sent.empty(), "El reloj provoca un estado");
+
+            // 441 muestras de latencia y un bloque de 64, a 44100 Hz.
+            const auto lead = 0.010 + 64.0 / 44100.0 + 0.030;
+            mac.chooseUsb();
+            mac.playBlock ({ 0.8f });
+            expectClock (mac, 20.06, lead, true);
+            mac.audioClock = 20.061;
+            expectClock (mac, 20.061, lead, true);
+
+            mac.devices.unplugInput (usb);
+            mac.devices.unplugOutput (usb);
+            mac.devices.changed();
+            mac.audioClock = 30.061;
+            expectClock (mac, 30.061, 0.0, false);
+        }
+    }
+
+    void expectClock (FakeMac& mac, double seconds, double lead, bool running)
+    {
+        mac.clocks.clear();
+        tick (mac);
+        expectEquals (static_cast<int> (mac.clocks.size()), 1, "Relojes por tick");
+        if (mac.clocks.empty())
+            return;
+
+        expectWithinAbsoluteError (mac.clocks.back().seconds, seconds, 1.0e-6);
+        expectWithinAbsoluteError (mac.clocks.back().lead, lead, 1.0e-6);
+        expect (mac.clocks.back().running == running, "El reloj no dice bien si hay una salida abierta");
     }
 
     void testMeasurements()

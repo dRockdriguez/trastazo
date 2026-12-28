@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include "FakeAudioDevice.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -244,32 +245,6 @@ struct PluginUnderTest
 
 PluginUnderTest halfPlugin() { return { Layouts::stereoOnly, 0.5f, 0.5f }; }
 
-class FakeDevice final : public juce::AudioIODevice
-{
-public:
-    FakeDevice() : juce::AudioIODevice ("Falsa", "Falsa") {}
-
-    juce::StringArray getOutputChannelNames() override { return { "1", "2" }; }
-    juce::StringArray getInputChannelNames() override { return { "1" }; }
-    juce::Array<double> getAvailableSampleRates() override { return { 44100.0 }; }
-    juce::Array<int> getAvailableBufferSizes() override { return { 128 }; }
-    int getDefaultBufferSize() override { return 128; }
-    juce::String open (const juce::BigInteger&, const juce::BigInteger&, double, int) override { return {}; }
-    void close() override {}
-    bool isOpen() override { return true; }
-    void start (juce::AudioIODeviceCallback*) override {}
-    void stop() override {}
-    bool isPlaying() override { return true; }
-    juce::String getLastError() override { return {}; }
-    int getCurrentBufferSizeSamples() override { return 128; }
-    double getCurrentSampleRate() override { return 44100.0; }
-    int getCurrentBitDepth() override { return 24; }
-    juce::BigInteger getActiveOutputChannels() const override { return 3; }
-    juce::BigInteger getActiveInputChannels() const override { return 1; }
-    int getOutputLatencyInSamples() override { return 0; }
-    int getInputLatencyInSamples() override { return 0; }
-};
-
 class AudioEngineTests final : public juce::UnitTest
 {
 public:
@@ -280,6 +255,7 @@ public:
         testWithoutPlugin();
         testWithPlugin();
         testLateBlocks();
+        testClock();
         testMemory();
     }
 
@@ -577,7 +553,7 @@ private:
             AudioEngine engine;
             auto half = halfPlugin();
             expect (engine.setPlugin (std::move (half.plugin)));
-            FakeDevice device;
+            fakes::FakeAudioDevice device;
             engine.audioDeviceAboutToStart (&device);
             expectPrepared (*half.log, half.pointer, 44100.0, 128);
 
@@ -677,6 +653,54 @@ private:
             cost = 0.0012;
             processBlock (engine, Channels { constant (0.8f, 32) }, 32);
             expectEquals (engine.lateBlocks(), 1);
+        }
+    }
+
+    void testClock()
+    {
+        beginTest (utf8 ("El reloj se abre con los datos de la interfaz y se cierra al pararse, sin saltar"));
+        {
+            double now = 100.0;
+            AudioEngine engine ([&now] { return now; });
+            expect (! engine.clockState().running);
+
+            fakes::FakeAudioDevice device (48000.0, 64, 960);
+            engine.audioDeviceAboutToStart (&device);
+            expect (engine.clockState().running);
+            expectWithinAbsoluteError (engine.clockState().lead, 0.020 + 64.0 / 48000.0 + 0.030, 1.0e-6);
+            processBlock (engine, 0.8f);
+            expectWithinAbsoluteError (engine.clockState().seconds, 100.0, 1.0e-6);
+
+            engine.audioDeviceStopped();
+            now = 110.0;
+            expect (! engine.clockState().running);
+            expectEquals (engine.clockState().lead, 0.0);
+            expectWithinAbsoluteError (engine.clockState().seconds, 110.0, 1.0e-6);
+        }
+
+        beginTest (utf8 ("El reloj avanza también con bloques en silencio, sin reservar memoria"));
+        {
+            double now = 100.0;
+            AudioEngine engine ([&now] { return now; });
+            fakes::FakeAudioDevice device (48000.0, 64, 960);
+            engine.audioDeviceAboutToStart (&device);
+
+            // El sistema no se mueve: solo cuentan las muestras de los bloques anteriores al último.
+            int samples = 0;
+            const auto expectBlock = [&] (const Channels& input, int size, const juce::String& when)
+            {
+                expectSilence (processBlock (engine, input, size));
+                const auto operations = memoryOperations;
+                expectEquals (operations, 0, when);
+                expectWithinAbsoluteError (engine.clockState().seconds, 100.0 + samples / 48000.0, 1.0e-6, when);
+                samples += size;
+            };
+
+            expectBlock (Channels { constant (0.8f) }, 64, "guitarra apagada");
+            expectBlock (Channels {}, 64, "sin entrada");
+            expectBlock (Channels { constant (0.8f, 65) }, 65, "bloque mayor que el preparado");
+            expectBlock (Channels { constant (0.8f, 32) }, 32, "bloque menor");
+            expectBlock (Channels { constant (0.8f) }, 64, "al final");
         }
     }
 

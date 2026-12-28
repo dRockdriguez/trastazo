@@ -29,6 +29,7 @@ SoundController::~SoundController()
 {
     onState = nullptr;
     onInputLevel = nullptr;
+    onAudioClock = nullptr;
     setGuitarOn (false);
     plugins.shutDown();
     devices.shutDown();
@@ -134,6 +135,9 @@ bool SoundController::apply (const SetTrackEnabled&) { return false; }
 
 void SoundController::tick()
 {
+    if (onAudioClock)
+        onAudioClock (engine.clockState());
+
     // Al cerrarse la entrada se manda un último 0.
     const auto isOpen = devices.isOpen();
     const auto peak = engine.takeInputPeak();

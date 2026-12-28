@@ -1,5 +1,7 @@
 #pragma once
 
+#include "AudioClock.h"
+
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include <atomic>
@@ -40,11 +42,13 @@ public:
     int lateBlocks() const { return lateBlockCount; }
     void resetLateBlocks() { lateBlockCount = 0; }
 
+    AudioClockState clockState() const { return audioClock.state(); }
+
     void audioDeviceIOCallbackWithContext (const float* const* inputs, int numInputs,
                                            float* const* outputs, int numOutputs, int numSamples,
                                            const juce::AudioIODeviceCallbackContext&) override;
     void audioDeviceAboutToStart (juce::AudioIODevice* device) override;
-    void audioDeviceStopped() override {}
+    void audioDeviceStopped() override { audioClock.close(); }
 
 private:
     struct Plugin;
@@ -54,6 +58,7 @@ private:
     void render (const float* guitar, float* const* outputs, int numOutputs, int numSamples);
 
     const std::function<double()> clock;
+    AudioClock audioClock;
     std::atomic<bool> listening { false };
     std::atomic<float> volume { 0.5f };
     std::atomic<float> inputPeak { 0.0f };

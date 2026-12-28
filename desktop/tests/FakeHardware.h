@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioEngine.h"
+#include "FakeAudioDevice.h"
 #include "Hardware.h"
 #include "SettingsStore.h"
 #include "SoundController.h"
@@ -54,11 +55,18 @@ public:
         stopped = false;
         xRuns = 0;
         block = chooseBlockSize (supportedBlocks);
-        engine->prepare (44100.0, block);
+        FakeAudioDevice device (44100.0, block, outputLatency);
+        engine->audioDeviceAboutToStart (&device);
         return std::nullopt;
     }
 
-    void close() override { current.reset(); xRuns = 0; }
+    void close() override
+    {
+        if (current.has_value())
+            engine->audioDeviceStopped();
+        current.reset();
+        xRuns = 0;
+    }
     bool isRunning() const override { return current.has_value() && ! stopped; }
     int xRunCount() const override { return xRuns; }
 
@@ -75,6 +83,7 @@ public:
     std::vector<OpenedDevices> attempts;
     std::optional<OpenedDevices> current;
     int block = 64;
+    int outputLatency = 441;
     int xRuns = 0;
     /** El aparato sigue conectado, pero ha dejado de funcionar. */
     bool stopped = false;
@@ -340,12 +349,14 @@ public:
         closeApp();
         sent.clear();
         levels.clear();
+        clocks.clear();
         engine = std::make_unique<AudioEngine> ([this] { return audioClock += audioCost; });
         devices.engine = engine.get();
         controller = std::make_unique<SoundController> (SoundController::Dependencies {
             devices, plugins, permission, store, *engine, [this] { return now; } });
         controller->onState = [this] (const SoundState& state) { sent.push_back (state); };
         controller->onInputLevel = [this] (float peak) { levels.push_back (peak); };
+        controller->onAudioClock = [this] (const AudioClockState& clock) { clocks.push_back (clock); };
         controller->start();
         send (Ready {});
     }
@@ -477,11 +488,14 @@ public:
     double now = 1000.0;
     /** Lo que avanza el reloj del motor cada vez que lo mira: lo que tarda un bloque. */
     double audioCost = 0.0;
+    /** La hora que ve el motor. */
+    double audioClock = 0.0;
 
     std::unique_ptr<AudioEngine> engine;
     std::unique_ptr<SoundController> controller;
     std::vector<SoundState> sent;
     std::vector<float> levels;
+    std::vector<AudioClockState> clocks;
 
 private:
     juce::String idOf (const std::vector<Option>& options, const juce::String& name)
@@ -493,7 +507,5 @@ private:
         test.expect (false, utf8 ("No está en la lista: ") + name);
         return {};
     }
-
-    double audioClock = 0.0;
 };
 }

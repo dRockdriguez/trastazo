@@ -32,11 +32,12 @@ public:
     /** Se ponen antes de `start`. */
     std::function<void (const SoundState&)> onState;
     std::function<void (float peak)> onInputLevel;
+    std::function<void (const AudioClockState&)> onAudioClock;
 
     /** Abre lo que se guardó la última vez. */
     void start();
     void handle (const SoundCommand&);
-    /** Se llama cada 60 ms: manda el nivel y hace los guardados que estaban en espera. */
+    /** Se llama cada 60 ms: manda el reloj y el nivel, y hace los guardados que estaban en espera. */
     void tick();
 
     SoundState state() const;

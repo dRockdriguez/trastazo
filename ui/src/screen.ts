@@ -5,12 +5,18 @@ import { createPlaybackPanel, type Environment } from './playback-panel';
 import { createPreparation } from './preparation';
 import type { Score } from './score-reader';
 import { createSelection, selectTrack, setTrackEnabled, type TrackSelection } from './selection';
+import { createSongClock } from './song-clock';
 import { createSound } from './sound';
 import { createSoundBridge } from './sound-bridge';
 import { createTracksPanel } from './tracks-panel';
 
+const frameNow = () => performance.now() / 1000;
+const soundBridge = createSoundBridge(window);
+const songClock = soundBridge ? createSongClock(soundBridge, frameNow) : { now: frameNow, lead: () => 0 };
+
 const browserEnvironment: Environment = {
-  now: () => performance.now() / 1000,
+  ...songClock,
+  frameNow,
   onEachFrame(draw) {
     requestAnimationFrame(function frame() {
       // Se pide antes de pintar, para que un error no pare el bucle.
@@ -19,7 +25,7 @@ const browserEnvironment: Environment = {
     });
   },
   createHighway,
-  sound: createSoundBridge(window),
+  sound: soundBridge,
 };
 
 interface OpenScore {
@@ -42,7 +48,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   const playback = createPlaybackPanel(environment, tracksPanel.element);
   const sound = bridge && createSound(bridge, tracksPanel);
   if (bridge) {
-    const reportFrame = createFrameReport(environment.now, bridge.send);
+    const reportFrame = createFrameReport(environment.frameNow, bridge.send);
     environment.onEachFrame(() => reportFrame(playback.isSongMoving()));
   }
 

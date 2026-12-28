@@ -83,7 +83,7 @@ struct AudioEngine::Plugin
     juce::MidiBuffer midi;
 };
 
-AudioEngine::AudioEngine (std::function<double()> clockToUse) : clock (std::move (clockToUse)) {}
+AudioEngine::AudioEngine (std::function<double()> clockToUse) : clock (std::move (clockToUse)), audioClock (clock) {}
 AudioEngine::~AudioEngine() = default;
 
 double AudioEngine::systemClock() { return juce::Time::getMillisecondCounterHiRes() * 0.001; }
@@ -133,7 +133,10 @@ juce::AudioProcessor* AudioEngine::getPlugin() const { return plugin != nullptr 
 
 void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
 {
-    prepare (device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples());
+    const auto rate = device->getCurrentSampleRate();
+    const auto block = device->getCurrentBufferSizeSamples();
+    prepare (rate, block);
+    audioClock.open (rate, block, device->getOutputLatencyInSamples());
 }
 
 void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, int numInputs,
@@ -141,6 +144,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
                                                     const juce::AudioIODeviceCallbackContext&)
 {
     const juce::ScopedNoDenormals noDenormals;
+    audioClock.beginBlock (numSamples);
     const auto start = clock();
     ++blockCount;
 

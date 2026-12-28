@@ -3,6 +3,7 @@ import type { DeviceChoice, Notice, Option, PluginOption, SoundState } from '../
 import {
   button,
   click,
+  correctClock,
   createFakeDesktopApp,
   disableCountIn,
   elapse,
@@ -724,6 +725,18 @@ describe('3.6 Medida de imágenes', () => {
     frames(1);
 
     expect(app.frameReports().map(({ slowFrames }) => slowFrames)).toEqual([20]);
+  });
+
+  it('las correcciones del reloj de la canción no cuentan como imágenes lentas ni como tiempo', async () => {
+    const app = await startInGame();
+    disableCountIn();
+    click('Reproducir');
+
+    frames(32);
+    correctClock(0.04);
+    frames(32);
+
+    expect(app.frameReports()).toEqual([report(64, 0)]);
   });
 
   it('la cuenta atrás no se mide', async () => {

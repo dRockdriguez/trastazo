@@ -1,12 +1,23 @@
 import { model, type midi } from '@coderline/alphatab';
 import { dominantStroke, drumStroke, missingSoundName, type PercussionSound } from './drums';
-import type { DrumHit, Note } from './score-reader';
+import type { DrumHit, Note, Sound, Tempo } from './score-reader';
 
 /** alphaTab mide el tiempo en ticks. */
 export const TICKS_PER_QUARTER = 960;
 
+/** Intensidad MIDI de ppp y de fff, y lo que sube de una dinámica a la siguiente. */
+const MIN_VELOCITY = 15;
+const MAX_VELOCITY = 127;
+const VELOCITY_STEP = 16;
+
+/** Lo que dura como mucho una nota muerta, en segundos. */
+const MAX_DEAD_SECONDS = 0.05;
+
+/** Lo que se perdona por redondeo al comparar posiciones de un compás. */
+const ROUNDING_MARGIN = 1e-6;
+
 export function readNotes(track: model.Track, swingSpans: Map<model.Beat, Span>): Note[] {
-  return attacksOf(track)
+  return attacksOf(track.staves)
     .map(({ note, bar }) => readNote(note, bar, swingSpans))
     .sort((a, b) => a.bar - b.bar || a.position - b.position || a.string - b.string);
 }
@@ -19,7 +30,7 @@ export function readDrums(
   // Compás, posición y pieza de cada golpe: los que coinciden en todo son uno.
   const hits = new Map<string, DrumHit>();
   const missingSounds = new Set<string>();
-  const sounds = attacksOf(track)
+  const sounds = attacksOf(track.staves)
     // alphaTab oculta las ligadas de batería que no tienen nota de origen: no suenan.
     .filter(({ note }) => note.isVisible)
     .map(({ note, bar }) => ({ bar, position: positionOf(note, swingSpans), sound: soundOf(note, track) }))
@@ -38,6 +49,54 @@ export function readDrums(
   return { hits: [...hits.values()], missingSounds: [...missingSounds] };
 }
 
+/** Lo que se oye de una pista, sea del instrumento que sea. */
+export function readSounds(
+  track: model.Track,
+  isPercussion: boolean,
+  swingSpans: Map<model.Beat, Span>,
+  tempos: Tempo[],
+): Sound[] {
+  // Los demás pentagramas repiten a otro o son de guía.
+  const staves = track.staves.filter((staff) => staff.role === model.StaffRole.Regular);
+  return attacksOf(staves)
+    // alphaTab también da intensidad 0 a las ligadas de batería que no tienen nota de origen.
+    .filter(({ note }) => note.playbackVelocity !== 0)
+    .map(({ note, bar }) => {
+      const position = positionOf(note, swingSpans);
+      const duration = durationWithTies(note, swingSpans) / TICKS_PER_QUARTER;
+      const barDuration = track.score.masterBars[bar - 1]!.calculateDuration() / TICKS_PER_QUARTER;
+      return {
+        bar,
+        position,
+        duration: note.isDead
+          ? Math.min(duration, MAX_DEAD_SECONDS / secondsPerQuarterAt(tempos, bar, position / barDuration))
+          : duration,
+        key: isPercussion ? soundOf(note, track).midi : note.realValue,
+        velocity: velocityOf(note),
+      };
+    });
+}
+
+/** La escrita en el archivo, si la hay, o la de su dinámica con su acento. */
+function velocityOf(note: model.Note): number {
+  if (note.playbackVelocity !== null) return note.playbackVelocity;
+  const steps = note.dynamics + accentSteps(note.accentuated) - (note.isGhost ? 1 : 0);
+  return Math.min(MAX_VELOCITY, Math.max(MIN_VELOCITY, MIN_VELOCITY + steps * VELOCITY_STEP));
+}
+
+function accentSteps(accent: model.AccentuationType): number {
+  if (accent === model.AccentuationType.Heavy) return 2;
+  return accent === model.AccentuationType.Normal ? 1 : 0;
+}
+
+/** `position` va de 0, el principio del compás, a 1, como en los tempos. */
+function secondsPerQuarterAt(tempos: Tempo[], bar: number, position: number): number {
+  const tempo = tempos
+    .filter((change) => change.bar < bar || (change.bar === bar && change.position <= position + ROUNDING_MARGIN))
+    .at(-1);
+  return 60 / (tempo ?? tempos[0]!).beatsPerMinute;
+}
+
 /** En las pistas de percusión que alphaTab no reconoce, el traste es el número MIDI. */
 function soundOf(note: model.Note, track: model.Track): PercussionSound {
   const articulation = track.percussionArticulations[note.percussionArticulation];
@@ -46,9 +105,9 @@ function soundOf(note: model.Note, track: model.Track): PercussionSound {
     : { midi: note.fret };
 }
 
-/** Las notas que se atacan, con el compás escrito en el que suenan. Une todas las voces y pentagramas de la pista. */
-function attacksOf(track: model.Track): { note: model.Note; bar: number }[] {
-  return track.staves
+/** Las notas que se atacan, con el compás escrito en el que suenan. Une todas las voces de los pentagramas. */
+function attacksOf(staves: model.Staff[]): { note: model.Note; bar: number }[] {
+  return staves
     .flatMap((staff) => staff.bars)
     .flatMap((bar) =>
       notesOf(soundingBar(bar))

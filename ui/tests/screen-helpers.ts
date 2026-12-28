@@ -15,6 +15,8 @@ interface FakeHighway {
 export let root: HTMLElement;
 /** En segundos. Solo la mueve el test, y no empieza en 0, como tampoco lo hace la del navegador. */
 let clock: number;
+/** Lo que el reloj de la canción se separa del de la página, en segundos. */
+let clockCorrection: number;
 let frameCallbacks: (() => void)[];
 export let highways: FakeHighway[];
 
@@ -34,6 +36,7 @@ function createFakeHighway(container: HTMLElement): Highway {
 
 function prepareRoot(): void {
   clock = 1000;
+  clockCorrection = 0;
   frameCallbacks = [];
   highways = [];
   root = document.createElement('main');
@@ -53,7 +56,9 @@ export function startApp(
 ): void {
   prepareRoot();
   createScreen(root, {
-    now: () => clock,
+    now: () => clock + clockCorrection,
+    lead: () => 0,
+    frameNow: () => clock,
     onEachFrame: (draw) => frameCallbacks.push(draw),
     createHighway,
     sound,
@@ -107,6 +112,11 @@ export function frame(): void {
 export function elapse(secondCount: number): void {
   clock += secondCount;
   frame();
+}
+
+/** Adelanta el reloj de la canción, como al corregirlo con el del audio, sin que pase el tiempo. */
+export function correctClock(secondCount: number): void {
+  clockCorrection += secondCount;
 }
 
 function stage(name: string): HTMLElement {

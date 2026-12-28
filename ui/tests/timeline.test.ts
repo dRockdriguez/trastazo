@@ -33,6 +33,10 @@ const track = (notes: Note[]) => ({
   notes,
   hits: [],
   missingSounds: [],
+  program: 29,
+  isPercussion: false,
+  gain: 1,
+  sounds: [],
 });
 
 /** Partitura con una pista y compases de cuatro negras. Si no se dice otra cosa, es de 4/4, va a 120 y se toca seguida. */
@@ -335,6 +339,10 @@ describe('Ver los golpes de la pista de batería', () => {
     notes: [],
     hits,
     missingSounds: [],
+    program: 0,
+    isPercussion: true,
+    gain: 1,
+    sounds: [],
   });
 
   /** La batería es la pista 1; la 0 es una guitarra. */
