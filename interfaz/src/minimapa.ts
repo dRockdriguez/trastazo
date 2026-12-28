@@ -28,22 +28,48 @@ export function resumirCompases(limites: number[], eventos: Evento[]): ResumenDe
   }));
 }
 
+/** Índices de los compases que se tocan, los dos incluidos. */
+export interface TrozoDeCompases {
+  desde: number;
+  hasta: number;
+}
+
+/** Lo que pide el usuario, con índices de los compases que se tocan. */
+export interface AccionesDelMinimapa {
+  saltar(indice: number): void;
+  marcarTrozo(desde: number, hasta: number): void;
+}
+
 export interface Minimapa {
   elemento: HTMLElement;
   /** Dibuja la canción entera, vista desde una pista. */
   mostrar(limites: number[], eventos: Evento[]): void;
   /** Se llama en cada fotograma. `texto` dice por dónde va a quien no ve el dibujo. */
   avanzar(segundo: number, texto: string): void;
+  /** Resalta los bloques del trozo que se repite. Con `null` no hay ninguno. */
+  mostrarTrozo(trozo: TrozoDeCompases | null): void;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** Para que un compás sin notas también se vea. */
 const ALTURA_MINIMA = 0.06;
+/** En píxeles. Mover menos el puntero es pulsar. */
+const DISTANCIA_DE_ARRASTRE = 5;
 
-export function crearMinimapa(): Minimapa {
+interface Gesto {
+  x: number;
+  y: number;
+  pulsado: number;
+  /** Falta mientras el gesto sea solo pulsar. */
+  trozo?: TrozoDeCompases;
+}
+
+export function crearMinimapa({ saltar, marcarTrozo }: AccionesDelMinimapa): Minimapa {
   const elemento = document.createElement('div');
   elemento.className = 'minimapa';
-  elemento.setAttribute('role', 'progressbar');
+  elemento.setAttribute('role', 'slider');
+  elemento.tabIndex = 0;
+  elemento.setAttribute('aria-valuemin', '1');
   elemento.setAttribute('aria-label', 'Avance de la canción');
   const dibujo = document.createElementNS(SVG, 'svg');
   dibujo.setAttribute('preserveAspectRatio', 'none');
@@ -54,6 +80,64 @@ export function crearMinimapa(): Minimapa {
   let bloques: SVGRectElement[] = [];
   let total = 0;
   let actual = -1;
+  let trozoMarcado: TrozoDeCompases | null = null;
+  let gesto: Gesto | null = null;
+
+  /** Fuera de la canción, el compás del extremo. */
+  function compasEn(segundo: number): number {
+    const indice = compases.findIndex(({ inicio, duracion }) => segundo < inicio + duracion);
+    return indice === -1 ? compases.length - 1 : indice;
+  }
+
+  function compasBajoElPuntero({ clientX }: PointerEvent): number {
+    const { left, width } = elemento.getBoundingClientRect();
+    return compasEn(((clientX - left) / width) * total);
+  }
+
+  /** Mientras se arrastra, se ve el trozo que se formaría al soltar. */
+  function pintarTrozo(): void {
+    const trozo = gesto?.trozo ?? trozoMarcado;
+    bloques.forEach((bloque, indice) => {
+      bloque.classList.toggle('en-trozo', trozo !== null && indice >= trozo.desde && indice <= trozo.hasta);
+    });
+  }
+
+  function seguirGesto(evento: PointerEvent): void {
+    if (!gesto) return;
+    const distancia = Math.hypot(evento.clientX - gesto.x, evento.clientY - gesto.y);
+    if (!gesto.trozo && distancia < DISTANCIA_DE_ARRASTRE) return;
+    const bajoElPuntero = compasBajoElPuntero(evento);
+    gesto.trozo = {
+      desde: Math.min(gesto.pulsado, bajoElPuntero),
+      hasta: Math.max(gesto.pulsado, bajoElPuntero),
+    };
+    pintarTrozo();
+  }
+
+  function terminarGesto(): void {
+    gesto = null;
+    pintarTrozo();
+  }
+
+  elemento.addEventListener('pointerdown', (evento) => {
+    if (evento.button !== 0) return;
+    elemento.setPointerCapture(evento.pointerId);
+    gesto = { x: evento.clientX, y: evento.clientY, pulsado: compasBajoElPuntero(evento) };
+  });
+  elemento.addEventListener('pointermove', seguirGesto);
+  elemento.addEventListener('pointerup', (evento) => {
+    seguirGesto(evento);
+    if (!gesto) return;
+    const { pulsado, trozo } = gesto;
+    terminarGesto();
+    if (trozo) marcarTrozo(trozo.desde, trozo.hasta);
+    else saltar(pulsado);
+  });
+  elemento.addEventListener('pointercancel', terminarGesto);
+  elemento.addEventListener('keydown', ({ key }) => {
+    if (key === 'ArrowLeft') saltar(Math.max(actual - 1, 0));
+    if (key === 'ArrowRight' && actual < compases.length - 1) saltar(actual + 1);
+  });
 
   return {
     elemento,
@@ -61,6 +145,7 @@ export function crearMinimapa(): Minimapa {
       compases = resumirCompases(limites, eventos);
       total = limites.at(-1) ?? 0;
       actual = -1;
+      elemento.setAttribute('aria-valuemax', String(compases.length));
       dibujo.setAttribute('viewBox', `0 0 ${total} 1`);
       bloques = compases.map(({ inicio, duracion, altura }) => {
         const bloque = document.createElementNS(SVG, 'rect');
@@ -71,25 +156,25 @@ export function crearMinimapa(): Minimapa {
         return bloque;
       });
       dibujo.replaceChildren(...bloques);
+      pintarTrozo();
     },
     avanzar(segundo, texto) {
-      const avance = total === 0 ? 0 : (segundo / total) * 100;
-      elemento.style.setProperty('--avance', `${avance}%`);
-      cambiarAtributo(elemento, 'aria-valuenow', String(Math.floor(avance)));
-      cambiarAtributo(elemento, 'aria-valuetext', texto);
+      const avance = `${total === 0 ? 0 : (segundo / total) * 100}%`;
+      if (elemento.style.getPropertyValue('--avance') !== avance) elemento.style.setProperty('--avance', avance);
+      if (elemento.getAttribute('aria-valuetext') !== texto) elemento.setAttribute('aria-valuetext', texto);
 
-      const siguiente = compases.findIndex(({ inicio, duracion }) => segundo < inicio + duracion);
-      const nuevo = siguiente === -1 ? compases.length - 1 : siguiente;
+      const nuevo = compasEn(segundo);
       if (nuevo === actual) return;
       actual = nuevo;
+      elemento.setAttribute('aria-valuenow', String(actual + 1));
       bloques.forEach((bloque, indice) => {
         bloque.classList.toggle('pasado', indice < actual);
         bloque.classList.toggle('actual', indice === actual);
       });
     },
+    mostrarTrozo(trozo) {
+      trozoMarcado = trozo;
+      pintarTrozo();
+    },
   };
-}
-
-function cambiarAtributo(elemento: Element, nombre: string, valor: string): void {
-  if (elemento.getAttribute(nombre) !== valor) elemento.setAttribute(nombre, valor);
 }

@@ -36,6 +36,12 @@ export interface Tempo {
   pulsosPorMinuto: number;
 }
 
+/** Compás escrito: 6/8 tiene numerador 6 y denominador 8. */
+export interface Metrica {
+  numerador: number;
+  denominador: number;
+}
+
 export interface Partitura {
   titulo: string;
   artista: string;
@@ -43,6 +49,8 @@ export interface Partitura {
   compases: number;
   /** Duración en negras de cada compás escrito. */
   duraciones: number[];
+  /** La de cada compás escrito. Una anacrusa dura menos de lo que indica. */
+  metricas: Metrica[];
   /** Números de los compases escritos, desde 1, en el orden en que se tocan. */
   recorrido: number[];
   pistas: Pista[];
@@ -68,6 +76,10 @@ export function leerPartitura(bytes: Uint8Array): Partitura {
     artista: partitura.artist,
     compases: partitura.masterBars.length,
     duraciones: partitura.masterBars.map((compas) => compas.calculateDuration() / TICKS_POR_NEGRA),
+    metricas: partitura.masterBars.map((compas) => ({
+      numerador: compas.timeSignatureNumerator,
+      denominador: compas.timeSignatureDenominator,
+    })),
     recorrido: compasesTocados.map(({ masterBar }) => masterBar.index + 1),
     pistas: partitura.tracks.map((pista) => leerPista(pista, tramosConSwing)),
     tempos: leerTempos(carga),
