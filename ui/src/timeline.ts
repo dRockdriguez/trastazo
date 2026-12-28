@@ -1,4 +1,5 @@
-import type { Note, Score } from './score-reader';
+import type { DrumPiece, HiHatStroke } from './drums';
+import type { Score } from './score-reader';
 
 /** Una nota cada vez que suena. En una repetición, la misma nota da varios eventos. */
 export interface NoteEvent {
@@ -10,6 +11,15 @@ export interface NoteEvent {
   string: number;
   fret: number;
   dead: boolean;
+}
+
+/** Un golpe de batería cada vez que suena. */
+export interface DrumEvent {
+  /** Segundo de la canción en el que se toca. */
+  start: number;
+  piece: DrumPiece;
+  /** null si no es el charles. */
+  hiHatStroke: HiHatStroke | null;
 }
 
 /** Compás que se cuenta antes de empezar a tocar. */
@@ -27,6 +37,8 @@ export interface Timeline {
   duration: number;
   /** Notas de una pista en el orden en que se tocan. `track` es su índice en la partitura. */
   events(track: number): NoteEvent[];
+  /** Golpes de una pista de batería en el orden en que se tocan. `track` es su índice en la partitura. */
+  drumEvents(track: number): DrumEvent[];
   /** Segundos en los que empieza cada compás, en el orden en que se tocan, y al final el fin del último. */
   barBoundaries: number[];
   /** Número del compás escrito que suena en ese segundo. */
@@ -48,7 +60,7 @@ export function createTimeline(score: Score): Timeline {
 
   /** Compases en el orden en que se tocan, con el segundo de la canción en el que empiezan. */
   const passes: { bar: number; start: number }[] = [];
-  // Si la canción empieza con una nota de adorno, el primer compás espera a que suene.
+  // Si la canción empieza con una nota o un golpe de adorno, el primer compás espera a que suene.
   let duration = 0 - toWrittenSeconds(Math.min(0, ...leadingGraceNotes(score)));
   for (const bar of score.playOrder) {
     passes.push({ bar, start: duration });
@@ -58,36 +70,46 @@ export function createTimeline(score: Score): Timeline {
 
   const passAt = (seconds: number) => lastUpTo(passes, seconds, ({ start }) => start);
 
+  /**
+   * Un evento por cada vez que suena cada nota o golpe. `secondsAt` da el segundo de la canción de una posición
+   * del compás, en negras.
+   */
+  function inPlayOrder<Written extends { bar: number }, Event extends { start: number }>(
+    written: Written[],
+    toEvent: (item: Written, secondsAt: (position: number) => number) => Event,
+  ): Event[] {
+    const writtenByBar = score.durations.map((): Written[] => []);
+    for (const item of written) writtenByBar[item.bar - 1]!.push(item);
+
+    const events = passes.flatMap(({ bar, start }, index) => {
+      const barOrigin = barQuarters[bar - 1]!;
+      const previousBar = passes[index - 1]?.bar;
+      const previousBarEnd = previousBar ? barQuarters[previousBar - 1]! + score.durations[previousBar - 1]! : 0;
+      /** Antes del principio del compás, al tempo del que acaba de sonar. */
+      const secondsAt = (position: number) => {
+        const reference = position < 0 ? previousBarEnd : barOrigin;
+        return start + toWrittenSeconds(reference + position) - toWrittenSeconds(reference);
+      };
+      return writtenByBar[bar - 1]!.map((item) => toEvent(item, secondsAt));
+    });
+    // Los adornos y los compases con más notas de las que caben invaden el compás de al lado.
+    return events.sort((a, b) => a.start - b.start);
+  }
+
   return {
     duration,
     barBoundaries: [...passes.map(({ start }) => start), duration],
-    events(track) {
-      const notesByBar = score.durations.map((): Note[] => []);
-      for (const note of score.tracks[track]!.notes) notesByBar[note.bar - 1]!.push(note);
-
-      const events = passes.flatMap(({ bar, start }, index) => {
-        const barOrigin = barQuarters[bar - 1]!;
-        const previousBar = passes[index - 1]?.bar;
-        const previousBarEnd = previousBar ? barQuarters[previousBar - 1]! + score.durations[previousBar - 1]! : 0;
-        /** Segundos desde el principio del compás. Antes de él, al tempo del compás que acaba de sonar. */
-        const fromBarStart = (position: number) => {
-          const reference = position < 0 ? previousBarEnd : barOrigin;
-          return toWrittenSeconds(reference + position) - toWrittenSeconds(reference);
-        };
-        return notesByBar[bar - 1]!.map((note) => {
-          const attack = fromBarStart(note.position);
-          return {
-            start: start + attack,
-            duration: fromBarStart(note.position + note.duration) - attack,
-            string: note.string,
-            fret: note.fret,
-            dead: note.dead,
-          };
-        });
-      });
-      // Los adornos y los compases con más notas de las que caben invaden el compás de al lado.
-      return events.sort((a, b) => a.start - b.start);
-    },
+    events: (track) =>
+      inPlayOrder(score.tracks[track]!.notes, ({ position, duration, string, fret, dead }, secondsAt) => {
+        const start = secondsAt(position);
+        return { start, duration: secondsAt(position + duration) - start, string, fret, dead };
+      }),
+    drumEvents: (track) =>
+      inPlayOrder(score.tracks[track]!.hits, ({ position, piece, hiHatStroke }, secondsAt) => ({
+        start: secondsAt(position),
+        piece,
+        hiHatStroke,
+      })),
     barAt: (seconds) => passAt(seconds).bar,
     countInAt(seconds) {
       const secondsWithMargin = seconds + ROUNDING_MARGIN;
@@ -102,7 +124,7 @@ export function createTimeline(score: Score): Timeline {
 /** Posiciones negativas del primer compás que suena, en todas las pistas para que sigan a la vez. */
 function leadingGraceNotes({ tracks, playOrder }: Score): number[] {
   return tracks
-    .flatMap(({ notes }) => notes)
+    .flatMap(({ notes, hits }) => [...notes, ...hits])
     .filter(({ bar, position }) => bar === playOrder[0] && position < 0)
     .map(({ position }) => position);
 }

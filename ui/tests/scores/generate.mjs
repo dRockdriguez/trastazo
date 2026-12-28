@@ -73,12 +73,74 @@ const WITH_SWING = [
   guitar('Ligada', ':8 5.4 7.4 -.4 9.4 :2 r | :1 r'),
 ];
 
-function exportScore(file, title, artist, tracks) {
+const drums = (name, ...content) =>
+  `\\track "${name}" "Bat" \\instrument percussion \\articulation defaults ${content.join(' | ')}`;
+
+// Charles en las ocho corcheas, bombo en las negras 1 y 3, y caja en la 2 y la 4.
+const DRUM_RHYTHM = `:8 ${'("Hi-Hat (closed)" "Kick (hit)") "Hi-Hat (closed)" ("Hi-Hat (closed)" "Snare (hit)") "Hi-Hat (closed)" '.repeat(2)}`;
+
+// Los mismos sonidos, y en el mismo orden, que PIECES de generate_legacy.py.
+const DRUM_KIT = drums(
+  'Batería',
+  DRUM_RHYTHM,
+  ':8 "Kick (hit)" "Kick (hit) 2" "Snare (side stick)" "Snare (hit)" "Electric Snare (hit)" "Hi-Hat (closed)" "Pedal Hi-Hat (hit)" "Hi-Hat (open)"',
+  ':8 "High Floor Tom (hit)" "High Tom (hit)" "Mid Tom (hit)" "Low Tom (hit)" "Very Low Tom (hit)" "Low Floor Tom (hit)" "Crash high (hit)" "Crash medium (hit)"',
+  ':8 "China (hit)" "Splash (hit)" "Ride (middle)" "Ride (bell)" "Ride (edge) 2" r r r',
+);
+
+const REST = ':1 r';
+// El swing es de todas las pistas a la vez: solo está en el compás 7, que las demás no usan.
+const DRUM_TRACKS = [
+  drums('Ritmo', DRUM_RHYTHM),
+  drums(
+    'Piezas',
+    ':4 "Kick (hit)" "Kick (hit) 2" r r',
+    ':8 "Snare (hit)" "Snare (side stick)" "Snare (rim shot)" "Electric Snare (hit)" "Snare (side stick) 2" r r r',
+    ':8 "High Floor Tom (hit)" "High Tom (hit)" "Mid Tom (hit)" "Low Tom (hit)" "Very Low Tom (hit)" "Low Floor Tom (hit)" r r',
+    ':8 "Crash high (hit)" "Crash medium (hit)" "Splash (hit)" "China (hit)" "Crash high (choke)" "Reverse Cymbal (hit)" r r',
+    ':8 "Ride (middle)" "Ride (edge)" "Ride (bell)" "Ride (edge) 2" r r r r',
+    ':4 "Hi-Hat (open)" "Hi-Hat (half)" "Hi-Hat (closed)" "Pedal Hi-Hat (hit)"',
+  ),
+  drums('A la vez', ':4 ("Hi-Hat (closed)" "Snare (hit)") ("Snare (hit)" "Kick (hit)") r r'),
+  drums('Repetidos', ':4 ("Kick (hit)" "Kick (hit) 2") ("Crash high (hit)" "Crash medium (hit)") "Kick (hit)" r'),
+  drums(
+    'Con %',
+    ':4 "Kick (hit)" "Snare (hit)" r r',
+    '\\simile simple r',
+    '\\simile none :4 "Ride (middle)" r r r',
+    ':4 r "Crash high (hit)" r r',
+    '\\simile firstofdouble r',
+    '\\simile secondofdouble r',
+  ),
+  drums('Ligadas', ':4 "Snare (hit)" "Snare (hit)"{t} "Snare (hit)" "Crash high (hit)"', ':4 "Crash high (hit)"{t} "Kick (hit)" r r'),
+  drums('Cencerro', ':4 "Snare (hit)" "Cowbell medium (hit)" "Cowbell low (hit)" "Conga low (hit)"'),
+  drums('Desordenados', ':4 "Conga low (hit)" "Cowbell medium (hit)" "Conga high (hit)" "Conga low (hit)"'),
+  drums(
+    'De otros instrumentos',
+    ':4 "Grancassa (hit)" "Piatti (hit)" "Bell Tree (hit)" "Jingle Bell (hit)"',
+    ':4 "Tinkle Bell (hit)" "Metronome (hit)" "Metronome (bell)" r',
+  ),
+  drums('Golpe y conga', ':4 "Golpe (thumb)" "Conga high (mute)" r r'),
+  drums('Sin nombre', ':4 "Hand Clap (hit)" r r r'),
+  drums('Swing', REST, REST, REST, REST, REST, REST, `\\tf triplet8th :8 ${'"Snare (hit)" '.repeat(4)}r r r r`),
+];
+
+/** alphaTex no admite un número MIDI sin nombre: se cambia el de la única palmada, que es el 39, por el 27. */
+function useUnnamedSound(score) {
+  const track = score.tracks.find(({ name }) => name === 'Sin nombre');
+  for (const articulation of track.percussionArticulations) {
+    if (articulation.outputMidiNumber === 39) Object.assign(articulation, { id: 27, outputMidiNumber: 27, elementType: 'Percussion' });
+  }
+}
+
+function exportScore(file, title, artist, tracks, change = () => {}) {
   const settings = new alphaTab.Settings();
   const reader = new alphaTab.importer.AlphaTexImporter();
   const data = `\\title "${title}" \\artist "${artist}" \\tempo 120 .\n${tracks.join('\n')}`;
   reader.initFromString(data, settings);
-  const bytes = new alphaTab.exporter.Gp7Exporter().export(reader.readScore(), settings);
+  const score = reader.readScore();
+  change(score);
+  const bytes = new alphaTab.exporter.Gp7Exporter().export(score, settings);
   writeFileSync(new URL(file, import.meta.url), bytes);
 }
 
@@ -94,6 +156,8 @@ exportScore('da-capo.gp', 'Da Capo al Fine', 'Trastazo', [WITH_DA_CAPO]);
 exportScore('pickup.gp', 'Con anacrusa', 'Trastazo', [WITH_PICKUP]);
 exportScore('ties.gp', 'Notas ligadas', 'Trastazo', TIED);
 exportScore('swing.gp', 'Con swing', 'Trastazo', WITH_SWING);
+exportScore('drums.gp', 'Batería', 'Trastazo', DRUM_TRACKS, useUnnamedSound);
+exportScore('drum-kit.gp', 'Batería completa', 'Trastazo', [DRUM_KIT]);
 
 // Signos de repetir el compás anterior (%) y los dos anteriores. Esos compases no traen notas en el archivo.
 exportScore('simile-bars.gp', 'Compases repetidos', 'Trastazo', [
