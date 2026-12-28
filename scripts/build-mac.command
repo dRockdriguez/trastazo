@@ -46,15 +46,8 @@ main() {
   cmake --build desktop/build --target Trastazo --parallel
 
   echo "Preparando el instalador..."
-  local contents="$PWD/desktop/build/installer"
   local installer="$PWD/desktop/build/Trastazo.dmg"
-  rm -rf "$contents"
-  mkdir -p "$contents"
-  cp -R desktop/build/Trastazo_artefacts/Release/Trastazo.app "$contents/"
-  codesign --force --deep --sign - "$contents/Trastazo.app"
-  # Al abrir el instalador, la app se arrastra a esta carpeta.
-  ln -s /Applications "$contents/Applications"
-  hdiutil create -volname Trastazo -srcfolder "$contents" -format UDZO -ov "$installer"
+  scripts/package-mac.sh desktop/build/Trastazo_artefacts/Release/Trastazo.app "$installer"
 
   echo
   echo "Instalador listo: $installer"

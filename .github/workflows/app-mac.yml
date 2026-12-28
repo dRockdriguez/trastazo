@@ -5,12 +5,16 @@ on:
     paths:
       - desktop/**
       - ui/**
+      - scripts/package-mac.sh
       - .github/workflows/app-mac.yml
   push:
     branches: [main]
+    # Publica una versión con su instalador. Los `paths` no se aplican a las etiquetas.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
     paths:
       - desktop/**
       - ui/**
+      - scripts/package-mac.sh
       - .github/workflows/app-mac.yml
   workflow_dispatch:
 
@@ -41,19 +45,42 @@ jobs:
         run: npm ci && npm run build
       - name: Compilar la app
         run: |
-          cmake -S desktop -B desktop/build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          options=(-DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64")
+          if [ "$GITHUB_REF_TYPE" = tag ]; then options+=("-DTRASTAZO_VERSION=${GITHUB_REF_NAME#v}"); fi
+          cmake -S desktop -B desktop/build "${options[@]}"
           cmake --build desktop/build --parallel
       - name: Tests
         run: ctest --test-dir desktop/build --output-on-failure
-      - name: Firmar, comprobar y comprimir
+      - name: Preparar el instalador
         run: |
           app="desktop/build/Trastazo_artefacts/Release/Trastazo.app"
-          codesign --force --deep --sign - "$app"
-          codesign --verify --deep --strict "$app"
           plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist"
+          plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist"
           lipo "$app/Contents/MacOS/Trastazo" -verify_arch arm64 x86_64
-          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Trastazo.zip"
+          scripts/package-mac.sh "$app" "$RUNNER_TEMP/Trastazo.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: Trastazo-mac
-          path: ${{ runner.temp }}/Trastazo.zip
+          path: ${{ runner.temp }}/Trastazo.dmg
+
+  publish:
+    name: Publicar la versión
+    if: github.ref_type == 'tag'
+    needs: app-mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Trastazo-mac
+      # Si la versión se ha creado desde la página de GitHub, ya existe y solo falta el instalador.
+      - name: Subir el instalador
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Trastazo ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" Trastazo.dmg --clobber
