@@ -26,10 +26,10 @@ const DRUM_ENTRIES = [
 const STRING_ENTRIES = [
   'Traste que se pisa, del color de su cuerda',
   'Cuerda al aire',
-  'Nota muerta: apaga la cuerda con la mano',
+  'Nota muerta: toca con la cuerda apagada',
   'Estela: mantén la nota',
   'Marco: acorde, todas a la vez',
-  'Hueco donde caerá la nota',
+  'Hueco: toca cuando la nota llegue aquí',
   'Trastes donde va la mano',
   'Principio de compás',
 ];
