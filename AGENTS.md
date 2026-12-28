@@ -28,7 +28,7 @@ Si un cambio pequeño crece hasta cumplir algo de la última fila, se para y se 
 
 1. **Preparar la spec con David, en la conversación.** La sesión principal propone un borrador en lenguaje llano: qué hace, qué casos se comprueban y qué queda fuera. Se corrige hasta que David la acepta de forma expresa.
 2. **Crear la issue en GitHub** con la spec aceptada, tal cual, y pasarle el enlace a David. La issue guarda lo acordado. Aquí se para: no se escribe código ni se toca el repositorio.
-3. **Esperar a que David pida implementar esa issue.** Puede haber varias aceptadas a la vez; el orden lo elige David.
+3. **Esperar a que David pida implementar esa issue.** Puede haber varias aceptadas a la vez; el orden lo elige David. Cuando lo pida, los pasos siguientes se hacen con la skill `implementar-issue`.
 4. **Planificarla.** `creador-specs` pasa la issue a OpenSpec (spec, diseño y tareas) sin añadir decisiones. Es el plan de trabajo: David no lo revisa y no se le pide el visto bueno.
 5. **Implementarla con TDD**, en la misma rama que el plan. El pull request cierra la issue (`Closes #número`).
 6. **Revisarla.** `revisor` siempre; además `revisor-audio` si toca el motor de audio y `evaluador-deteccion` si toca la detección.
