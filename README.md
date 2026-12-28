@@ -41,11 +41,13 @@ brew install cmake node
 git clone https://github.com/dRockdriguez/trastazo.git
 ```
 
-Después, cada vez que quieras la última versión, abre con doble clic `scripts/build-mac.command`. Actualiza el código, compila la app y la abre.
+Después, cada vez que quieras la última versión, abre con doble clic `scripts/build-mac.command`. Actualiza el código, compila la app y te enseña en el Finder el instalador, `Trastazo.dmg`. Ábrelo y arrastra Trastazo a Aplicaciones.
 
 Los tests de `desktop/` se compilan y se pasan así:
 
 ```sh
+(cd ui && npm ci && npm run build)
+cmake -S desktop -B desktop/build -DCMAKE_BUILD_TYPE=Release
 cmake --build desktop/build --parallel
 ctest --test-dir desktop/build --output-on-failure
 ```

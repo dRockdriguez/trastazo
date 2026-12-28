@@ -1,5 +1,5 @@
 #!/bin/bash
-# Genera la app en este Mac con la última versión de `main` y la abre.
+# Genera en este Mac el instalador de la app con la última versión de `main`.
 # Se puede abrir con doble clic desde el Finder o ejecutar en la Terminal.
 set -euo pipefail
 
@@ -7,7 +7,7 @@ finish() {
   local status=$?
   if [ "$status" -ne 0 ]; then
     echo
-    echo "No se ha podido generar la app. El motivo está en las líneas de arriba."
+    echo "No se ha podido generar el instalador. El motivo está en las líneas de arriba."
   fi
 }
 trap finish EXIT
@@ -28,10 +28,9 @@ main() {
   command -v cmake >/dev/null || stop "Falta CMake. Instálalo con: brew install cmake"
   command -v npm >/dev/null || stop "Falta Node.js. Instálalo con: brew install node"
   [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || stop "Hace falta Node.js 22 o posterior. Actualízalo con: brew upgrade node"
-  ! pgrep -x Trastazo >/dev/null || stop "Trastazo está abierta. Ciérrala y vuelve a empezar."
 
   # Con cambios sin guardar o en otra rama, se compila lo que hay.
-  if [ "$(git branch --show-current)" = main ] && [ -z "$(git status --porcelain)" ]; then
+  if [ "$(git branch --show-current)" = main ] && [ -z "$(git status --porcelain --untracked-files=no)" ]; then
     echo "Buscando la última versión..."
     git pull --ff-only || echo "No se ha podido actualizar. Sigo con la versión que ya tienes."
   else
@@ -39,16 +38,27 @@ main() {
   fi
 
   echo "Compilando la página..."
-  (cd ui && npm ci --no-audit --no-fund && npm run build)
+  # El Bash de macOS no se para solo cuando falla algo entre paréntesis.
+  (cd ui && npm ci --no-audit --no-fund && npm run build) || stop "No se ha podido compilar la página."
 
   echo "Compilando la app. La primera vez tarda bastante..."
   cmake -S desktop -B desktop/build -DCMAKE_BUILD_TYPE=Release
   cmake --build desktop/build --target Trastazo --parallel
 
-  local app="$PWD/desktop/build/Trastazo_artefacts/Release/Trastazo.app"
+  echo "Preparando el instalador..."
+  local contents="$PWD/desktop/build/installer"
+  local installer="$PWD/desktop/build/Trastazo.dmg"
+  rm -rf "$contents"
+  mkdir -p "$contents"
+  cp -R desktop/build/Trastazo_artefacts/Release/Trastazo.app "$contents/"
+  codesign --force --deep --sign - "$contents/Trastazo.app"
+  # Al abrir el instalador, la app se arrastra a esta carpeta.
+  ln -s /Applications "$contents/Applications"
+  hdiutil create -volname Trastazo -srcfolder "$contents" -format UDZO -ov "$installer"
+
   echo
-  echo "Lista: $app"
-  open "$app"
+  echo "Instalador listo: $installer"
+  open -R "$installer"
 }
 
 main
