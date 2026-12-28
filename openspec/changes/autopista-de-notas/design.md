@@ -38,7 +38,7 @@ Three.js 0.188.0 (MIT), con la versión exacta en `package.json`. Alternativa: W
 
 ### Notas en el modelo
 
-Cada pista de guitarra o bajo lleva `notas`: compás escrito, posición y duración en negras, cuerda y traste. La cuerda 1 es la más grave, como en alphaTab. Las ligadas alargan la nota anterior. Las de adorno se colocan donde las pone alphaTab: por ejemplo, quitando su duración al final de la nota anterior.
+Cada pista de guitarra o bajo lleva `notas`: compás escrito, posición y duración en negras, cuerda, traste y `muerta`, que marca las que Guitar Pro escribe con una X. La cuerda 1 es la más grave, como en alphaTab. Las ligadas alargan la nota anterior. Las de adorno se colocan donde las pone alphaTab: por ejemplo, quitando su duración al final de la nota anterior.
 
 La partitura guarda también la duración de cada compás en negras. Hace falta para sumar los tiempos y no siempre sale del compás indicado: en una anacrusa es más corta.
 

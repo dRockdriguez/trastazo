@@ -1,6 +1,7 @@
 import { importer, model } from '@coderline/alphatab';
 import { esGuitarPro } from './formato';
 import { nombreDeInstrumento, tipoDeInstrumento, type TipoDeInstrumento } from './instrumentos';
+import { beatsDe, leerNotas } from './lector-notas';
 
 export interface Pista {
   nombre: string;
@@ -9,6 +10,22 @@ export interface Pista {
   tipo: TipoDeInstrumento;
   /** Notas MIDI de las cuerdas al aire, de grave a aguda. Vacía si no es guitarra ni bajo. */
   cuerdas: number[];
+  /** Ordenadas por compás, posición y cuerda. Vacía si no es guitarra ni bajo. */
+  notas: Nota[];
+}
+
+export interface Nota {
+  /** Número de compás escrito, desde 1. */
+  compas: number;
+  /** Posición dentro del compás, en negras. */
+  posicion: number;
+  /** En negras. */
+  duracion: number;
+  /** La 1 es la más grave. */
+  cuerda: number;
+  traste: number;
+  /** Las que Guitar Pro escribe con una X. */
+  muerta: boolean;
 }
 
 export interface Tempo {
@@ -56,17 +73,18 @@ function leerPista(pista: model.Track): Pista {
     pista.playbackInfo.primaryChannel === CANAL_DE_PERCUSION ||
     pista.staves.some((pentagrama) => pentagrama.isPercussion);
   const tipo = tipoDeInstrumento(programa, esPercusion);
+  // alphaTab también da cuerdas a las pistas que no las tienen, como voz o batería.
+  const esGuitarraOBajo = tipo === 'guitarra' || tipo === 'bajo';
   return {
     nombre: pista.name,
     instrumento: nombreDeInstrumento(programa, esPercusion),
     tipo,
-    cuerdas: leerCuerdas(pista, tipo),
+    cuerdas: esGuitarraOBajo ? leerCuerdas(pista) : [],
+    notas: esGuitarraOBajo ? leerNotas(pista) : [],
   };
 }
 
-function leerCuerdas(pista: model.Track, tipo: TipoDeInstrumento): number[] {
-  // alphaTab también da cuerdas a las pistas que no las tienen, como voz o batería.
-  if (tipo !== 'guitarra' && tipo !== 'bajo') return [];
+function leerCuerdas(pista: model.Track): number[] {
   // alphaTab las ordena de aguda a grave.
   return [...pista.staves[0]!.tuning].reverse();
 }
@@ -103,7 +121,7 @@ function cargarCopiandoTempos(bytes: Uint8Array): Carga {
   const temposDeNotas: Carga['temposDeNotas'] = [];
   const finishOriginal = model.Score.prototype.finish;
   model.Score.prototype.finish = function (...argumentos) {
-    for (const nota of notasDe(this)) {
+    for (const nota of this.tracks.flatMap(beatsDe)) {
       for (const cambio of nota.automations) {
         if (cambio.type === model.AutomationType.Tempo) temposDeNotas.push({ nota, pulsosPorMinuto: cambio.value });
       }
@@ -115,14 +133,6 @@ function cargarCopiandoTempos(bytes: Uint8Array): Carga {
   } finally {
     model.Score.prototype.finish = finishOriginal;
   }
-}
-
-function notasDe(partitura: model.Score): model.Beat[] {
-  return partitura.tracks
-    .flatMap((pista) => pista.staves)
-    .flatMap((pentagrama) => pentagrama.bars)
-    .flatMap((compas) => compas.voices)
-    .flatMap((voz) => voz.beats);
 }
 
 function cargarConAlphaTab(bytes: Uint8Array): Carga {

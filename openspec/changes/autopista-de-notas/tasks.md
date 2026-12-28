@@ -6,7 +6,7 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.1 exige que la pru
 
 ## 1. Leer las notas
 
-- [ ] 1.1 Notas de cada pista: compás, posición, duración, cuerda y traste en bajos de 4 y 5 cuerdas y guitarras de 6 y 7; un acorde da varias notas en la misma posición; las de adorno van donde las pone alphaTab; las pistas que no son de guitarra ni bajo no llevan notas.
+- [x] 1.1 Notas de cada pista: compás, posición, duración, cuerda y traste en bajos de 4 y 5 cuerdas y guitarras de 6 y 7; un acorde da varias notas en la misma posición; las de adorno van donde las pone alphaTab; las pistas que no son de guitarra ni bajo no llevan notas.
 - [ ] 1.2 Notas ligadas: alargan la anterior, también de un compás al siguiente, y no aparecen como nota nueva.
 - [ ] 1.3 Los cinco formatos: `quinteto` da las notas correctas en `.gp3`, `.gp4`, `.gp5`, `.gpx` y `.gp`.
 - [ ] 1.4 Recorrido y duración de los compases: repetición, dos casillas, Da Capo al Fine y anacrusa.
