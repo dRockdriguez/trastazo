@@ -1,0 +1,59 @@
+name: App para Mac
+
+on:
+  pull_request:
+    paths:
+      - desktop/**
+      - ui/**
+      - .github/workflows/app-mac.yml
+  push:
+    branches: [main]
+    paths:
+      - desktop/**
+      - ui/**
+      - .github/workflows/app-mac.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  app-mac:
+    name: App para Mac
+    # Los Mac con Apple Silicon de GitHub no tenían máquinas libres; la app sale universal igualmente.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Compilar la página
+        working-directory: ui
+        run: npm ci && npm run build
+      - name: Compilar la app
+        run: |
+          cmake -S desktop -B desktop/build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          cmake --build desktop/build --parallel
+      - name: Tests
+        run: ctest --test-dir desktop/build --output-on-failure
+      - name: Firmar, comprobar y comprimir
+        run: |
+          app="desktop/build/Trastazo_artefacts/Release/Trastazo.app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+          plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist"
+          lipo "$app/Contents/MacOS/Trastazo" -verify_arch arm64 x86_64
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Trastazo.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Trastazo-mac
+          path: ${{ runner.temp }}/Trastazo.zip

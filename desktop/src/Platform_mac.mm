@@ -1,0 +1,162 @@
+#include "Platform.h"
+
+#import <AVFoundation/AVFoundation.h>
+#import <CoreAudio/CoreAudio.h>
+#import <WebKit/WebKit.h>
+#import <objc/message.h>
+
+namespace trastazo::platform
+{
+namespace
+{
+AudioObjectPropertyAddress address (AudioObjectPropertySelector selector, AudioObjectPropertyScope scope)
+{
+    return { selector, scope, kAudioObjectPropertyElementMain };
+}
+
+template <typename Value>
+std::optional<Value> readValue (AudioObjectID object, AudioObjectPropertySelector selector, AudioObjectPropertyScope scope)
+{
+    const auto where = address (selector, scope);
+    Value value {};
+    UInt32 size = sizeof (value);
+    if (AudioObjectGetPropertyData (object, &where, 0, nullptr, &size, &value) != noErr)
+        return std::nullopt;
+    return value;
+}
+
+template <typename Item>
+std::vector<Item> readList (AudioObjectID object, AudioObjectPropertySelector selector, AudioObjectPropertyScope scope)
+{
+    const auto where = address (selector, scope);
+    UInt32 size = 0;
+    if (AudioObjectGetPropertyDataSize (object, &where, 0, nullptr, &size) != noErr)
+        return {};
+
+    std::vector<Item> items (size / sizeof (Item));
+    if (AudioObjectGetPropertyData (object, &where, 0, nullptr, &size, items.data()) != noErr)
+        return {};
+    items.resize (size / sizeof (Item));
+    return items;
+}
+
+juce::String readName (AudioObjectID device)
+{
+    const auto name = readValue<CFStringRef> (device, kAudioDevicePropertyDeviceNameCFString, kAudioObjectPropertyScopeGlobal);
+    if (! name.has_value() || *name == nullptr)
+        return {};
+    const auto text = juce::String::fromCFString (*name);
+    CFRelease (*name);
+    return text;
+}
+
+int countChannels (AudioObjectID device, AudioObjectPropertyScope scope)
+{
+    const auto where = address (kAudioDevicePropertyStreamConfiguration, scope);
+    UInt32 size = 0;
+    if (AudioObjectGetPropertyDataSize (device, &where, 0, nullptr, &size) != noErr || size == 0)
+        return 0;
+
+    juce::HeapBlock<char> data (size, true);
+    auto* buffers = reinterpret_cast<AudioBufferList*> (data.get());
+    if (AudioObjectGetPropertyData (device, &where, 0, nullptr, &size, buffers) != noErr)
+        return 0;
+
+    int count = 0;
+    for (UInt32 i = 0; i < buffers->mNumberBuffers; ++i)
+        count += (int) buffers->mBuffers[i].mNumberChannels;
+    return count;
+}
+
+/** Numera los nombres repetidos igual que JUCE, para dar con el mismo aparato. */
+AudioObjectID findDevice (const juce::String& name, AudioObjectPropertyScope scope)
+{
+    std::vector<AudioObjectID> devices;
+    juce::StringArray names;
+    for (const auto device : readList<AudioObjectID> (kAudioObjectSystemObject, kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal))
+        if (countChannels (device, scope) > 0)
+        {
+            devices.push_back (device);
+            names.add (readName (device));
+        }
+
+    names.appendNumbersToDuplicates (false, true);
+    const auto index = names.indexOf (name);
+    return index >= 0 ? devices[(size_t) index] : (AudioObjectID) kAudioObjectUnknown;
+}
+
+/** `external` es lo que se enchufa al Mac por la toma de auriculares. Si no se sabe qué usa, cuenta como interno. */
+bool isBuiltIn (AudioObjectID device, AudioObjectPropertyScope scope, UInt32 external)
+{
+    return readValue<UInt32> (device, kAudioDevicePropertyTransportType, kAudioObjectPropertyScopeGlobal) == kAudioDeviceTransportTypeBuiltIn
+        && readValue<UInt32> (device, kAudioDevicePropertyDataSource, scope) != external;
+}
+
+WKWebView* findWebView (NSView* view)
+{
+    if ([view isKindOfClass: [WKWebView class]])
+        return (WKWebView*) view;
+    for (NSView* child in [view subviews])
+        if (WKWebView* found = findWebView (child))
+            return found;
+    return nil;
+}
+}
+
+InputDevice describeInput (const juce::String& name)
+{
+    const auto device = findDevice (name, kAudioObjectPropertyScopeInput);
+    return { name, juce::jmax (1, countChannels (device, kAudioObjectPropertyScopeInput)),
+             isBuiltIn (device, kAudioObjectPropertyScopeInput, 'emic') };
+}
+
+OutputDevice describeOutput (const juce::String& name)
+{
+    const auto device = findDevice (name, kAudioObjectPropertyScopeOutput);
+    return { name, isBuiltIn (device, kAudioObjectPropertyScopeOutput, 'hdpn') };
+}
+
+void requestMicrophone (std::function<void (bool)> done)
+{
+    switch ([AVCaptureDevice authorizationStatusForMediaType: AVMediaTypeAudio])
+    {
+        case AVAuthorizationStatusAuthorized:
+            done (true);
+            return;
+        case AVAuthorizationStatusDenied:
+        case AVAuthorizationStatusRestricted:
+            done (false);
+            return;
+        case AVAuthorizationStatusNotDetermined:
+            break;
+    }
+    [AVCaptureDevice requestAccessForMediaType: AVMediaTypeAudio
+                             completionHandler: ^(BOOL granted) { done (granted == YES); }];
+}
+
+// WebKit pinta a unas 60 imágenes por segundo salvo que se cambie esta opción privada. Con el
+// límite puesto, la autopista iba a tirones en una pantalla de 120 Hz (prototipo 003).
+bool removeFrameRateLimit (juce::Component& webView)
+{
+    auto* peer = webView.getPeer();
+    WKWebView* view = peer != nullptr ? findWebView ((__bridge NSView*) peer->getNativeHandle()) : nil;
+    if (view == nil)
+        return false;
+
+    WKPreferences* preferences = [[view configuration] preferences];
+    const SEL listFeatures = NSSelectorFromString (@"_features");
+    const SEL setFeature = NSSelectorFromString (@"_setEnabled:forFeature:");
+    if (! [WKPreferences respondsToSelector: listFeatures] || ! [preferences respondsToSelector: setFeature])
+        return false;
+
+    NSArray* features = reinterpret_cast<NSArray* (*) (id, SEL)> (objc_msgSend) ([WKPreferences class], listFeatures);
+    for (id feature in features)
+        if ([feature respondsToSelector: NSSelectorFromString (@"key")]
+            && [[feature valueForKey: @"key"] isEqual: @"PreferPageRenderingUpdatesNear60FPSEnabled"])
+        {
+            reinterpret_cast<void (*) (id, SEL, BOOL, id)> (objc_msgSend) (preferences, setFeature, NO, feature);
+            return true;
+        }
+    return false;
+}
+}

@@ -52,6 +52,37 @@ ${page_paths}};
 ")
 target_include_directories(Page INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/page")
 
+juce_add_gui_app(Trastazo
+    PRODUCT_NAME "Trastazo"
+    COMPANY_NAME "trastazo"
+    BUNDLE_ID com.trastazo.app
+    NEEDS_WEB_BROWSER TRUE
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "Para oír tu guitarra o tu bajo desde la interfaz de audio.")
+target_sources(Trastazo PRIVATE ${core_sources}
+    src/Bridge.cpp
+    src/JuceAudioDevices.cpp
+    src/Main.cpp)
+if(APPLE)
+    target_sources(Trastazo PRIVATE src/Platform_mac.mm)
+    set_source_files_properties(src/Platform_mac.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+    target_link_libraries(Trastazo PRIVATE "-framework AVFoundation" "-framework CoreAudio" "-framework WebKit")
+else()
+    target_sources(Trastazo PRIVATE src/Platform_linux.cpp)
+endif()
+target_compile_definitions(Trastazo PRIVATE
+    JUCE_USE_CURL=0
+    JUCE_PLUGINHOST_VST3=1
+    $<$<PLATFORM_ID:Darwin>:JUCE_PLUGINHOST_AU=1>
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Trastazo,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Trastazo,JUCE_VERSION>")
+target_link_libraries(Trastazo PRIVATE
+    Page
+    juce::juce_audio_utils
+    juce::juce_gui_extra
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+
 enable_testing()
 
 # Plugins mínimos para probar la carga real. No se instalan en la carpeta del usuario.
