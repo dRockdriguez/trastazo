@@ -40,4 +40,27 @@ GitHub genera la app para Mac en cada pull request que toque esta carpeta (flujo
 
 ## Resultado
 
-Pendiente de la prueba de David.
+**Funciona, con cero cortes. El retardo real queda sin medir**, porque la prueba se hizo sin el cable (28 de diciembre de 2026).
+
+Equipo: MacBook Pro con M1 Pro, macOS 27.2.1, interfaz M-Audio («USB AUDIO CODEC») a 44100 Hz con bloques de 64 muestras, y ToneGrid 1.1.89 en formato AU.
+
+| Medida | Límite | Resultado |
+| --- | --- | --- |
+| Cortes en 5 minutos | 0 | 0, cumple. El bloque más lento usó el 18 % del tiempo disponible |
+| Retardo de ida y vuelta medido con cable | < 12 ms | sin medir |
+
+Lo que declaran los aparatos suma 8,9 ms: 8,1 ms la interfaz y 0,8 ms ToneGrid. No basta para dar el límite por cumplido, porque una interfaz puede tardar más de lo que declara. David tocó con esa configuración y le pareció perfecto.
+
+No se probó ToneGrid en VST3 ni a 48000 Hz.
+
+## Decisión
+
+Seguir con JUCE y con el plugin dentro de la app. El retardo se medirá al hacer la calibración, que necesita esa misma medida.
+
+## Para la spec
+
+- No dar por hecho los 48000 Hz: la interfaz de David trabajó a 44100 Hz.
+- 64 muestras por bloque funciona en este equipo.
+- La app arranca en silencio y tiene que dejar claro cómo activar el sonido: David cargó ToneGrid, vio moverse la entrada y no oía nada.
+- Sumar al retardo de la interfaz el que declara el plugin.
+- Cargar AU y VST3.
