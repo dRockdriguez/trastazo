@@ -1,0 +1,135 @@
+cmake_minimum_required(VERSION 3.22)
+
+set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "")
+project(Trastazo VERSION 0.1.0 LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+include(FetchContent)
+FetchContent_Declare(JUCE
+    URL https://codeload.github.com/juce-framework/JUCE/tar.gz/refs/tags/9.0.7
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(JUCE)
+
+# Lo comparten la app y los tests. Main.cpp y los adaptadores de Mac no van aquí.
+set(core_sources
+    src/AudioEngine.cpp
+    src/DeviceSession.cpp
+    src/Hardware.cpp
+    src/JsonValues.cpp
+    src/JucePluginHost.cpp
+    src/Measurements.cpp
+    src/PageServer.cpp
+    src/PluginSession.cpp
+    src/SettingsStore.cpp
+    src/SoundController.cpp
+    src/SoundProtocol.cpp)
+
+# La página ya compilada va dentro del ejecutable.
+get_filename_component(page_dir "${CMAKE_CURRENT_SOURCE_DIR}/../ui/dist" ABSOLUTE)
+if(NOT EXISTS "${page_dir}/index.html")
+    message(FATAL_ERROR
+        "Falta la página compilada en ${page_dir}. Ejecuta antes «npm ci && npm run build» en la carpeta ui.")
+endif()
+file(GLOB_RECURSE page_files CONFIGURE_DEPENDS "${page_dir}/*")
+juce_add_binary_data(Page HEADER_NAME PageData.h NAMESPACE PageData SOURCES ${page_files})
+
+# JUCE solo guarda el nombre de cada archivo. Esta tabla añade su ruta, en el mismo orden.
+set(page_paths "")
+foreach(file IN LISTS page_files)
+    file(RELATIVE_PATH path "${page_dir}" "${file}")
+    string(APPEND page_paths "    \"${path}\",\n")
+endforeach()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/page/PagePaths.h" CONTENT
+"#pragma once
+
+namespace PageData
+{
+inline constexpr const char* paths[] =
+{
+${page_paths}};
+}
+")
+target_include_directories(Page INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/page")
+
+juce_add_gui_app(Trastazo
+    PRODUCT_NAME "Trastazo"
+    COMPANY_NAME "trastazo"
+    BUNDLE_ID com.trastazo.app
+    NEEDS_WEB_BROWSER TRUE
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "Para oír tu guitarra o tu bajo desde la interfaz de audio.")
+target_sources(Trastazo PRIVATE ${core_sources}
+    src/Bridge.cpp
+    src/JuceAudioDevices.cpp
+    src/Main.cpp)
+if(APPLE)
+    target_sources(Trastazo PRIVATE src/Platform_mac.mm)
+    set_source_files_properties(src/Platform_mac.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+    target_link_libraries(Trastazo PRIVATE "-framework AVFoundation" "-framework CoreAudio" "-framework WebKit")
+else()
+    target_sources(Trastazo PRIVATE src/Platform_linux.cpp)
+endif()
+target_compile_definitions(Trastazo PRIVATE
+    JUCE_USE_CURL=0
+    JUCE_PLUGINHOST_VST3=1
+    $<$<PLATFORM_ID:Darwin>:JUCE_PLUGINHOST_AU=1>
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Trastazo,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Trastazo,JUCE_VERSION>")
+target_link_libraries(Trastazo PRIVATE
+    Page
+    juce::juce_audio_utils
+    juce::juce_gui_extra
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+
+enable_testing()
+
+# Plugins mínimos para probar la carga real. No se instalan en la carpeta del usuario.
+function(add_test_plugin target source code)
+    juce_add_plugin(${target}
+        PRODUCT_NAME "${target}"
+        COMPANY_NAME "trastazo"
+        BUNDLE_ID "com.trastazo.tests.${target}"
+        PLUGIN_MANUFACTURER_CODE Tras
+        PLUGIN_CODE ${code}
+        FORMATS VST3
+        COPY_PLUGIN_AFTER_BUILD FALSE
+        ${ARGN})
+    target_sources(${target} PRIVATE ${source})
+    target_compile_definitions(${target} PUBLIC
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0)
+    target_link_libraries(${target}
+        PRIVATE juce::juce_audio_processors
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+endfunction()
+
+add_test_plugin(TrastazoHalfGain tests/plugin/HalfGainPlugin.cpp Half)
+add_test_plugin(TrastazoTestSynth tests/plugin/TestSynthPlugin.cpp Synt IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE)
+
+juce_add_console_app(TrastazoTests PRODUCT_NAME "TrastazoTests")
+file(GLOB test_files CONFIGURE_DEPENDS tests/*.cpp)
+target_sources(TrastazoTests PRIVATE ${core_sources} ${test_files})
+target_include_directories(TrastazoTests PRIVATE src)
+target_compile_definitions(TrastazoTests PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_UNIT_TESTS=0
+    JUCE_PLUGINHOST_VST3=1
+    $<$<PLATFORM_ID:Darwin>:JUCE_PLUGINHOST_AU=1>
+    # Para dejar correr el bucle de mensajes mientras se carga un plugin.
+    JUCE_MODAL_LOOPS_PERMITTED=1
+    TRASTAZO_PROTOCOL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/protocol"
+    TRASTAZO_PAGE_DIR="${page_dir}"
+    TRASTAZO_EFFECT_PLUGIN="$<GENEX_EVAL:$<TARGET_PROPERTY:TrastazoHalfGain_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>"
+    TRASTAZO_INSTRUMENT_PLUGIN="$<GENEX_EVAL:$<TARGET_PROPERTY:TrastazoTestSynth_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
+add_dependencies(TrastazoTests TrastazoHalfGain_VST3 TrastazoTestSynth_VST3)
+target_link_libraries(TrastazoTests PRIVATE
+    Page
+    juce::juce_audio_utils
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+
+add_test(NAME desktop COMMAND TrastazoTests)

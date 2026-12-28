@@ -56,6 +56,8 @@ Equipo: MacBook Pro con M1 Pro y pantalla ProMotion, macOS 27.2.1, M-Audio («US
 | Imágenes de más de 25 ms | ≤ 1 % | 16,91 % | 0,01 % (2 de 35993) |
 | Cortes de audio | 0 | 0 | 0 |
 
+**Corrección posterior:** esos «0 cortes» solo cuentan los bloques que tardaron más de lo que duran. No incluyen los que CoreAudio da por perdidos, porque en Mac `getXRunCount` de JUCE 9.0.7 devuelve siempre -1. La app de escritorio sí los cuenta y repite la prueba de 5 minutos.
+
 La primera medida usó Neurontube y David cambió de plugin a mitad, así que no es comparable del todo. Otras dos medidas más cortas, también con el límite puesto, lo confirman: 52,3 imágenes por segundo con la pantalla a 120 Hz y 30,0 a 60 Hz.
 
 **Qué no era:** ni la ventana del plugin, ni la gráfica (cada imagen le cuesta 2 ms), ni el minimapa o las luces: el diagnóstico da 120 con y sin ellos.

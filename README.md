@@ -6,7 +6,10 @@ Aplicación para practicar guitarra, bajo y batería con partituras de Guitar Pr
 - La batería electrónica entra por MIDI.
 - Se puede practicar con bucles y control de velocidad, y habrá un modo juego con puntuación.
 
-El proyecto está empezando. Por ahora abre partituras, deja elegir las pistas y enseña las notas de guitarra y bajo en una autopista en 3D, con botones para reproducir, pausar y volver al principio. También se puede elegir si la cuerda más grave va abajo o arriba.
+El proyecto está empezando. Tiene dos pantallas:
+
+- **Preparación:** se abre la partitura y se elige la pista que se va a tocar. En la app de Mac, también la entrada, la salida y el plugin de la guitarra.
+- **Juego:** las notas llegan por una autopista en 3D, con botones para reproducir, pausar y volver al principio. Se puede elegir si la cuerda más grave va abajo o arriba.
 
 Para practicar un trozo:
 
@@ -15,13 +18,31 @@ Para practicar un trozo:
 - La velocidad se elige entre el 50 y el 100 %.
 - Antes de empezar y en cada vuelta del trozo hay una cuenta atrás de un compás, que se puede desactivar.
 
-Todavía no suena ni escucha lo que tocas.
+En la app de Mac tu guitarra o tu bajo suenan por el plugin que elijas. La canción todavía no suena, y la app no puntúa lo que tocas.
 
-La autopista necesita un navegador con WebGL 2.
+## Probar la app de Mac
 
-## Probar la interfaz
+Hace falta macOS 12 o posterior. Sirve para Mac con Apple Silicon y con Intel.
 
-Hace falta [Node.js](https://nodejs.org) 22 o posterior:
+1. Entra en [App para Mac](https://github.com/dRockdriguez/trastazo/actions/workflows/app-mac.yml) con tu cuenta de GitHub, abre la última ejecución correcta y descarga **Trastazo-mac**.
+2. Descomprime el archivo y abre `Trastazo.app`. La app no está firmada con una cuenta de Apple: la primera vez, ve a Ajustes del Sistema, Privacidad y seguridad, y pulsa «Abrir igualmente».
+3. En **Sonido**, elige la entrada, la salida y el plugin. macOS pedirá permiso para usar el micrófono: es la entrada de la guitarra. Con cada versión nueva puede volver a pedirlo.
+4. Pulsa «Escuchar mi guitarra». Empieza apagada cada vez que abres la app.
+
+El menú **Medidas** copia las imágenes por segundo y los cortes de audio desde la última vez.
+
+Para compilarla hacen falta CMake 3.22 o posterior y las herramientas de Xcode:
+
+```sh
+cd ui && npm ci && npm run build && cd ..
+cmake -S desktop -B desktop/build -DCMAKE_BUILD_TYPE=Release
+cmake --build desktop/build --parallel
+ctest --test-dir desktop/build --output-on-failure
+```
+
+## Probar la interfaz en el navegador
+
+Es igual que la app, pero sin el apartado Sonido. La autopista necesita un navegador con WebGL 2. Hace falta [Node.js](https://nodejs.org) 22 o posterior:
 
 ```sh
 cd ui

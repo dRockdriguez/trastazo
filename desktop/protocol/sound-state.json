@@ -1,0 +1,37 @@
+{
+  "input": {
+    "selected": { "id": "USB AUDIO  CODEC#1", "name": "USB AUDIO  CODEC, entrada 2" },
+    "connected": true,
+    "options": [
+      { "id": "USB AUDIO  CODEC#0", "name": "USB AUDIO  CODEC, entrada 1" },
+      { "id": "USB AUDIO  CODEC#1", "name": "USB AUDIO  CODEC, entrada 2" },
+      { "id": "Micrófono del MacBook Pro#0", "name": "Micrófono del MacBook Pro" }
+    ]
+  },
+  "output": {
+    "selected": { "id": "Interfaz desenchufada", "name": "Interfaz desenchufada" },
+    "connected": false,
+    "options": [{ "id": "USB AUDIO  CODEC", "name": "USB AUDIO  CODEC" }]
+  },
+  "plugins": [
+    { "id": "AudioUnit:Effects/aufx,tone,grid", "name": "ToneGrid", "format": "AudioUnit" },
+    { "id": "/Library/Audio/Plug-Ins/VST3/Neurontube.vst3", "name": "Neurontube", "format": "VST3" }
+  ],
+  "plugin": { "selected": "AudioUnit:Effects/aufx,tone,grid", "status": "ready" },
+  "canListen": false,
+  "guitarOn": false,
+  "volume": 50,
+  "tracksPanelOpen": true,
+  "notices": [
+    { "code": "chooseDevices" },
+    { "code": "permissionDenied" },
+    { "code": "inputMissing", "name": "Interfaz de entrada" },
+    { "code": "outputMissing", "name": "Interfaz desenchufada" },
+    { "code": "deviceFailed", "name": "USB AUDIO  CODEC" },
+    { "code": "feedbackRisk" },
+    { "code": "pluginMissing", "name": "ToneGrid" },
+    { "code": "pluginFailed", "name": "Neurontube" },
+    { "code": "pluginCrashed", "name": "ToneGrid" },
+    { "code": "pluginNotEffect", "name": "Sintetizador" }
+  ]
+}

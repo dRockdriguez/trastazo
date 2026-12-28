@@ -1,14 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createScreen } from '../src/screen';
 import { readTestScore } from './helpers';
+import {
+  button,
+  damagedFile,
+  goToPreparation,
+  isVisible,
+  play,
+  playOption,
+  preparation,
+  root,
+  select,
+  startAppInBrowser,
+  statusMessage,
+  trackSwitch,
+} from './screen-helpers';
 
-let root: HTMLElement;
-
-beforeEach(() => {
-  root = document.createElement('main');
-  document.body.replaceChildren(root);
-  createScreen(root);
-});
+beforeEach(() => startAppInBrowser());
 
 function accessibleLabel(control: HTMLInputElement): string {
   const labelElements = Array.from(control.labels ?? [], (label) => label.textContent);
@@ -30,6 +37,7 @@ function open(score: string, name = score): void {
 
 /** Imita al navegador: elegir un archivo rellena `files` y `value`, y vaciar `value` vacía también `files`. */
 function openFile(file: File): void {
+  goToPreparation();
   const selector = fileInput();
   // jsdom no deja construir un FileList ni dar valor a un selector de archivo.
   let chosen = [file];
@@ -45,7 +53,8 @@ function openFile(file: File): void {
 }
 
 function visibleTitle(): string | undefined {
-  return root.querySelector('h1')?.textContent.trim();
+  const title = root.querySelector('h1');
+  return title && isVisible(title) ? title.textContent.trim() : undefined;
 }
 
 describe('Abrir archivos de Guitar Pro', () => {
@@ -67,7 +76,7 @@ describe('Mostrar los datos de la partitura', () => {
     await vi.waitFor(() => expect(visibleTitle()).toBe('Ejercicio de prueba'));
     expect(root.textContent).toContain('Trastazo');
 
-    const tracks = Array.from(root.querySelectorAll('li'), (track) => track.textContent);
+    const tracks = Array.from(preparation().querySelectorAll('li'), (track) => track.textContent);
     const expectedNotes = [
       { name: 'Guitarra solista', instrument: 'Guitarra' },
       { name: 'Bajo', instrument: 'Bajo' },
@@ -107,18 +116,7 @@ async function openQuintet(): Promise<void> {
   await vi.waitFor(() => expect(visibleTitle()).toBe('Ejercicio de prueba'));
 }
 
-/** Busca el control cada vez, porque la pantalla puede volver a crearlo tras un clic. */
-function trackControl(kind: 'checkbox' | 'radio', accessibleName: string): HTMLInputElement {
-  const control = Array.from(root.querySelectorAll<HTMLInputElement>(`li input[type="${kind}"]`)).find(
-    (candidate) => accessibleLabel(candidate) === accessibleName,
-  );
-  if (!control) throw new Error(`No hay ningún control ${kind} con la etiqueta "${accessibleName}"`);
-  return control;
-}
-
-const enabledCheckbox = (track: string) => trackControl('checkbox', `Activar ${track}`);
-const playOption = (track: string) => trackControl('radio', `Tocar ${track}`);
-const activeTracks = () => FIVE_TRACKS.filter((track) => enabledCheckbox(track).checked);
+const activeTracks = () => FIVE_TRACKS.filter((track) => trackSwitch(track).checked);
 const selectedTracks = () => FIVE_TRACKS.filter((track) => playOption(track).checked);
 
 function selectedTrackRegion(): HTMLElement | null {
@@ -134,27 +132,30 @@ function selectedTrackText(): string {
 describe('Activar y desactivar cada pista', () => {
   it('Partitura recién abierta: los cinco interruptores aparecen activados', async () => {
     await openQuintet();
+    select('Guitarra solista');
 
     expect(activeTracks()).toEqual(FIVE_TRACKS);
   });
 
   it('Desactivar una pista: solo cambia la de bajo y la guitarra sigue elegida', async () => {
     await openQuintet();
-    playOption('Guitarra solista').click();
+    select('Guitarra solista');
 
-    enabledCheckbox('Bajo').click();
+    trackSwitch('Bajo').click();
 
     expect(activeTracks()).toEqual(['Guitarra solista', 'Batería', 'Voz', 'Teclado']);
+    goToPreparation();
     expect(selectedTracks()).toEqual(['Guitarra solista']);
   });
 
   it('Desactivar la pista que se toca: queda desactivada y sigue elegida', async () => {
     await openQuintet();
-    playOption('Guitarra solista').click();
+    select('Guitarra solista');
 
-    enabledCheckbox('Guitarra solista').click();
+    trackSwitch('Guitarra solista').click();
 
     expect(activeTracks()).toEqual(['Bajo', 'Batería', 'Voz', 'Teclado']);
+    goToPreparation();
     expect(selectedTracks()).toEqual(['Guitarra solista']);
   });
 });
@@ -180,6 +181,7 @@ describe('Elegir la pista que se toca', () => {
     playOption('Batería').click();
 
     expect(selectedTracks()).toEqual(['Batería']);
+    play();
     expect(activeTracks()).toEqual(FIVE_TRACKS);
   });
 });
@@ -231,13 +233,6 @@ describe('Mostrar los datos de la pista elegida', () => {
   });
 });
 
-/** Texto de los mensajes de estado, o una cadena vacía si no se ve ninguno. */
-function statusMessage(): string {
-  return Array.from(root.querySelectorAll('[role="status"]'), (state) => state.textContent)
-    .join(' ')
-    .trim();
-}
-
 const NO_PLAYABLE_TRACKS = /ninguna pista que se pueda tocar/i;
 
 describe('Avisar si no hay pistas que se puedan tocar', () => {
@@ -245,9 +240,9 @@ describe('Avisar si no hay pistas que se puedan tocar', () => {
     open('no-playable-tracks.gp');
 
     await vi.waitFor(() => expect(visibleTitle()).toBe('Solo voz y teclado'));
-    expect(root.querySelectorAll('li')).toHaveLength(2);
-    expect(enabledCheckbox('Voz').checked).toBe(true);
-    expect(enabledCheckbox('Teclado').checked).toBe(true);
+    expect(preparation().querySelectorAll('li')).toHaveLength(2);
+    // Sin ninguna pista que tocar no se llega al juego, donde están los interruptores.
+    expect(button('Tocar').disabled).toBe(true);
     expect(statusMessage()).toMatch(NO_PLAYABLE_TRACKS);
   });
 
@@ -270,11 +265,6 @@ async function waitForAlertAbout(name: string): Promise<void> {
   expect(notice()).toMatch(/no (se )?ha podido leer/i);
 }
 
-function damagedFile(): File {
-  const complete = readTestScore('quintet.gp');
-  return new File([complete.slice(0, complete.length / 2) as Uint8Array<ArrayBuffer>], 'cortado.gp');
-}
-
 function textNamedAsGuitarPro(): File {
   return new File(['Lista de la compra: pan, leche y café.\n'], 'notas.gp5');
 }
@@ -285,16 +275,17 @@ describe('Avisar si el archivo no se puede leer', () => {
     { scenario: 'Archivo que no es de Guitar Pro', createFile: textNamedAsGuitarPro },
   ])('$scenario: avisa y la partitura anterior sigue con las mismas elecciones', async ({ createFile }) => {
     await openQuintet();
-    enabledCheckbox('Bajo').click();
-    playOption('Guitarra solista').click();
+    select('Guitarra solista');
+    trackSwitch('Bajo').click();
     const file = createFile();
 
     openFile(file);
 
     await waitForAlertAbout(file.name);
     expect(visibleTitle()).toBe('Ejercicio de prueba');
-    expect(activeTracks()).toEqual(['Guitarra solista', 'Batería', 'Voz', 'Teclado']);
     expect(selectedTracks()).toEqual(['Guitarra solista']);
+    play();
+    expect(activeTracks()).toEqual(['Guitarra solista', 'Batería', 'Voz', 'Teclado']);
   });
 
   it('Archivo dañado sin ninguna partitura abierta: también avisa', async () => {

@@ -1,0 +1,13 @@
+[
+  { "type": "ready" },
+  { "type": "setInput", "id": "USB AUDIO  CODEC#1" },
+  { "type": "setOutput", "id": "USB AUDIO  CODEC" },
+  { "type": "setGuitarOn", "on": true },
+  { "type": "setGuitarOn", "on": false },
+  { "type": "setVolume", "volume": 80 },
+  { "type": "selectPlugin", "id": "AudioUnit:Effects/aufx,tone,grid" },
+  { "type": "selectPlugin", "id": null },
+  { "type": "openPluginWindow" },
+  { "type": "setTracksPanelOpen", "open": false },
+  { "type": "reportFrames", "frames": 118, "milliseconds": 1000.5, "slowFrames": 2 }
+]

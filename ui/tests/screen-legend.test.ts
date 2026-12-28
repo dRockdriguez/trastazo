@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { isVisible, open, openQuintet, root, select, startApp, textOf } from './screen-helpers';
+import { foldingPanel, isVisible, open, openQuintet, select, startApp, textOf } from './screen-helpers';
 
 // El módulo real carga Three.js. Aquí solo hace falta la clase del error, la misma para la pantalla y el test.
 const { No3DError } = vi.hoisted(() => ({ No3DError: class No3DError extends Error {} }));
@@ -10,7 +10,7 @@ vi.mock('../src/highway', () => ({
   },
 }));
 
-const legend = () => root.querySelector('details')!;
+const legend = () => foldingPanel('Leyenda');
 const entries = () => [...legend().querySelectorAll('li span')].map(textOf);
 
 const DRUM_ENTRIES = [

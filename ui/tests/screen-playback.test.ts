@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { readTestScore } from './helpers';
 import {
   openFile,
   openQuintet,
@@ -23,6 +22,11 @@ import {
   isVisible,
   view,
   drumsView,
+  damagedFile,
+  foldingPanel,
+  goToPreparation,
+  play,
+  trackSwitches,
 } from './screen-helpers';
 
 // El módulo real carga Three.js. Aquí solo hace falta la clase del error, la misma para la pantalla y el test.
@@ -41,14 +45,20 @@ const visibleButtons = () =>
 
 describe('4.1 Controles', () => {
   it.each(['Guitarra solista', 'Bajo'])(
-    'los botones, el compás y la autopista aparecen al elegir una pista, no antes: %s',
+    'los botones, el compás y la autopista aparecen al pasar al juego, no antes: %s',
     async (track) => {
       await openQuintet();
       expect(visibleButtons()).toEqual([]);
       expect(visibleBar()).toBeUndefined();
       expect(visibleHighways()).toEqual([]);
 
-      select(track);
+      playOption(track).click();
+      frame();
+      expect(visibleButtons()).toEqual([]);
+      expect(visibleBar()).toBeUndefined();
+      expect(visibleHighways()).toEqual([]);
+
+      play();
 
       expect(visibleButtons()).toEqual(['Reproducir', 'Volver al principio', 'Cuerda grave arriba']);
       expect(state()).toEqual({ isPlaying: false, bar: 'Compás 1 de 8', nextNote: near(0) });
@@ -155,11 +165,6 @@ describe('4.1 Controles', () => {
   });
 });
 
-function damagedFile(): File {
-  const complete = readTestScore('quintet.gp');
-  return new File([complete.slice(0, complete.length / 2) as Uint8Array<ArrayBuffer>], 'cortado.gp');
-}
-
 /** Cuerdas del instrumento y cuerdas en las que hay notas a la vista. */
 const visibleStrings = () => ({
   ofInstrument: view().stringCount,
@@ -190,7 +195,7 @@ describe('4.2 Cambios de pista y de archivo', () => {
     expect(visibleBar()).toBe('Compás 4 de 8');
   });
 
-  it('De guitarra a batería y volver: en marcha en el segundo 5 ve los golpes, y al volver está en 6,5', async () => {
+  it('De guitarra a batería y volver: ve los golpes en pausa en el segundo 5, y al volver está en 6,5', async () => {
     await openQuintet();
     select('Guitarra solista');
     disableCountIn();
@@ -199,18 +204,19 @@ describe('4.2 Cambios de pista y de archivo', () => {
 
     select('Batería');
 
-    expect(state()).toEqual({ isPlaying: true, bar: 'Compás 3 de 8', nextNote: near(1 / 3) });
+    expect(state()).toEqual({ isPlaying: false, bar: 'Compás 3 de 8', nextNote: near(1 / 3) });
     expect(new Set(drumsView().hits.map(({ piece }) => piece))).toEqual(new Set(['kick']));
     expect(root.textContent).not.toMatch(/aún no existe/i);
-    expect(visibleButtons()).toEqual(expect.arrayContaining(['Pausar', 'Volver al principio']));
-    expect(root.querySelectorAll('li input[type="checkbox"]')).toHaveLength(5);
+    expect(visibleButtons()).toEqual(expect.arrayContaining(['Reproducir', 'Volver al principio']));
+    expect(trackSwitches()).toHaveLength(5);
     expect(root.querySelector('section[aria-label="Pista que tocas"]')?.textContent).toContain('Batería');
 
+    click('Reproducir');
     elapse(1.5);
     select('Guitarra solista');
 
     expect(visibleStrings()).toEqual({ ofInstrument: 6, withNotes: [6] });
-    expect(state()).toEqual({ isPlaying: true, bar: 'Compás 3 de 8', nextNote: near(1 / 6) });
+    expect(state()).toEqual({ isPlaying: false, bar: 'Compás 3 de 8', nextNote: near(1 / 6) });
   });
 
   it('Otra partitura: al abrirla en el segundo 5 de otra, está en el segundo 0 y en pausa', async () => {
@@ -229,7 +235,7 @@ describe('4.2 Cambios de pista y de archivo', () => {
     expect(state()).toEqual(atStart);
   });
 
-  it('Otra partitura: la autopista de la anterior se destruye y no quedan botones hasta elegir pista', async () => {
+  it('Otra partitura: la autopista de la anterior se destruye y no quedan botones hasta volver al juego', async () => {
     await openQuintet();
     select('Guitarra solista');
     expect(visibleHighways()).toHaveLength(1);
@@ -241,7 +247,7 @@ describe('4.2 Cambios de pista y de archivo', () => {
     expect(visibleBar()).toBeUndefined();
   });
 
-  it('Archivo ilegible: avisa, y la canción sigue desde el segundo 5 con la misma pista', async () => {
+  it('Archivo ilegible: avisa, y al volver al juego la canción sigue en el segundo 5, en pausa y con la misma pista', async () => {
     await openQuintet();
     select('Guitarra solista');
     disableCountIn();
@@ -253,7 +259,10 @@ describe('4.2 Cambios de pista y de archivo', () => {
     frame();
 
     expect(playOption('Guitarra solista').checked).toBe(true);
-    expect(state()).toEqual({ isPlaying: true, bar: 'Compás 3 de 8', nextNote: near(1 / 3) });
+    play();
+    expect(visibleStrings()).toEqual({ ofInstrument: 6, withNotes: [6] });
+    expect(state()).toEqual({ isPlaying: false, bar: 'Compás 3 de 8', nextNote: near(1 / 3) });
+    click('Reproducir');
     elapse(1.5);
     expect(state()).toEqual({ isPlaying: true, bar: 'Compás 3 de 8', nextNote: near(1 / 6) });
   });
@@ -315,7 +324,7 @@ describe('4.3 Orden de las cuerdas', () => {
 describe('4.5 Avisos en el lugar de la autopista', () => {
   const NO_3D = /autopista no se puede mostrar en este navegador/i;
 
-  it('Navegador sin 3D: avisa y se siguen viendo la partitura, las pistas y los datos de la elegida', async () => {
+  it('Navegador sin 3D: avisa y se ve el panel de pistas, y en la preparación, la partitura y la pista elegida', async () => {
     startApp(() => {
       throw new No3DError();
     });
@@ -325,8 +334,14 @@ describe('4.5 Avisos en el lugar de la autopista', () => {
     select('Guitarra solista');
 
     expect(root.textContent).toMatch(NO_3D);
-    expect(root.querySelector('h1')?.textContent).toBe('Ejercicio de prueba');
-    expect(root.querySelectorAll('li input[type="checkbox"]')).toHaveLength(5);
+    expect(isVisible(foldingPanel('Pistas'))).toBe(true);
+    expect(trackSwitches()).toHaveLength(5);
+
+    goToPreparation();
+
+    const title = root.querySelector('h1')!;
+    expect(isVisible(title)).toBe(true);
+    expect(title.textContent).toBe('Ejercicio de prueba');
     expect(playOption('Guitarra solista').checked).toBe(true);
     const data = root.querySelector('section[aria-label="Pista que tocas"]')?.textContent;
     expect(data).toContain('8 compases');

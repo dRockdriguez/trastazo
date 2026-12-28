@@ -1,12 +1,13 @@
 import { createDrumScene } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
-import { createElementWithText } from './elements';
+import { createButton, createPercentageSlider } from './elements';
 import { createScene, visibleBoundaries } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
 import { createLegend } from './legend';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
+import type { SoundBridge } from './sound-bridge';
 
 /** Lo que la pantalla necesita del navegador. Los tests ponen el suyo. */
 export interface Environment {
@@ -15,15 +16,21 @@ export interface Environment {
   /** Llama a `draw` en cada fotograma, sin parar. */
   onEachFrame(draw: () => void): void;
   createHighway(container: HTMLElement): Highway;
+  /** null en el navegador, donde no está la app de escritorio. */
+  sound: SoundBridge | null;
 }
 
 /** La autopista y sus controles. Hay uno para toda la vida de la página. */
 export interface PlaybackPanel {
   element: HTMLElement;
-  /** Deja la canción al principio y en pausa, con el panel oculto hasta que se elija una pista. */
+  /** Deja la canción al principio y en pausa, sin ninguna pista a la vista. */
   open(score: Score): void;
   /** Muestra la pista sin mover la canción. El panel tiene que estar ya en la página. */
   selectTrack(trackIndex: number): void;
+  /** Cancela también la cuenta atrás. */
+  pause(): void;
+  /** Falso en pausa y durante la cuenta atrás. */
+  isSongMoving(): boolean;
 }
 
 interface Song {
@@ -35,7 +42,8 @@ interface Song {
 /** Lo que se ve de una pista en ese segundo de la canción. */
 type ViewAt = (seconds: number) => View;
 
-export function createPlaybackPanel(environment: Environment): PlaybackPanel {
+/** `tracksPanel` se ve encima de la autopista, enfrente de la leyenda. */
+export function createPlaybackPanel(environment: Environment, tracksPanel: HTMLElement): PlaybackPanel {
   const minimap = createMinimap({ seek: seekToBar, setLoop });
   const highwayArea = document.createElement('div');
   highwayArea.className = 'highway';
@@ -49,7 +57,6 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   countInElement.hidden = true;
   const view = document.createElement('div');
   view.className = 'view';
-  view.append(highwayArea, notice, countInElement);
 
   const missingSoundsNotice = document.createElement('p');
   missingSoundsNotice.className = 'missing-sounds';
@@ -57,6 +64,7 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   missingSoundsNotice.hidden = true;
 
   const legend = createLegend();
+  view.append(highwayArea, notice, countInElement, tracksPanel, legend.element);
 
   const playButton = createButton('Reproducir');
   const restartButton = createButton('Volver al principio');
@@ -67,7 +75,10 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
     countInEnabled = pressed;
     song?.player.setCountInEnabled(countInEnabled);
   });
-  const speed = createSpeedControl((selected) => song?.player.setSpeed(selected));
+  const speed = createPercentageSlider(
+    { text: 'Velocidad', accessibleName: 'Velocidad', min: 50, step: 5, value: 100 },
+    (percentage) => song?.player.setSpeed(percentage / 100),
+  );
   const bar = document.createElement('p');
   const clearLoopButton = createButton('Quitar repetición');
 
@@ -86,8 +97,7 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   const element = document.createElement('section');
   element.className = 'playback';
   element.setAttribute('aria-label', 'Reproducción');
-  element.hidden = true;
-  element.append(minimap.element, view, missingSoundsNotice, controls, legend.element);
+  element.append(minimap.element, view, missingSoundsNotice, controls);
 
   let lowOnTop = false;
   let countInEnabled = true;
@@ -108,7 +118,8 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
   });
 
   environment.onEachFrame(() => {
-    if (!song || element.hidden) return;
+    // En la preparación no se ve nada de esto.
+    if (!song || element.closest('[hidden]')) return;
     const { score, timeline, player } = song;
     const seconds = player.seconds();
     setText(playButton, player.isPlaying() ? 'Pausar' : 'Reproducir');
@@ -191,11 +202,10 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
     open(score) {
       const timeline = createTimeline(score);
       const player = createPlayer(environment.now, timeline.duration, timeline.countInAt);
-      player.setSpeed(speed.selected());
+      player.setSpeed(speed.control.valueAsNumber / 100);
       player.setCountInEnabled(countInEnabled);
       song = { score, timeline, player };
       showLoop();
-      element.hidden = true;
       viewAt = null;
       highway?.destroy();
       highway = null;
@@ -203,7 +213,6 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
     selectTrack(trackIndex) {
       if (!song) return;
       const track = song.score.tracks[trackIndex]!;
-      element.hidden = false;
       orderButton.hidden = track.kind === 'drums';
       viewAt = showTrack(song, trackIndex, track);
       showNotice('');
@@ -218,6 +227,8 @@ export function createPlaybackPanel(environment: Environment): PlaybackPanel {
       legend.show(track.kind === 'drums' ? 'drums' : 'strings');
       legend.element.hidden = highway === null;
     },
+    pause: () => song?.player.pause(),
+    isSongMoving: () => song !== null && song.player.isPlaying() && song.player.countIn() === null,
   };
 }
 
@@ -228,12 +239,6 @@ function setText(element: HTMLElement, text: string): void {
 
 function setHidden(element: HTMLElement, hidden: boolean): void {
   if (element.hidden !== hidden) element.hidden = hidden;
-}
-
-function createButton(text: string): HTMLButtonElement {
-  const button = createElementWithText('button', text);
-  button.type = 'button';
-  return button;
 }
 
 /** Botón que se queda pulsado mientras está activado. */
@@ -251,30 +256,4 @@ function createToggle(
     onChange(pressed);
   });
   return button;
-}
-
-interface SpeedControl {
-  element: HTMLElement;
-  /** 1 es el 100 %. */
-  selected(): number;
-}
-
-function createSpeedControl(onChange: (speed: number) => void): SpeedControl {
-  const control = document.createElement('input');
-  control.type = 'range';
-  control.min = '50';
-  control.max = '100';
-  control.step = '5';
-  control.value = '100';
-  control.setAttribute('aria-label', 'Velocidad');
-  const percentage = createElementWithText('span', '100 %');
-  const element = createElementWithText('label', 'Velocidad');
-  element.append(control, percentage);
-
-  const selected = () => control.valueAsNumber / 100;
-  control.addEventListener('input', () => {
-    percentage.textContent = `${control.value} %`;
-    onChange(selected());
-  });
-  return { element, selected };
 }
