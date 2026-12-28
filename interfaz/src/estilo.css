@@ -145,6 +145,31 @@ h2 {
   text-align: center;
 }
 
+/* La autopista o el aviso, con la cuenta atrás encima. */
+.vista {
+  position: relative;
+}
+
+.cuenta-atras {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: clamp(6rem, 20vmin, 10rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  /* El borde oscuro la separa de las notas claras. */
+  -webkit-text-stroke: 0.1em #07111b;
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+
+.cuenta-atras[hidden] {
+  display: none;
+}
+
 .controles {
   display: flex;
   flex-wrap: wrap;
@@ -159,6 +184,29 @@ h2 {
   min-width: 8rem;
 }
 
+/* "Quitar repetición" guarda su sitio, para que los demás no se muevan cuando aparece. */
+.controles button[hidden] {
+  display: inline-block;
+  visibility: hidden;
+}
+
+.controles label {
+  flex-wrap: nowrap;
+  align-items: center;
+  min-height: 44px;
+}
+
+.controles input {
+  width: 8rem;
+}
+
+/* Cabe "100 %", para que nada se mueva al cambiar la velocidad. */
+.controles label span {
+  min-width: 3.25rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .controles p {
   font-variant-numeric: tabular-nums;
 }
@@ -168,6 +216,16 @@ h2 {
   height: 3.5rem;
   padding: 0.5rem 0;
   background: #07111b;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Por dentro, porque ocupa todo el ancho y fuera se cortaría. */
+.minimapa:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
 }
 
 .minimapa[hidden] {
@@ -191,6 +249,19 @@ h2 {
 
 .minimapa .actual {
   fill: #ff7bf5;
+}
+
+/* El trozo que se repite: ámbar, con los mismos tres tonos. */
+.minimapa .en-trozo {
+  fill: #d98a1f;
+}
+
+.minimapa .en-trozo.pasado {
+  fill: #8f5a14;
+}
+
+.minimapa .en-trozo.actual {
+  fill: #ffd27a;
 }
 
 /* La marca de por dónde va. */

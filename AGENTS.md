@@ -1,6 +1,13 @@
 # trastazo
 
-Aplicación de escritorio tipo Rocksmith para guitarra, bajo y batería. Lee partituras de Guitar Pro, deja practicar en bucle y puntúa lo que se toca. Se escribe en español: documentos, specs, commits y textos de la app.
+Aplicación de escritorio tipo Rocksmith para guitarra, bajo y batería. Lee partituras de Guitar Pro, deja practicar en bucle y puntúa lo que se toca.
+
+## Idioma
+
+- **Código, en inglés:** nombres de carpetas y archivos de código, variables, funciones, tipos, clases de CSS y scripts.
+- **Todo lo demás, en español:** textos de la app, documentos, OpenSpec, issues, commits, pull requests, comentarios del código y descripciones de los tests, que repiten las de la spec.
+
+El código anterior a esta regla se pasa a inglés en un pull request propio. Hasta entonces, lo nuevo sigue el nombre de lo que ya existe en el archivo que toca.
 
 Diseño técnico: https://claude.ai/artifact/G8XXGVp2p814TREX72LeEL
 
@@ -27,13 +34,24 @@ Si un cambio pequeño crece hasta cumplir algo de la última fila, se para y se 
 ### Cambio grande
 
 1. **Preparar la spec con David, en la conversación.** La sesión principal propone un borrador en lenguaje llano: qué hace, qué casos se comprueban y qué queda fuera. Se corrige hasta que David la acepta de forma expresa.
-2. **Crear la issue en GitHub** con la spec aceptada, tal cual, y pasarle el enlace a David. La issue guarda lo acordado. Aquí se para: no se escribe código ni se toca el repositorio.
+2. **Crear la issue en GitHub** con la spec aceptada, tal cual y con la etiqueta `pendiente`, y pasarle el enlace a David. La issue guarda lo acordado. Aquí se para: no se escribe código ni se toca el repositorio.
 3. **Esperar a que David pida implementar esa issue.** Puede haber varias aceptadas a la vez; el orden lo elige David. Cuando lo pida, los pasos siguientes se hacen con la skill `implementar-issue`.
 4. **Planificarla.** `creador-specs` pasa la issue a OpenSpec (spec, diseño y tareas) sin añadir decisiones. Es el plan de trabajo: David no lo revisa y no se le pide el visto bueno.
 5. **Implementarla con TDD**, en la misma rama que el plan. El pull request cierra la issue (`Closes #número`).
 6. **Revisarla.** `revisor` siempre; además `revisor-audio` si toca el motor de audio y `evaluador-deteccion` si toca la detección.
 7. **Fusionarla** y decirle a David cómo probarla: en el navegador o, si afecta al audio o al juego, con el instrumento.
 8. **Archivar** el cambio de OpenSpec cuando David dé la prueba por buena. Si pide retoques, se hacen antes de archivar.
+
+### Estado de las issues
+
+| Momento | Estado |
+| --- | --- |
+| Spec aceptada | Abierta, con la etiqueta `pendiente` |
+| Se empieza a planificar | Abierta, con `en progreso` en lugar de `pendiente` |
+| Se para a preguntar a David | Sigue `en progreso`, con un comentario que dice qué falta |
+| Se fusiona el pull request | La cierra el pull request; se quita `en progreso` |
+
+Solo hay una issue `en progreso` por hilo de trabajo.
 
 ### Cuándo preguntar a David
 

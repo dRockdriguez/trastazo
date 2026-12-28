@@ -12,6 +12,16 @@ export interface Evento {
   muerta: boolean;
 }
 
+/** Compás que se cuenta antes de empezar a tocar. */
+export interface Cuenta {
+  pulsos: number;
+  /** Con la canción al 100 % de velocidad. */
+  segundosPorPulso: number;
+}
+
+/** Segundos que se perdonan por redondeo, para que justo en un cambio de tempo valga el nuevo. */
+const MARGEN_DE_REDONDEO = 1e-6;
+
 export interface LineaDeTiempo {
   /** Duración de la canción en segundos, con sus repeticiones. */
   duracion: number;
@@ -21,6 +31,8 @@ export interface LineaDeTiempo {
   limitesDeCompas: number[];
   /** Número del compás escrito que suena en ese segundo. */
   compasEn(segundo: number): number;
+  /** Cuenta atrás para empezar en ese segundo, con su compás escrito y su tempo. */
+  cuentaEn(segundo: number): Cuenta;
 }
 
 export function crearLineaDeTiempo(partitura: Partitura): LineaDeTiempo {
@@ -32,7 +44,7 @@ export function crearLineaDeTiempo(partitura: Partitura): LineaDeTiempo {
     negras += duracion;
   }
 
-  const segundosEscritos = crearRelojEscrito(partitura, negrasDeCompases);
+  const { segundosEscritos, segundosPorNegraEn } = crearRelojEscrito(partitura, negrasDeCompases);
 
   /** Compases en el orden en que se tocan, con el segundo de la canción en el que empiezan. */
   const vueltas: { compas: number; inicio: number }[] = [];
@@ -43,6 +55,8 @@ export function crearLineaDeTiempo(partitura: Partitura): LineaDeTiempo {
     const principio = negrasDeCompases[compas - 1]!;
     duracion += segundosEscritos(principio + partitura.duraciones[compas - 1]!) - segundosEscritos(principio);
   }
+
+  const vueltaEn = (segundo: number) => ultimoHasta(vueltas, segundo, ({ inicio }) => inicio);
 
   return {
     duracion,
@@ -74,7 +88,14 @@ export function crearLineaDeTiempo(partitura: Partitura): LineaDeTiempo {
       // Los adornos y los compases con más notas de las que caben invaden el compás de al lado.
       return eventos.sort((a, b) => a.inicio - b.inicio);
     },
-    compasEn: (segundo) => ultimoHasta(vueltas, segundo, (vuelta) => vuelta.inicio).compas,
+    compasEn: (segundo) => vueltaEn(segundo).compas,
+    cuentaEn(segundo) {
+      const segundoConMargen = segundo + MARGEN_DE_REDONDEO;
+      const { compas, inicio } = vueltaEn(segundoConMargen);
+      const segundoEscrito = segundosEscritos(negrasDeCompases[compas - 1]!) + segundoConMargen - inicio;
+      const { numerador, denominador } = partitura.metricas[compas - 1]!;
+      return { pulsos: numerador, segundosPorPulso: (4 / denominador) * segundosPorNegraEn(segundoEscrito) };
+    },
   };
 }
 
@@ -86,11 +107,15 @@ function adornosIniciales({ pistas, recorrido }: Partitura): number[] {
     .map(({ posicion }) => posicion);
 }
 
-/** Pasa de negras a segundos como si la partitura se tocara en el orden escrito, sin repeticiones ni saltos. */
+/** Relaciona negras y segundos como si la partitura se tocara en el orden escrito, sin repeticiones ni saltos. */
 function crearRelojEscrito(
   { tempos, duraciones }: Partitura,
   negrasDeCompases: number[],
-): (negra: number) => number {
+): {
+  segundosEscritos: (negra: number) => number;
+  /** Lo que dura una negra al tempo de ese segundo escrito. */
+  segundosPorNegraEn: (segundoEscrito: number) => number;
+} {
   /** Trozos con el mismo tempo: dónde empiezan, en negras y en segundos. */
   const tramos: { negra: number; segundo: number; segundosPorNegra: number }[] = [];
   for (const { compas, posicion, pulsosPorMinuto } of tempos) {
@@ -100,9 +125,13 @@ function crearRelojEscrito(
     tramos.push({ negra, segundo, segundosPorNegra: 60 / pulsosPorMinuto });
   }
 
-  return (negra) => {
-    const tramo = ultimoHasta(tramos, negra, ({ negra }) => negra);
-    return tramo.segundo + (negra - tramo.negra) * tramo.segundosPorNegra;
+  return {
+    segundosEscritos(negra) {
+      const tramo = ultimoHasta(tramos, negra, ({ negra }) => negra);
+      return tramo.segundo + (negra - tramo.negra) * tramo.segundosPorNegra;
+    },
+    segundosPorNegraEn: (segundoEscrito) =>
+      ultimoHasta(tramos, segundoEscrito, ({ segundo }) => segundo).segundosPorNegra,
   };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leerPartitura, type Nota, type Partitura, type Tempo } from '../src/lector';
+import { leerPartitura, type Metrica, type Nota, type Partitura, type Tempo } from '../src/lector';
 import { crearLineaDeTiempo } from '../src/linea-de-tiempo';
 import { leerPartituraDePrueba } from './ayudas';
 
@@ -33,8 +33,11 @@ const pista = (notas: Nota[]) => ({
   notas,
 });
 
-/** Partitura en 4/4 y con una pista. Si no se dice otra cosa, va a 120 y se toca seguida. */
-function partitura(compases: number, opciones: { notas?: Nota[]; tempos?: Tempo[]; recorrido?: number[] } = {}): Partitura {
+/** Partitura con una pista y compases de cuatro negras. Si no se dice otra cosa, es de 4/4, va a 120 y se toca seguida. */
+function partitura(
+  compases: number,
+  opciones: { notas?: Nota[]; tempos?: Tempo[]; recorrido?: number[]; metricas?: Metrica[] } = {},
+): Partitura {
   return {
     titulo: '',
     artista: '',
@@ -43,6 +46,7 @@ function partitura(compases: number, opciones: { notas?: Nota[]; tempos?: Tempo[
     tempos: opciones.tempos ?? [tempo(1, 0, 120)],
     recorrido: opciones.recorrido ?? Array.from({ length: compases }, (_, i) => i + 1),
     duraciones: Array.from({ length: compases }, () => 4),
+    metricas: opciones.metricas ?? Array.from({ length: compases }, () => ({ numerador: 4, denominador: 4 })),
   };
 }
 
@@ -256,5 +260,59 @@ describe('Límites de los compases', () => {
     );
 
     expect(linea.limitesDeCompas).toEqual([0, 2, 4, 6, 10].map((segundo) => expect.closeTo(segundo, DECIMALES)));
+  });
+});
+
+describe('Compás de la cuenta atrás', () => {
+  const cuenta = (pulsos: number, segundosPorPulso: number) => ({
+    pulsos,
+    segundosPorPulso: expect.closeTo(segundosPorPulso, DECIMALES),
+  });
+
+  it('Empezar un 4/4: a 120, 4 pulsos de medio segundo', () => {
+    expect(crearLineaDeTiempo(partitura(2)).cuentaEn(0)).toEqual(cuenta(4, 0.5));
+  });
+
+  it('Compás de 6/8: a 120 negras por minuto, 6 pulsos de 0,25 segundos', () => {
+    const metricas = [
+      { numerador: 4, denominador: 4 },
+      { numerador: 6, denominador: 8 },
+    ];
+    const linea = crearLineaDeTiempo({ ...partitura(2, { metricas }), duraciones: [4, 3] });
+
+    expect(linea.cuentaEn(2)).toEqual(cuenta(6, 0.25));
+  });
+
+  it('Anacrusa: aunque dure una negra, se cuenta el 4/4 completo', () => {
+    const linea = crearLineaDeTiempo({ ...partitura(2, { notas: [] }), duraciones: [1, 4] });
+
+    expect(linea.cuentaEn(0)).toEqual(cuenta(4, 0.5));
+  });
+
+  // De 120 a 90 en el compás 3, que empieza en el segundo 4.
+  it.each([
+    { caso: 'justo donde cambia, al nuevo', segundo: 4, pulsosPorMinuto: 90 },
+    { caso: 'donde cambia, con un error de redondeo, también al nuevo', segundo: 4 - 1e-9, pulsosPorMinuto: 90 },
+    { caso: 'un poco antes, al anterior', segundo: 3.9, pulsosPorMinuto: 120 },
+  ])('Tempo y velocidad: $caso', ({ segundo, pulsosPorMinuto }) => {
+    const linea = crearLineaDeTiempo(partitura(4, { tempos: [tempo(1, 0, 120), tempo(3, 0, 90)] }));
+
+    expect(linea.cuentaEn(segundo)).toEqual(cuenta(4, 60 / pulsosPorMinuto));
+  });
+
+  it('Tempo y velocidad: el tempo que cambia a mitad de un compás vale desde ese punto', () => {
+    const linea = crearLineaDeTiempo(partitura(2, { tempos: [tempo(1, 0, 120), tempo(2, 0.5, 90)] }));
+
+    expect([2, 3].map((segundo) => linea.cuentaEn(segundo))).toEqual([cuenta(4, 0.5), cuenta(4, 60 / 90)]);
+  });
+
+  it('Tempo y velocidad: en la segunda vuelta de una repetición, al tempo del compás que toca', () => {
+    const linea = crearLineaDeTiempo(
+      partitura(4, { recorrido: [1, 2, 3, 4, 1, 2, 3, 4], tempos: [tempo(1, 0, 120), tempo(3, 0, 90)] }),
+    );
+    const segundaVuelta = 4 + 8 * (60 / 90); // 9,333
+
+    expect(linea.cuentaEn(segundaVuelta)).toEqual(cuenta(4, 0.5));
+    expect(linea.cuentaEn(segundaVuelta + 4)).toEqual(cuenta(4, 60 / 90));
   });
 });

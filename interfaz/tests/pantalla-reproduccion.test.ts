@@ -1,7 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Autopista } from '../src/autopista';
-import { crearPantalla } from '../src/pantalla';
 import { leerPartituraDePrueba } from './ayudas';
+import {
+  abrirArchivo,
+  abrirQuinteto,
+  abrirRepeticiones,
+  autopistas,
+  autopistasVisibles,
+  boton,
+  buscarBoton,
+  cerca,
+  compasVisible,
+  desactivarCuenta,
+  elegir,
+  estado,
+  fotograma,
+  iniciar,
+  minimapa,
+  opcionDeTocar,
+  pasan,
+  pulsar,
+  raiz,
+  seVe,
+  vista,
+} from './ayudas-pantalla';
 
 // El módulo real carga Three.js. Aquí solo hace falta la clase del error, la misma para la pantalla y el test.
 const { SinDibujo3D } = vi.hoisted(() => ({ SinDibujo3D: class SinDibujo3D extends Error {} }));
@@ -12,142 +33,10 @@ vi.mock('../src/autopista', () => ({
   },
 }));
 
-type Vista = Parameters<Autopista['pintar']>[0];
-
-interface AutopistaFalsa {
-  contenedor: HTMLElement;
-  ultimaVista: Vista | null;
-  destruida: boolean;
-}
-
-let raiz: HTMLElement;
-/** En segundos. Solo la mueve el test, y no empieza en 0, como tampoco lo hace la del navegador. */
-let hora: number;
-let alPintar: (() => void)[];
-let autopistas: AutopistaFalsa[];
-
-function crearAutopistaFalsa(contenedor: HTMLElement): Autopista {
-  const falsa: AutopistaFalsa = { contenedor, ultimaVista: null, destruida: false };
-  autopistas.push(falsa);
-  return {
-    pintar: (vista) => {
-      if (falsa.destruida) throw new Error('Se ha pintado una autopista ya destruida');
-      falsa.ultimaVista = vista;
-    },
-    destruir: () => {
-      falsa.destruida = true;
-    },
-  };
-}
-
-function iniciar(crearAutopista: (contenedor: HTMLElement) => Autopista = crearAutopistaFalsa): void {
-  hora = 1000;
-  alPintar = [];
-  autopistas = [];
-  raiz = document.createElement('main');
-  document.body.replaceChildren(raiz);
-  crearPantalla(raiz, { ahora: () => hora, cadaFotograma: (pintar) => alPintar.push(pintar), crearAutopista });
-}
-
 beforeEach(() => iniciar());
-
-function fotograma(): void {
-  alPintar.forEach((pintar) => pintar());
-}
-
-function pasan(segundos: number): void {
-  hora += segundos;
-  fotograma();
-}
-
-function abrirArchivo(archivo: File): void {
-  const selector = raiz.querySelector<HTMLInputElement>('input[type="file"]')!;
-  // jsdom no deja construir un FileList.
-  Object.defineProperty(selector, 'files', { configurable: true, value: [archivo] });
-  selector.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
-async function abrir(partitura: string, titulo: string): Promise<void> {
-  abrirArchivo(new File([leerPartituraDePrueba(partitura) as Uint8Array<ArrayBuffer>], partitura));
-  await vi.waitFor(() => expect(raiz.querySelector('h1')?.textContent).toBe(titulo));
-  fotograma();
-}
-
-/**
- * Ocho compases de negras. A 120 los dos primeros y a 90 desde el 3, que empieza en el segundo 4,000.
- * El 4 empieza en el 6,667 y el 5, en el 9,333. Todas las notas van al aire en la cuerda más aguda.
- */
-const abrirQuinteto = () => abrir('quinteto.gp', 'Ejercicio de prueba');
-/** Ocho compases de negras a 120, de 2 segundos cada uno. Los cuatro primeros se repiten: dura 24 segundos. */
-const abrirRepeticiones = () => abrir('repeticiones.gp', 'Con repeticiones');
-
-function opcionDeTocar(pista: string): HTMLInputElement {
-  const opcion = raiz.querySelector<HTMLInputElement>(`input[type="radio"][aria-label="Tocar ${pista}"]`);
-  if (!opcion) throw new Error(`No se puede elegir la pista "${pista}"`);
-  return opcion;
-}
-
-function elegir(pista: string): void {
-  opcionDeTocar(pista).click();
-  fotograma();
-}
-
-const seVe = (elemento: Element) => elemento.isConnected && !elemento.closest('[hidden]');
-const textoDe = (elemento: Element) => (elemento.textContent ?? '').replace(/\s+/g, ' ').trim();
-
-function buscarBoton(nombre: string): HTMLButtonElement | undefined {
-  return [...raiz.querySelectorAll('button')].find(
-    (boton) => seVe(boton) && (boton.getAttribute('aria-label') ?? textoDe(boton)) === nombre,
-  );
-}
-
-function boton(nombre: string): HTMLButtonElement {
-  const encontrado = buscarBoton(nombre);
-  if (!encontrado) throw new Error(`No se ve ningún botón "${nombre}"`);
-  return encontrado;
-}
-
-function pulsar(nombre: string): void {
-  boton(nombre).click();
-  fotograma();
-}
 
 const botonesVisibles = () =>
   ['Reproducir', 'Pausar', 'Volver al principio', 'Cuerda grave arriba'].filter((nombre) => buscarBoton(nombre));
-
-function compasVisible(): string | undefined {
-  return [...raiz.querySelectorAll('*')]
-    .filter(seVe)
-    .map(textoDe)
-    .find((texto) => /^Compás \d+ de \d+$/.test(texto));
-}
-
-const autopistasVisibles = () => autopistas.filter(({ contenedor, destruida }) => !destruida && seVe(contenedor));
-
-function vista(): Vista {
-  const visibles = autopistasVisibles();
-  if (visibles.length !== 1) throw new Error(`Se esperaba una autopista a la vista y hay ${visibles.length}`);
-  const { ultimaVista } = visibles[0]!;
-  if (!ultimaVista) throw new Error('La autopista está a la vista, pero no se ha pintado');
-  return ultimaVista;
-}
-
-/** Segundos que faltan para la próxima nota, o `null` si no se ve ninguna que no haya llegado. */
-function faltanParaLaProxima(): number | null {
-  const porLlegar = vista()
-    .notas.map(({ faltan }) => faltan)
-    .filter((faltan) => faltan > -0.001);
-  return porLlegar.length === 0 ? null : Math.min(...porLlegar);
-}
-
-/** Lo que el usuario ve del punto de la canción. */
-const estado = () => ({
-  enMarcha: buscarBoton('Pausar') !== undefined && buscarBoton('Reproducir') === undefined,
-  compas: compasVisible(),
-  proxima: faltanParaLaProxima(),
-});
-
-const cerca = (segundos: number) => expect.closeTo(segundos, 3);
 
 describe('4.1 Controles', () => {
   it.each(['Guitarra solista', 'Bajo'])(
@@ -168,6 +57,7 @@ describe('4.1 Controles', () => {
   it('Compás en una repetición: en los segundos 7, 9 y 17 se ven los compases 4, 1 y 5', async () => {
     await abrirRepeticiones();
     elegir('Guitarra');
+    desactivarCuenta();
     pulsar('Reproducir');
 
     pasan(7);
@@ -181,6 +71,7 @@ describe('4.1 Controles', () => {
   it('Pausar y seguir: pausa en 3, espera 10 segundos sin moverse y un segundo después de seguir está en 4', async () => {
     await abrirRepeticiones();
     elegir('Guitarra');
+    desactivarCuenta();
     pulsar('Reproducir');
     pasan(3);
     pulsar('Pausar');
@@ -203,6 +94,7 @@ describe('4.1 Controles', () => {
   it('Volver desde la mitad: en pausa en el segundo 9, queda en 0, en el compás 1 y en pausa', async () => {
     await abrirQuinteto();
     elegir('Guitarra solista');
+    desactivarCuenta();
     pulsar('Reproducir');
     pasan(9);
     pulsar('Pausar');
@@ -219,6 +111,7 @@ describe('4.1 Controles', () => {
   it('Volver mientras se reproduce: en el segundo 9, sigue reproduciéndose desde 0', async () => {
     await abrirQuinteto();
     elegir('Guitarra solista');
+    desactivarCuenta();
     pulsar('Reproducir');
     pasan(9);
 
@@ -235,6 +128,7 @@ describe('4.1 Controles', () => {
   it('Final de la canción: dura 24 segundos y a los 30 está parada en el último compás', async () => {
     await abrirRepeticiones();
     elegir('Guitarra');
+    desactivarCuenta();
     pulsar('Reproducir');
     pasan(23.875);
     expect(estado()).toEqual({ enMarcha: true, compas: 'Compás 8 de 8', proxima: null });
@@ -248,6 +142,7 @@ describe('4.1 Controles', () => {
   it('Reproducir otra vez: después del final empieza de nuevo desde el segundo 0', async () => {
     await abrirRepeticiones();
     elegir('Guitarra');
+    desactivarCuenta();
     pulsar('Reproducir');
     pasan(30);
 
@@ -274,6 +169,7 @@ describe('4.2 Cambios de pista y de archivo', () => {
   it('De guitarra a bajo: en pausa en el segundo 5, se ven las notas del bajo en el mismo punto', async () => {
     await abrirQuinteto();
     elegir('Guitarra solista');
+    desactivarCuenta();
     pulsar('Reproducir');
     pasan(5);
     pulsar('Pausar');
@@ -296,6 +192,7 @@ describe('4.2 Cambios de pista y de archivo', () => {
   it('Otra partitura: al abrirla en el segundo 5 de otra, está en el segundo 0 y en pausa', async () => {
     await abrirQuinteto();
     elegir('Guitarra solista');
+    desactivarCuenta();
     pulsar('Reproducir');
     pasan(5);
 
@@ -323,6 +220,7 @@ describe('4.2 Cambios de pista y de archivo', () => {
   it('Archivo ilegible: avisa, y la canción sigue desde el segundo 5 con la misma pista', async () => {
     await abrirQuinteto();
     elegir('Guitarra solista');
+    desactivarCuenta();
     pulsar('Reproducir');
     pasan(5);
 
@@ -351,6 +249,7 @@ describe('4.3 Orden de las cuerdas', () => {
   it('Cambiar el orden: la grave pasa arriba, los colores no cambian y la canción sigue en el segundo 5', async () => {
     await abrirQuinteto();
     elegir('Guitarra solista');
+    desactivarCuenta();
     pulsar('Reproducir');
     pasan(5);
     pulsar('Pausar');
@@ -396,6 +295,7 @@ describe('4.5 Avisos en el lugar de la autopista', () => {
   it('Elegir la batería: la autopista deja su sitio al aviso y la canción conserva su punto', async () => {
     await abrirQuinteto();
     elegir('Guitarra solista');
+    desactivarCuenta();
     expect(raiz.textContent).not.toMatch(SIN_VISTA_DE_BATERIA);
     pulsar('Reproducir');
     pasan(5);
@@ -438,6 +338,7 @@ describe('4.5 Avisos en el lugar de la autopista', () => {
 it('las rayas de compás se acercan con las notas, también al repetir', async () => {
   await abrirRepeticiones();
   elegir('Guitarra');
+  desactivarCuenta();
   pulsar('Reproducir');
   expect(vista().limitesDeCompas).toEqual([0, 2]);
 
@@ -449,18 +350,17 @@ it('las rayas de compás se acercan con las notas, también al repetir', async (
 });
 
 describe('Minimapa de la canción', () => {
-  const minimapa = () => raiz.querySelector<HTMLElement>('[role="progressbar"]')!;
-
   it('muestra los compases en el orden en que se tocan y avanza con la canción', async () => {
     await abrirRepeticiones();
     elegir('Guitarra');
+    desactivarCuenta();
     expect(minimapa().querySelectorAll('rect')).toHaveLength(12);
 
     pulsar('Reproducir');
     pasan(12);
-    expect(minimapa().getAttribute('aria-valuenow')).toBe('50');
+    expect(minimapa().getAttribute('aria-valuenow')).toBe('7');
     pulsar('Volver al principio');
-    expect(minimapa().getAttribute('aria-valuenow')).toBe('0');
+    expect(minimapa().getAttribute('aria-valuenow')).toBe('1');
   });
 
   it('no se ve con la batería', async () => {
