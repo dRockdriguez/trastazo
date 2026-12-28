@@ -43,11 +43,11 @@ El modelo guarda la lista completa: compás, posición dentro del compás y valo
 
 ### Archivos de prueba hechos por nosotros
 
-Son partituras mínimas inventadas, sin melodías de canciones existentes. Se guardan en el repositorio junto con lo necesario para volver a generarlas. **Ninguna de estas vías está probada todavía**; se comprueban en las tareas 1.2, 5.1 y 5.2:
+Son partituras mínimas inventadas, sin melodías de canciones existentes. Se guardan en el repositorio junto con lo necesario para volver a generarlas. La vía de `.gp` ya está probada; las demás se comprueban en las tareas 5.1 y 5.2:
 
 | Formato | Vía que se probará | Duda |
 | --- | --- | --- |
-| `.gp` | Escribir la partitura en alphaTex y exportarla con alphaTab | Si conserva pistas, afinación y tempos a mitad de compás |
+| `.gp` | Escribir la partitura en alphaTex y exportarla con alphaTab | Resuelta en la tarea 1.2: conserva pistas, afinación y tempos a mitad de compás |
 | `.gp3`, `.gp4`, `.gp5` | Generarlos con PyGuitarPro, solo como herramienta de desarrollo | Si escribe bien los tres formatos y qué obliga su licencia |
 | `.gpx` | Buscar un programa que lo exporte o construir el archivo | No conocemos una vía segura; es el formato con más riesgo |
 

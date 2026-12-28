@@ -9,7 +9,7 @@ Antes de 2.1, 2.2, 3.2 y 3.3 hay que cerrar con David la duda correspondiente de
 ## 1. Base y primer archivo
 
 - [x] 1.1 Crear en `interfaz/` el esqueleto mínimo de TypeScript con Vite y Vitest. Se comprueba con la página abierta en el navegador y la orden de tests funcionando.
-- [ ] 1.2 Leer un `.gp`: generar el archivo de prueba propio (guitarra, bajo, batería, voz y teclado; 8 compases) y obtener su título, artista y nombres de pista. Resuelve la duda de `design.md` sobre exportar con alphaTab.
+- [x] 1.2 Leer un `.gp`: generar el archivo de prueba propio (guitarra, bajo, batería, voz y teclado; 8 compases) y obtener su título, artista y nombres de pista. Resuelve la duda de `design.md` sobre exportar con alphaTab.
 
 ## 2. Leer la partitura
 
