@@ -29,4 +29,4 @@ Ninguna tarea exige que David pruebe con el instrumento. La 5.1 exige que la pru
 
 ## 5. Comprobación
 
-- [ ] 5.1 **Comprobación de David, sin instrumento:** en el navegador, con un archivo suyo, confirma que acierta al pulsar y arrastrar en el minimapa, que el trozo se repite, que la velocidad cambia sin perder el punto y que la cuenta atrás se lee bien y da tiempo a prepararse. El archivo no se sube al repositorio.
+- [x] 5.1 **Comprobación de David, sin instrumento:** en el navegador, con un archivo suyo, confirma que acierta al pulsar y arrastrar en el minimapa, que el trozo se repite, que la velocidad cambia sin perder el punto y que la cuenta atrás se lee bien y da tiempo a prepararse. El archivo no se sube al repositorio.
