@@ -15,20 +15,20 @@ El grupo 1 se prueba entero en Linux. Solo la 4.2 exige que David pruebe con el 
 
 ## 2. App en Windows
 
-- [ ] 2.1 `CMakeLists.txt` para Windows y `app-windows.yml` con compilación y tests, con el disparador temporal de la rama. Es configuración y no lleva test previo: se comprueba que los tests de `desktop/` pasan en Windows, incluida la carga del VST3 de prueba, y que un test que falla hace fallar el workflow.
-- [ ] 2.2 `Platform_windows.cpp` y las familias WASAPI y ASIO reales: descripción de los aparatos, permiso y cortes. Son adaptadores sin test previo: se comprueba que compilan con `TRASTAZO_ASIO` y sin ella.
-- [ ] 2.3 Ventana: datos de WebView2 en su carpeta y menú «Medidas» dentro de la ventana. Es aspecto y configuración: se comprueba en Linux que «Copiar medidas» copia y que la página ocupa el resto, y en Windows, que la carpeta se crea donde toca.
+- [x] 2.1 `CMakeLists.txt` para Windows y `app-windows.yml` con compilación y tests, con el disparador temporal de la rama. Es configuración y no lleva test previo: se comprueba que los tests de `desktop/` pasan en Windows, incluida la carga del VST3 de prueba, y que un test que falla hace fallar el workflow.
+- [x] 2.2 `Platform_windows.cpp` y las familias WASAPI y ASIO reales: descripción de los aparatos, permiso y cortes. Son adaptadores sin test previo: se comprueba que compilan con `TRASTAZO_ASIO` y sin ella.
+- [x] 2.3 Ventana: datos de WebView2 en su carpeta y menú «Medidas» dentro de la ventana. Es aspecto y configuración: se comprueba en Linux que «Copiar medidas» copia y que la página ocupa el resto, y en Windows, que la carpeta se crea donde toca.
 
 ## 3. Instalador y publicación
 
-- [ ] 3.1 `Trastazo.iss` y su prueba en `app-windows.yml`: instala en silencio, con WebView2 quitado si se puede; están el acceso y la entrada de la lista de aplicaciones; la app sigue abierta y la página ha cargado; al desinstalar no queda el programa y se conservan los ajustes.
+- [x] 3.1 `Trastazo.iss` y su prueba en `app-windows.yml`: instala en silencio, con WebView2 quitado si se puede; están el acceso y la entrada de la lista de aplicaciones; la app sigue abierta y la página ha cargado; al desinstalar no queda el programa y se conservan los ajustes.
 - [x] 3.2 `scripts/publish-installer.sh`, con un `gh` falso: crea la versión si no existe; si existe, solo sube; si otro la crea a la vez, sigue y sube; cualquier otro error lo hace fallar; al repetirlo, sustituye el instalador.
 - [ ] 3.3 Los dos workflows publican con ese script, y el número de la etiqueta llega a la app y al instalador de Windows. Es configuración: se comprueba que «App para Mac» sigue pasando, lanzado a mano en la rama, y que el ejecutable de Windows lleva el número que se le da.
 - [ ] 3.4 Versión con ASIO: casilla al lanzar a mano, instalador cifrado que dura 1 día, y nunca desde una etiqueta. Es configuración: se comprueba que lo cifrado se abre con la clave privada, que no se sube nada sin cifrar y que la versión normal no lleva ASIO.
 
 ## 4. Documentación y comprobación
 
-- [ ] 4.1 `README.md`: instalarla en Windows, el aviso por no ir firmada, el modo exclusivo y publicar los dos instaladores. `AGENTS.md`: lanzar `app-windows.yml` a mano si se toca algo propio de Windows, y Mac primero deja de ser una suposición. Se quita el disparador temporal. Se comprueba que `app-windows.yml` ha pasado en el último cambio de la rama.
+- [x] 4.1 `README.md`: instalarla en Windows, el aviso por no ir firmada, el modo exclusivo y publicar los dos instaladores. `AGENTS.md`: lanzar `app-windows.yml` a mano si se toca algo propio de Windows, y Mac primero deja de ser una suposición. Se quita el disparador temporal. Se comprueba que `app-windows.yml` ha pasado en el último cambio de la rama.
 - [ ] 4.2 **Prueba de David, con el instrumento**, en su PC, con las dos versiones:
   - Con ASIO, la guitarra suena por la interfaz ASIO y por un aparato normal. Sin ASIO, suena por un aparato normal y no aparece ninguno de ASIO (criterio 4).
   - ToneGrid en VST3 carga, abre su ventana y recuerda su sonido (criterio 6).
