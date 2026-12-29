@@ -44,14 +44,20 @@ function removeWebView2() {
   return webView2Version() === undefined
 }
 
+/** Sin valor si no se puede. */
+function openSocket(url) {
+  const socket = new WebSocket(url)
+  return new Promise((resolve) => Object.assign(socket, { onopen: () => resolve(socket), onerror: () => resolve() }))
+}
+
 /** La página de la app, a través de la depuración remota de WebView2. */
 async function connect() {
-  const target = await waitFor('la página', async () => {
+  // Al arrancar, WebView2 cambia de página y puede cortar la conexión: se vuelve a probar.
+  const socket = await waitFor('la página', async () => {
     const targets = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json`).then((answer) => answer.json(), () => [])
-    return targets.find(({ type }) => type === 'page')
+    const target = targets.find(({ type, url }) => type === 'page' && url.includes('juce.backend'))
+    return target && openSocket(target.webSocketDebuggerUrl)
   })
-  const socket = new WebSocket(target.webSocketDebuggerUrl)
-  await new Promise((resolve, reject) => Object.assign(socket, { onopen: resolve, onerror: reject }))
 
   let lastId = 0
   const send = (method, params) =>
