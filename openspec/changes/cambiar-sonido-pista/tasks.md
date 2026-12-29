@@ -20,7 +20,7 @@ Ninguna tarea exige la guitarra. La 4.2 la prueba David de oído en su Mac.
 
 ## 4. Comprobación
 
-- [ ] 4.1 Recorrido en la app con `sound-changes.gp`: reproducir, saltar por encima del cambio y repetir un trozo que lo contiene, sin errores en la consola. En `README.md`, una línea que diga que cada pista cambia de sonido donde lo marca la partitura.
+- [x] 4.1 Recorrido en la app con `sound-changes.gp`: reproducir, saltar por encima del cambio y repetir un trozo que lo contiene, sin errores en la consola. En `README.md`, una línea que diga que cada pista cambia de sonido donde lo marca la partitura.
 - [ ] 4.2 **Prueba de David, en su Mac y sin guitarra:** con una canción suya que pase de limpio a distorsión, el cambio se oye en su sitio, sin chasquidos, también al saltar y al repetir un trozo; las pistas sin cambios suenan como antes.
 
 ## Workflow follow-up
