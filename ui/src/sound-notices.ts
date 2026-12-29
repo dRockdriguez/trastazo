@@ -6,7 +6,7 @@ type System = SoundState['system'];
 const PERMISSION_DENIED: Record<System, string> = {
   mac: 'macOS no deja que la app oiga tu guitarra. Dale permiso en Ajustes del Sistema, en Privacidad y seguridad, Micrófono.',
   windows:
-    'Windows no deja que la app oiga tu guitarra. Dale permiso en Configuración, en Privacidad y seguridad (en Windows 10, Privacidad), Micrófono, también para las aplicaciones de escritorio.',
+    'Windows no deja que la app oiga tu guitarra. Dale permiso en Configuración, en Privacidad y seguridad (en Windows 10, Privacidad), Micrófono, también para las aplicaciones de escritorio, y vuelve a abrir Trastazo.',
 };
 
 const COMPUTER: Record<System, string> = { mac: 'Mac', windows: 'PC' };

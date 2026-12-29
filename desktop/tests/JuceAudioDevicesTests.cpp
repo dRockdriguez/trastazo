@@ -804,7 +804,7 @@ private:
             setPlugged (*asio.connections, other, false);
             normal.type->systemChanged();
 
-            expect (! asio.connections->requested.contains (usb), "Ha comprobado la que está en uso");
+            expect (! asio.connections->requested.contains (usb), utf8 ("Ha comprobado la que está en uso"));
             expect (asio.connections->requested.contains (other), utf8 ("No ha comprobado la otra"));
             expectDrivers (devices, usbAsio);
             expect (devices.isRunning(), "Ha cortado el sonido");

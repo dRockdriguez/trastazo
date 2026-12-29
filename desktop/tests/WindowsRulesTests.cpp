@@ -66,7 +66,7 @@ private:
             expect (windows::isMicrophoneDenied (values), utf8 ("Los demás faltan, valor ") + juce::String (i));
         }
 
-        beginTest ("Permiso concedido o sin decidir: no está denegado");
+        beginTest (utf8 ("Permiso concedido o sin decidir: no está denegado"));
         expect (! windows::isMicrophoneDenied ({ allow, allow, allow, allow }));
         expect (! windows::isMicrophoneDenied ({ allow, std::nullopt, std::nullopt, allow }));
         expect (! windows::isMicrophoneDenied ({ std::nullopt, std::nullopt, std::nullopt, std::nullopt }));
