@@ -29,6 +29,17 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/captures"
           node scripts/test-windows-installer.mjs "$RUNNER_TEMP/Trastazo-Setup.exe" 0.1.0 "$RUNNER_TEMP/captures"
+      - name: Capturas en el registro
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem "$env:RUNNER_TEMP/captures/*.png" | ForEach-Object {
+            $jpg = [IO.Path]::ChangeExtension($_.FullName, 'jpg')
+            $image = [Drawing.Image]::FromFile($_.FullName)
+            $image.Save($jpg, [Drawing.Imaging.ImageFormat]::Jpeg)
+            "IMG $($_.BaseName) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($jpg)))"
+          }
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

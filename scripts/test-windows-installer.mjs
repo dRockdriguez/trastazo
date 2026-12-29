@@ -72,9 +72,7 @@ async function connect() {
 
 async function openApp(capture) {
   // Desde el acceso del menú Inicio, como lo haría cualquiera.
-  spawnSync('cmd', ['/c', 'start', '', shortcut], {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${DEBUG_PORT}` },
-  })
+  spawnSync('cmd', ['/c', 'start', '', shortcut])
   const page = await connect().catch((error) => {
     showState()
     throw error
@@ -109,6 +107,10 @@ async function closeApp(page) {
   spawnSync('taskkill', ['/IM', 'Trastazo.exe'])
   await waitFor('que se cierre la app', () => !isRunning())
 }
+
+// Así se puede hablar con la página. La variable de entorno equivalente no llega a la app desde el acceso directo.
+const DEBUG_KEY = 'SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'
+execFileSync('reg', ['add', `HKLM\\${DEBUG_KEY}`, '/v', 'Trastazo.exe', '/d', `--remote-debugging-port=${DEBUG_PORT}`, '/f'])
 
 const hadNoWebView2 = removeWebView2()
 console.log(hadNoWebView2 ? 'WebView2 quitado, para probar su instalación.' : `::warning::No se ha podido quitar WebView2 ${webView2Version()}.`)
