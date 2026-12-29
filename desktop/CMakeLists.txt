@@ -173,6 +173,10 @@ target_compile_definitions(TrastazoTests PRIVATE
     TRASTAZO_EFFECT_PLUGIN="$<GENEX_EVAL:$<TARGET_PROPERTY:TrastazoHalfGain_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>"
     TRASTAZO_INSTRUMENT_PLUGIN="$<GENEX_EVAL:$<TARGET_PROPERTY:TrastazoTestSynth_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
 add_dependencies(TrastazoTests TrastazoHalfGain_VST3 TrastazoTestSynth_VST3)
+if(MSVC)
+    # Los tests guardan motores enteros en la pila, y Windows solo da 1 MB. En la app están en memoria aparte.
+    target_link_options(TrastazoTests PRIVATE /STACK:8388608)
+endif()
 target_link_libraries(TrastazoTests PRIVATE
     Page
     Sound

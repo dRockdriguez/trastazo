@@ -75,7 +75,10 @@ async function openApp(capture) {
   spawnSync('cmd', ['/c', 'start', '', shortcut], {
     env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${DEBUG_PORT}` },
   })
-  const page = await connect()
+  const page = await connect().catch((error) => {
+    showState()
+    throw error
+  })
   await waitFor('la pantalla de preparación', () => page.evaluate(`document.querySelector('section.sound') !== null`))
   // La app ha contestado a la página: ha llegado el estado del sonido.
   await waitFor('los avisos de Sonido', () => page.evaluate(`document.querySelector('.sound-notices').textContent !== ''`))
@@ -91,6 +94,13 @@ function captureScreen(file) {
     $image = New-Object System.Drawing.Bitmap $size.Width, $size.Height
     [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($size.Location, [System.Drawing.Point]::Empty, $size.Size)
     $image.Save('${file}')`
+  spawnSync('powershell', ['-NoProfile', '-Command', script], { stdio: 'inherit' })
+}
+
+/** Para entender un fallo: lo que se ve en la pantalla y los procesos en marcha. */
+function showState() {
+  captureScreen(join(captures, 'fallo.png'))
+  const script = `Get-CimInstance Win32_Process | Where-Object Name -match 'Trastazo|webview2' | Format-List Name, CommandLine`
   spawnSync('powershell', ['-NoProfile', '-Command', script], { stdio: 'inherit' })
 }
 

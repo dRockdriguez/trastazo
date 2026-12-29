@@ -1,0 +1,38 @@
+# Provisional, solo en la rama: prueba el instalador de una ejecución anterior sin compilar otra vez.
+name: Prueba del instalador
+on:
+  push:
+    branches: [feature/app-windows]
+    paths: [scripts/test-windows-installer.mjs]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Descargar el último instalador
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Trastazo-windows&per_page=1" -q '.artifacts[0].id')"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > setup.zip
+          unzip setup.zip -d "$RUNNER_TEMP"
+      - name: Probarlo
+        run: |
+          mkdir -p "$RUNNER_TEMP/captures"
+          node scripts/test-windows-installer.mjs "$RUNNER_TEMP/Trastazo-Setup.exe" 0.1.0 "$RUNNER_TEMP/captures"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: Capturas-prueba
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 1

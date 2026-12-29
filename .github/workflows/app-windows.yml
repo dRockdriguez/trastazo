@@ -8,7 +8,6 @@ on:
     paths:
       - desktop/**
       - ui/**
-      - scripts/test-windows-installer.mjs
       - .github/workflows/app-windows.yml
   workflow_dispatch:
     inputs:
@@ -91,7 +90,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - uses: actions/upload-artifact@v4
-        if: env.ASIO == 'OFF'
+        if: ${{ !cancelled() && env.ASIO == 'OFF' }}
         with:
           name: Trastazo-windows
           path: ${{ runner.temp }}/Trastazo-Setup.exe
