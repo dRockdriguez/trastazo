@@ -35,13 +35,13 @@ Si un cambio pequeño crece hasta cumplir algo de la última fila, se para y se 
 ### Cambio grande
 
 1. **Preparar la spec con David, en la conversación.** La sesión principal propone un borrador en lenguaje llano: qué hace, qué casos se comprueban y qué queda fuera. Se corrige hasta que David la acepta de forma expresa.
-2. **Crear la issue en GitHub** con la spec aceptada, tal cual y con la etiqueta `pendiente`, y pasarle el enlace a David. La issue guarda lo acordado. Aquí se para: no se escribe código ni se toca el repositorio.
+2. **Crear la issue en GitHub** con la spec aceptada, tal cual, con una casilla en cada criterio y con la etiqueta `pendiente`, y pasarle el enlace a David. La issue guarda lo acordado. Aquí se para: no se escribe código ni se toca el repositorio.
 3. **Esperar a que David pida implementar esa issue.** Puede haber varias aceptadas a la vez; el orden lo elige David. Cuando lo pida, los pasos siguientes se hacen con la skill `implementar-issue`.
 4. **Planificarla.** `creador-specs` pasa la issue a OpenSpec (spec, diseño y tareas) sin añadir decisiones. Es el plan de trabajo: David no lo revisa y no se le pide el visto bueno.
-5. **Implementarla con TDD**, en la misma rama que el plan. El pull request cierra la issue (`Closes #número`).
+5. **Implementarla con TDD**, en la misma rama que el plan. El pull request la enlaza con `Implementa #número`, que no la cierra al fusionar.
 6. **Revisarla.** `revisor` siempre; además `revisor-audio` si toca el motor de audio y `evaluador-deteccion` si toca la detección.
 7. **Fusionarla** y decirle a David cómo probarla: en el navegador o, si afecta al audio o al juego, con el instrumento.
-8. **Archivar** el cambio de OpenSpec cuando David dé la prueba por buena. Si pide retoques, se hacen antes de archivar.
+8. **Cerrar la issue y archivar** el cambio de OpenSpec cuando David dé sus pruebas por buenas, o al fusionar si no tenía ninguna. Si pide retoques, se hacen antes de archivar.
 
 ### Estado de las issues
 
@@ -50,9 +50,27 @@ Si un cambio pequeño crece hasta cumplir algo de la última fila, se para y se 
 | Spec aceptada | Abierta, con la etiqueta `pendiente` |
 | Se empieza a planificar | Abierta, con `en progreso` en lugar de `pendiente` |
 | Se para a preguntar a David | Sigue `en progreso`, con un comentario que dice qué falta |
-| Se fusiona el pull request | La cierra el pull request; se quita `en progreso` |
+| Se fusiona y a David le quedan pruebas | Abierta, con `por probar` en lugar de `en progreso` |
+| Todas las casillas marcadas y fusionado | Cerrada, sin etiqueta de estado |
 
 Solo hay una issue `en progreso` por hilo de trabajo.
+
+### Criterios de aceptación
+
+La lista «Qué se comprueba» de cada issue son sus criterios de aceptación. Cada uno lleva una casilla:
+
+```
+## Qué se comprueba
+
+1. [ ] Al pausar, no se queda ninguna nota sonando.
+2. [ ] **David:** tocando con ToneGrid, no se nota retardo.
+```
+
+- **`David:`** va solo en lo que nadie más puede comprobar: con el instrumento, de oído o en su Mac. Si una parte se puede comprobar sin él, se separa en otro criterio. Se decide al preparar la spec.
+- **Las demás las marca la sesión principal** después de comprobarlas y de que `revisor` las repase. El pull request dice cómo se ha comprobado cada una.
+- **Las de David** las marca él, o la sesión principal cuando él diga que esa prueba ha ido bien. Nunca por suposición.
+- GitHub no deja fusionar si falta alguna casilla que no sea de David. Si se marca después de que falle, se repite el trabajo fallido.
+- Si algo no se puede cumplir, no se marca ni se cambia el criterio: se pregunta a David.
 
 ### Cuándo preguntar a David
 
@@ -79,7 +97,7 @@ No llevan test previo la documentación, la configuración ni los retoques de as
 
 - Nada se escribe directamente en `main`. Cada cambio va en su rama, `feature/nombre-corto`, creada desde `main` al día.
 - Cada rama se cierra con un pull request que cuenta qué cambia y qué se ha comprobado. Un pull request, un tema.
-- En cada pull request, GitHub ejecuta el linter, los tests, la compilación con tipos y la validación de OpenSpec (`.github/workflows/checks.yml`). No se fusiona si algo falla, si aún no ha terminado o si la rama no está al día con `main`. Las reglas de `main` en GitHub no se quitan ni se rodean para fusionar.
+- En cada pull request, GitHub ejecuta el linter, los tests, la compilación con tipos, la validación de OpenSpec y los criterios de aceptación de la issue (`.github/workflows/checks.yml`). No se fusiona si algo falla, si aún no ha terminado o si la rama no está al día con `main`. Las reglas de `main` en GitHub no se quitan ni se rodean para fusionar.
 - «App para Mac» (`app-mac.yml`) no se ejecuta en los pull requests. Si uno toca algo propio de Mac (`*_mac.mm`, el empaquetado o ese workflow), se lanza a mano en su rama y se espera a que pase antes de fusionar.
 - Una comprobación nueva se añade a ese workflow y al `needs` de `all-checks`, que resume todas y es la que exigen las reglas de `main`.
 - La sesión principal lo fusiona sin pedir permiso a David cuando esas comprobaciones pasan, la revisión que toque está resuelta y no hay conflictos. Fusión con squash, y después se borra la rama.
