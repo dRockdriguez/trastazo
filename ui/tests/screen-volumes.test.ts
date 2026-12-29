@@ -32,6 +32,7 @@ vi.mock('../src/highway', () => ({
 }));
 
 const STATE: SoundState = {
+  system: 'mac',
   input: { selected: null, connected: false, options: [] },
   output: { selected: null, connected: false, options: [] },
   plugins: [],

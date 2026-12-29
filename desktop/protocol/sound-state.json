@@ -1,4 +1,5 @@
 {
+  "system": "mac",
   "input": {
     "selected": { "id": "USB AUDIO  CODEC#1", "name": "USB AUDIO  CODEC, entrada 2" },
     "connected": true,

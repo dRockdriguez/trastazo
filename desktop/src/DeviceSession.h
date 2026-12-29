@@ -40,6 +40,8 @@ public:
     /** Sin valor si no está en la lista. */
     std::optional<SavedInput> findInput (const juce::String& id) const;
     std::optional<juce::String> findOutput (const juce::String& id) const;
+    /** Si no está conectado, se sabe por el sufijo de su nombre. */
+    bool sharesBothSides (const juce::String& device) const;
 
 private:
     void updateAndNotify();

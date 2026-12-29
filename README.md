@@ -8,7 +8,7 @@ Aplicación para practicar guitarra, bajo y batería con partituras de Guitar Pr
 
 El proyecto está empezando. Tiene dos pantallas:
 
-- **Preparación:** se abre la partitura y se elige la pista que se va a tocar. En la app de Mac, también la entrada, la salida y el plugin de la guitarra.
+- **Preparación:** se abre la partitura y se elige la pista que se va a tocar. En la app, también la entrada, la salida y el plugin de la guitarra.
 - **Juego:** las notas llegan por una autopista en 3D, con botones para reproducir, pausar y volver al principio. Se puede elegir si la cuerda más grave va abajo o arriba.
 
 Para practicar un trozo:
@@ -18,7 +18,7 @@ Para practicar un trozo:
 - La velocidad se elige entre el 50 y el 100 %.
 - Antes de empezar y en cada vuelta del trozo hay una cuenta atrás de un compás, que se puede desactivar.
 
-En la app de Mac suena la canción, con sonidos generados a partir de la partitura, y tu guitarra o tu bajo suenan por el plugin que elijas:
+En la app de Mac y Windows suena la canción, con sonidos generados a partir de la partitura, y tu guitarra o tu bajo suenan por el plugin que elijas:
 
 - En el panel «Pistas» se enciende, se silencia y se ajusta el volumen de cada una. Para oírte solo a ti, desactiva la que tocas.
 - Cada pista cambia de sonido donde lo marca la partitura, por ejemplo de guitarra limpia a distorsión.
@@ -39,17 +39,30 @@ Hace falta macOS 12 o posterior. Sirve para Mac con Apple Silicon y con Intel.
 
 El menú **Medidas** copia las imágenes por segundo y los cortes de audio desde la última vez.
 
-### Publicar una versión
+## Probar la app de Windows
+
+Hace falta Windows 10 o 11, de 64 bits.
+
+1. Descarga `Trastazo-Setup.exe` de la [última versión](https://github.com/dRockdriguez/trastazo/releases/latest) y ábrelo. No está firmado: si Windows avisa de que ha protegido tu PC, pulsa «Más información» y «Ejecutar de todas formas».
+2. Abre Trastazo desde el menú Inicio.
+3. En **Sonido**, elige la entrada, la salida y el plugin, que tiene que ser VST3. Para oír solo la canción basta con la salida.
+4. Pulsa «Escuchar mi guitarra». Empieza apagada cada vez que abres la app.
+
+La app usa el modo de Windows con menos retardo en tu interfaz. Si es el exclusivo, mientras Trastazo está abierto los demás programas no suenan por ella.
+
+El menú **Medidas** está arriba, dentro de la ventana. La app se quita en Configuración, Aplicaciones.
+
+## Publicar una versión
 
 1. Entra en [crear una versión](https://github.com/dRockdriguez/trastazo/releases/new).
 2. En la etiqueta, escribe el número nuevo, como `v0.1.0`, y elige crearla desde `main`.
 3. Pulsa «Publish release».
 
-GitHub compila la app, pasa los tests y añade `Trastazo.dmg` a esa versión. Tarda cerca de media hora: hasta entonces, la versión aparece sin el instalador. También vale con subir la etiqueta: `git tag v0.1.0 && git push origin v0.1.0`.
+GitHub compila la app para los dos sistemas, pasa los tests y añade `Trastazo.dmg` y `Trastazo-Setup.exe` a esa versión. Tarda cerca de media hora: hasta entonces, la versión aparece sin los instaladores. También vale con subir la etiqueta: `git tag v0.1.0 && git push origin v0.1.0`.
 
-El instalador de cada cambio fusionado, sin publicar, queda en [App para Mac](https://github.com/dRockdriguez/trastazo/actions/workflows/app-mac.yml), dentro de cada ejecución.
+El instalador de cada cambio fusionado, sin publicar, queda en [App para Mac](https://github.com/dRockdriguez/trastazo/actions/workflows/app-mac.yml) y [App para Windows](https://github.com/dRockdriguez/trastazo/actions/workflows/app-windows.yml), dentro de cada ejecución.
 
-### Generarla en tu Mac
+## Generarla en tu Mac
 
 La primera vez, instala lo necesario con [Homebrew](https://brew.sh) y descarga el código:
 

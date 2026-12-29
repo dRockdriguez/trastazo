@@ -70,12 +70,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: Trastazo-mac
-      # Si la versión se ha creado desde la página de GitHub, ya existe y solo falta el instalador.
       - name: Subir el instalador
-        run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Trastazo ${GITHUB_REF_NAME#v}" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" Trastazo.dmg --clobber
+        run: scripts/publish-installer.sh "$GITHUB_REF_NAME" Trastazo.dmg

@@ -142,7 +142,8 @@ std::optional<AudioDevices::Side> DeviceSession::tryToOpen (bool withInput)
 
     // Si se ha parado nada más abrirse no se insiste, para no abrirlo sin fin.
     devices.close();
-    return withInput ? AudioDevices::Side::input : AudioDevices::Side::output;
+    // Si los dos lados son el mismo aparato, probar la salida sola sería abrirlo otra vez.
+    return withInput && ! sharesBothSides (*settings.output) ? AudioDevices::Side::input : AudioDevices::Side::output;
 }
 
 void DeviceSession::close()
@@ -260,5 +261,12 @@ std::optional<juce::String> DeviceSession::findOutput (const juce::String& id) c
 {
     const auto* device = find (outputs, [&id] (const auto& candidate) { return candidate.name == id; });
     return device != nullptr ? std::optional (device->name) : std::nullopt;
+}
+
+bool DeviceSession::sharesBothSides (const juce::String& device) const
+{
+    if (const auto* connected = find (outputs, [&device] (const auto& candidate) { return candidate.name == device; }))
+        return connected->sharesBothSides;
+    return device.endsWith (asioSuffix);
 }
 }

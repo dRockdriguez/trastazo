@@ -6,13 +6,33 @@ project(Trastazo VERSION ${TRASTAZO_VERSION} LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Sin firmar el acuerdo de Steinberg, lo compilado con ASIO no se puede repartir (issue 33).
+option(TRASTAZO_ASIO "Añade los aparatos ASIO. Solo en Windows." OFF)
+
+if(MSVC)
+    # Así no hace falta instalar aparte las bibliotecas de Visual C++.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    # Con /MP compila varios archivos a la vez.
+    add_compile_options(/utf-8 /MP)
+endif()
+
 include(FetchContent)
+if(WIN32)
+    # La ventana web. Un .nupkg es un zip.
+    FetchContent_Declare(WebView2
+        URL https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3485.44/microsoft.web.webview2.1.0.3485.44.nupkg
+        URL_HASH SHA256=bc09150b179246ac90189649b13be8e6b11b3ac200e817e18df106e1f3cf489e
+        DOWNLOAD_NAME webview2.zip
+        SOURCE_DIR "${CMAKE_BINARY_DIR}/packages/Microsoft.Web.WebView2")
+    FetchContent_MakeAvailable(WebView2)
+    set(JUCE_WEBVIEW2_PACKAGE_LOCATION "${CMAKE_BINARY_DIR}/packages")
+endif()
 FetchContent_Declare(JUCE
     URL https://codeload.github.com/juce-framework/JUCE/tar.gz/refs/tags/9.0.7
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(JUCE)
 
-# Lo comparten la app y los tests. Main.cpp y los adaptadores de Mac no van aquí.
+# Lo comparten la app y los tests. Main.cpp y los adaptadores de cada sistema no van aquí.
 set(core_sources
     src/AudioClock.cpp
     src/AudioEngine.cpp
@@ -21,6 +41,7 @@ set(core_sources
     src/DeviceSession.cpp
     src/Hardware.cpp
     src/JsonValues.cpp
+    src/JuceAudioDevices.cpp
     src/JucePluginHost.cpp
     src/Measurements.cpp
     src/PageServer.cpp
@@ -30,7 +51,8 @@ set(core_sources
     src/SoundBank.cpp
     src/SoundController.cpp
     src/SoundProtocol.cpp
-    src/Transport.cpp)
+    src/Transport.cpp
+    src/WindowsRules.cpp)
 
 # La página ya compilada va dentro del ejecutable.
 get_filename_component(page_dir "${CMAKE_CURRENT_SOURCE_DIR}/../ui/dist" ABSOLUTE)
@@ -76,16 +98,21 @@ juce_add_gui_app(Trastazo
     COMPANY_NAME "trastazo"
     BUNDLE_ID com.trastazo.app
     NEEDS_WEB_BROWSER TRUE
+    NEEDS_WEBVIEW2 TRUE
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Para oír tu guitarra o tu bajo desde la interfaz de audio.")
 target_sources(Trastazo PRIVATE ${core_sources}
     src/Bridge.cpp
-    src/JuceAudioDevices.cpp
     src/Main.cpp)
 if(APPLE)
     target_sources(Trastazo PRIVATE src/Platform_mac.mm)
     set_source_files_properties(src/Platform_mac.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
     target_link_libraries(Trastazo PRIVATE "-framework AVFoundation" "-framework CoreAudio" "-framework WebKit")
+elseif(WIN32)
+    target_sources(Trastazo PRIVATE src/Platform_windows.cpp)
+    target_compile_definitions(Trastazo PRIVATE
+        JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
+        JUCE_ASIO=$<BOOL:${TRASTAZO_ASIO}>)
 else()
     target_sources(Trastazo PRIVATE src/Platform_linux.cpp)
 endif()
@@ -146,6 +173,10 @@ target_compile_definitions(TrastazoTests PRIVATE
     TRASTAZO_EFFECT_PLUGIN="$<GENEX_EVAL:$<TARGET_PROPERTY:TrastazoHalfGain_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>"
     TRASTAZO_INSTRUMENT_PLUGIN="$<GENEX_EVAL:$<TARGET_PROPERTY:TrastazoTestSynth_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
 add_dependencies(TrastazoTests TrastazoHalfGain_VST3 TrastazoTestSynth_VST3)
+if(MSVC)
+    # Los tests guardan motores enteros en la pila, y Windows solo da 1 MB. En la app están en memoria aparte.
+    target_link_options(TrastazoTests PRIVATE /STACK:8388608)
+endif()
 target_link_libraries(TrastazoTests PRIVATE
     Page
     Sound
@@ -154,3 +185,5 @@ target_link_libraries(TrastazoTests PRIVATE
     juce::juce_recommended_warning_flags)
 
 add_test(NAME desktop COMMAND TrastazoTests)
+# Un test bloqueado, por ejemplo por un aviso de Windows, no puede gastar toda la hora de GitHub.
+set_tests_properties(desktop PROPERTIES TIMEOUT 300)

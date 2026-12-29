@@ -18,7 +18,7 @@ Diseño técnico: https://claude.ai/artifact/G8XXGVp2p814TREX72LeEL
 - La interfaz se muestra en la ventana web de JUCE, sin Electron. Medido en `prototipos/003-autopista-mac`.
 - El detector analiza la señal limpia y comprueba las notas que pide la partitura; no transcribe.
 - El reloj es la posición del audio. Se puntúa el instante del ataque, no el momento en que se reconoce la nota.
-- Mac primero es una suposición, pendiente de que David la confirme.
+- La app es para Mac y para Windows. La versión de Windows que se publica va sin ASIO: repartirla con ASIO exige un acuerdo con Steinberg o que el código sea GPL. La que lleva ASIO es solo para David y sale cifrada.
 
 ## Cómo se trabaja
 
@@ -66,7 +66,7 @@ La lista «Qué se comprueba» de cada issue son sus criterios de aceptación. C
 2. [ ] **David:** tocando con ToneGrid, no se nota retardo.
 ```
 
-- **`David:`** va solo en lo que nadie más puede comprobar: con el instrumento, de oído o en su Mac. Si una parte se puede comprobar sin él, se separa en otro criterio. Se decide al preparar la spec.
+- **`David:`** va solo en lo que nadie más puede comprobar: con el instrumento, de oído o en su ordenador. Si una parte se puede comprobar sin él, se separa en otro criterio. Se decide al preparar la spec.
 - **Las demás las marca la sesión principal** después de comprobarlas y de que `revisor` las repase. El pull request dice cómo se ha comprobado cada una.
 - **Las de David** las marca él, o la sesión principal cuando él diga que esa prueba ha ido bien. Nunca por suposición.
 - GitHub no deja fusionar si falta alguna casilla que no sea de David. Si se marca después de que falle, se repite el trabajo fallido.
@@ -98,7 +98,7 @@ No llevan test previo la documentación, la configuración ni los retoques de as
 - Nada se escribe directamente en `main`. Cada cambio va en su rama, `feature/nombre-corto`, creada desde `main` al día.
 - Cada rama se cierra con un pull request que cuenta qué cambia y qué se ha comprobado. Un pull request, un tema.
 - En cada pull request, GitHub ejecuta el linter, los tests, la compilación con tipos, la validación de OpenSpec y los criterios de aceptación de la issue (`.github/workflows/checks.yml`). No se fusiona si algo falla, si aún no ha terminado o si la rama no está al día con `main`. Las reglas de `main` en GitHub no se quitan ni se rodean para fusionar.
-- «App para Mac» (`app-mac.yml`) no se ejecuta en los pull requests. Si uno toca algo propio de Mac (`*_mac.mm`, el empaquetado o ese workflow), se lanza a mano en su rama y se espera a que pase antes de fusionar.
+- «App para Mac» (`app-mac.yml`) no se ejecuta en los pull requests. Si uno toca algo propio de Mac (`*_mac.mm`, el empaquetado o ese workflow), se lanza a mano en su rama y se espera a que pase antes de fusionar. Lo mismo con «App para Windows» (`app-windows.yml`) si toca algo propio de Windows (`*_windows.cpp`, `desktop/installer/` o ese workflow).
 - Una comprobación nueva se añade a ese workflow y al `needs` de `all-checks`, que resume todas y es la que exigen las reglas de `main`.
 - La sesión principal lo fusiona sin pedir permiso a David cuando esas comprobaciones pasan, la revisión que toque está resuelta y no hay conflictos. Fusión con squash, y después se borra la rama.
 - Fusionar no sustituye a las aprobaciones de arriba: David sigue aceptando las specs y decidiendo qué issue se implementa.

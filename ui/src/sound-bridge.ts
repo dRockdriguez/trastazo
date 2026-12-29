@@ -40,6 +40,8 @@ export interface Notice {
 }
 
 export interface SoundState {
+  /** Donde está abierta la app. */
+  system: 'mac' | 'windows';
   input: DeviceChoice;
   output: DeviceChoice;
   plugins: PluginOption[];

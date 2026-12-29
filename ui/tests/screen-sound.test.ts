@@ -55,6 +55,7 @@ const OUTPUTS = [CODEC, SPEAKERS];
 
 /** Entrada y salida en uso, sin plugin y con la guitarra apagada. */
 const IN_USE: SoundState = {
+  system: 'mac',
   input: using(INPUT_1, INPUTS),
   output: using(CODEC, OUTPUTS),
   plugins: [TONEGRID, TONEGRID_VST3, NEURONTUBE],
@@ -517,6 +518,54 @@ describe('3.4 Avisos', () => {
       });
     },
   );
+
+  it('Textos según el sistema: en Windows, el aviso del permiso dice dónde se activa y no nombra el Mac', async () => {
+    const app = startInDesktopApp({ system: 'windows' });
+    await chooseSong();
+
+    inBothStages(() => {
+      app.sendState({ canListen: false, notices: [{ code: 'permissionDenied' }] });
+
+      expect(notices()).toMatch(/Windows/);
+      expect(notices()).toMatch(/Configuración[^]*Privacidad y seguridad[^]*Micrófono/);
+      // Allí el apartado se llama solo «Privacidad».
+      expect(notices()).toMatch(/Windows 10/);
+      expect(notices()).toMatch(/Privacidad(?! y seguridad)/);
+      expect(notices()).toMatch(/aplicaciones de escritorio/);
+      expect(notices()).not.toMatch(/\bmac|Ajustes del Sistema/i);
+    });
+  });
+
+  it('Micrófono y altavoces del PC: en Windows, el aviso de acople habla del PC y no nombra el Mac', async () => {
+    const app = startInDesktopApp({ system: 'windows' });
+    await chooseSong();
+
+    inBothStages(() => {
+      app.sendState({ notices: [{ code: 'feedbackRisk' }] });
+
+      expect(notices()).toMatch(/acopl/i);
+      expect(notices()).toMatch(/\bPC\b/);
+      expect(notices()).not.toMatch(/\bmac/i);
+      expect(guitar().disabled).toBe(false);
+    });
+  });
+
+  it.each([
+    {
+      code: 'permissionDenied',
+      text: 'macOS no deja que la app oiga tu guitarra. Dale permiso en Ajustes del Sistema, en Privacidad y seguridad, Micrófono.',
+    },
+    {
+      code: 'feedbackRisk',
+      text: 'El micrófono y los altavoces del Mac se pueden acoplar y dar un pitido fuerte. Es mejor usar auriculares.',
+    },
+  ] as const)('Textos según el sistema: en Mac, el aviso $code no cambia', async ({ code, text }) => {
+    const app = startInDesktopApp({ system: 'mac' });
+    await chooseSong();
+    app.sendState({ notices: [{ code }] });
+
+    inBothStages(() => expect(notices()).toBe(text));
+  });
 
   it.each([
     { scenario: 'Solo la salida', code: 'chooseInput', other: /salida|canción/i },
