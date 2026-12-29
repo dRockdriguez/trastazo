@@ -6,6 +6,8 @@
 #include "SoundBank.h"
 #include "SoundData.h"
 
+#include <algorithm>
+
 namespace trastazo
 {
 namespace
@@ -45,7 +47,11 @@ public:
        #endif
         setResizable (true, false);
         setResizeLimits (800, 560, 10000, 10000);
+       #if JUCE_MAC
         centreWithSize (1440, 820);
+       #else
+        centreInScreen (1440, 820);
+       #endif
         setVisible (true);
     }
 
@@ -54,6 +60,18 @@ public:
    #endif
 
     void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+
+private:
+   #if ! JUCE_MAC
+    /** En una pantalla pequeña la hace menor, para que no queden fuera la barra de título ni el menú. macOS ya lo hace solo. */
+    void centreInScreen (int width, int height)
+    {
+        // Lo que ocupan el marco y la barra de título, que JUCE no cuenta.
+        constexpr int frame = 80;
+        const auto screen = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userBounds.toNearestInt();
+        setBounds (screen.withSizeKeepingCentre (std::min (width, screen.getWidth() - frame), std::min (height, screen.getHeight() - frame)));
+    }
+   #endif
 };
 
 class Menu final : public juce::MenuBarModel

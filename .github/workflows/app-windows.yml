@@ -82,6 +82,18 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/captures"
           node scripts/test-windows-installer.mjs "$RUNNER_TEMP/Trastazo-Setup.exe" "$VERSION" "$RUNNER_TEMP/captures"
+      # Provisional, solo en la rama.
+      - name: Capturas en el registro
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem "$env:RUNNER_TEMP/captures/*.png" | ForEach-Object {
+            $jpg = [IO.Path]::ChangeExtension($_.FullName, 'jpg')
+            $image = [Drawing.Image]::FromFile($_.FullName)
+            $image.Save($jpg, [Drawing.Imaging.ImageFormat]::Jpeg)
+            "IMG $($_.BaseName) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($jpg)))"
+          }
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -106,6 +118,23 @@ jobs:
           name: Trastazo-windows-asio-cifrada
           path: ${{ runner.temp }}/Trastazo-ASIO-Setup.exe.cms
           retention-days: 1
+
+  # Provisional, solo en la rama: lleva a David la versión cifrada en un borrador, que se borra al recogerla.
+  deliver:
+    if: github.ref_name == 'feature/app-windows'
+    needs: app-windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Trastazo-windows-asio-cifrada
+      - run: gh release create entrega-cifrada --draft --title "Entrega cifrada (borrar)" --notes "" Trastazo-ASIO-Setup.exe.cms
 
   publish:
     name: Publicar la versión
