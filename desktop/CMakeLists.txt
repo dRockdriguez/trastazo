@@ -50,7 +50,8 @@ set(core_sources
     src/SoundBank.cpp
     src/SoundController.cpp
     src/SoundProtocol.cpp
-    src/Transport.cpp)
+    src/Transport.cpp
+    src/WindowsRules.cpp)
 
 # La página ya compilada va dentro del ejecutable.
 get_filename_component(page_dir "${CMAKE_CURRENT_SOURCE_DIR}/../ui/dist" ABSOLUTE)

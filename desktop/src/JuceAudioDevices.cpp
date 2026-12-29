@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace trastazo
@@ -18,12 +19,13 @@ struct FamilyDevice
     juce::String name;
 };
 
-juce::AudioIODeviceType& typeOf (const DeviceFamily& family) { return *family.modes.front(); }
+/** El que da los nombres de las listas. */
+juce::AudioIODeviceType& firstMode (const DeviceFamily& family) { return *family.modes.front(); }
 
 std::optional<FamilyDevice> findDevice (const std::vector<DeviceFamily>& families, const juce::String& listedName, bool isInput)
 {
     for (const auto& family : families)
-        for (const auto& name : typeOf (family).getDeviceNames (isInput))
+        for (const auto& name : firstMode (family).getDeviceNames (isInput))
             if (name + family.suffix == listedName)
                 return FamilyDevice { family, name };
     return std::nullopt;
@@ -44,16 +46,58 @@ double chooseSampleRate (juce::AudioIODevice& device)
 
 std::vector<int> toVector (const juce::Array<int>& sizes) { return { sizes.begin(), sizes.end() }; }
 
-/** JUCE no dice cuál de los dos ha fallado al abrirlos juntos. */
-bool canOpenAlone (juce::AudioIODeviceType& type, const juce::String& output)
-{
-    const std::unique_ptr<juce::AudioIODevice> alone (type.createDevice (output, {}));
-    if (alone == nullptr)
-        return false;
+int blockSizeOf (juce::AudioIODevice& device) { return chooseBlockSize (toVector (device.getAvailableBufferSizes())); }
 
-    const auto failed = alone->open ({}, 1, chooseSampleRate (*alone), chooseBlockSize (toVector (alone->getAvailableBufferSizes()))).isNotEmpty();
-    alone->close();
-    return ! failed;
+/** Vacío si no se puede. Con un nombre que no está en la lista, JUCE puede crear el aparato con un solo lado. */
+std::unique_ptr<juce::AudioIODevice> createDevice (juce::AudioIODeviceType& mode, const juce::String& input, const juce::String& output)
+{
+    const auto isListed = [&mode] (const juce::String& name, bool isInput) { return mode.getDeviceNames (isInput).contains (name); };
+    if (! isListed (output, false) || (input.isNotEmpty() && ! isListed (input, true)))
+        return nullptr;
+    return std::unique_ptr<juce::AudioIODevice> (mode.createDevice (output, input));
+}
+
+/** Lo que dura un bloque. Infinito si el modo no da tamaños o frecuencias, para dejarlo el último. */
+double blockSeconds (juce::AudioIODevice& device)
+{
+    const auto rate = chooseSampleRate (device);
+    const auto block = blockSizeOf (device);
+    return rate > 0 && block > 0 ? block / rate : std::numeric_limits<double>::infinity();
+}
+
+/** Los modos en que se puede probar, primero el del bloque más corto en tiempo. Si empatan, en el orden de la familia. */
+std::vector<juce::AudioIODeviceType*> modesByLatency (const DeviceFamily& family, const juce::String& input, const juce::String& output)
+{
+    // Sin nada que comparar, no hace falta crear el aparato de más.
+    if (family.modes.size() == 1)
+        return { &firstMode (family) };
+
+    std::vector<std::pair<double, juce::AudioIODeviceType*>> candidates;
+    for (const auto& mode : family.modes)
+        // Cada aparato se suelta antes de crear el siguiente: es el mismo hardware.
+        if (const auto device = createDevice (*mode, input, output))
+            candidates.emplace_back (blockSeconds (*device), mode.get());
+    std::stable_sort (candidates.begin(), candidates.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+
+    std::vector<juce::AudioIODeviceType*> modes;
+    for (const auto& candidate : candidates)
+        modes.push_back (candidate.second);
+    return modes;
+}
+
+/** JUCE no dice cuál de los dos ha fallado al abrirlos juntos. */
+bool canOpenAlone (const DeviceFamily& family, const juce::String& output)
+{
+    return std::any_of (family.modes.begin(), family.modes.end(), [&output] (const auto& mode)
+    {
+        const auto alone = createDevice (*mode, {}, output);
+        if (alone == nullptr)
+            return false;
+
+        const auto failed = alone->open ({}, 1, chooseSampleRate (*alone), blockSizeOf (*alone)).isNotEmpty();
+        alone->close();
+        return ! failed;
+    });
 }
 }
 
@@ -62,15 +106,19 @@ JuceAudioDevices::JuceAudioDevices (AudioEngine& engineToUse, std::vector<Device
 {
     for (const auto& family : families)
     {
-        typeOf (family).scanForDevices();
-        typeOf (family).addListener (this);
+        for (const auto& mode : family.modes)
+        {
+            mode->scanForDevices();
+            mode->addListener (this);
+        }
     }
 }
 
 JuceAudioDevices::~JuceAudioDevices()
 {
     for (const auto& family : families)
-        typeOf (family).removeListener (this);
+        for (const auto& mode : family.modes)
+            mode->removeListener (this);
     close();
 }
 
@@ -78,7 +126,7 @@ std::vector<InputDevice> JuceAudioDevices::inputs()
 {
     std::vector<InputDevice> list;
     for (const auto& family : families)
-        for (const auto& name : typeOf (family).getDeviceNames (true))
+        for (const auto& name : firstMode (family).getDeviceNames (true))
         {
             list.push_back (family.describeInput (name));
             list.back().name += family.suffix;
@@ -90,7 +138,7 @@ std::vector<OutputDevice> JuceAudioDevices::outputs()
 {
     std::vector<OutputDevice> list;
     for (const auto& family : families)
-        for (const auto& name : typeOf (family).getDeviceNames (false))
+        for (const auto& name : firstMode (family).getDeviceNames (false))
         {
             list.push_back (family.describeOutput (name));
             list.back().name += family.suffix;
@@ -115,25 +163,26 @@ std::optional<AudioDevices::Side> JuceAudioDevices::open (std::optional<SavedInp
     if (hasInput && &from->family != &to->family)
         return Side::input;
 
-    auto& type = typeOf (to->family);
-    device.reset (type.createDevice (to->name, hasInput ? from->name : juce::String()));
-    if (device == nullptr)
-        return hasInput ? Side::input : Side::output;
-
-    juce::BigInteger inputChannels, outputChannels;
-    if (hasInput)
-        inputChannels.setBit (input->channel);
-    outputChannels.setRange (0, juce::jlimit (1, 2, device->getOutputChannelNames().size()), true);
-
-    if (device->open (inputChannels, outputChannels, chooseSampleRate (*device),
-                      chooseBlockSize (toVector (device->getAvailableBufferSizes()))).isEmpty())
-        device->start (&engine);
-
-    if (! device->isPlaying())
+    const auto inputName = hasInput ? from->name : juce::String();
+    for (auto* const mode : modesByLatency (to->family, inputName, to->name))
     {
+        device = createDevice (*mode, inputName, to->name);
+        if (device == nullptr)
+            continue;
+
+        juce::BigInteger inputChannels, outputChannels;
+        if (hasInput)
+            inputChannels.setBit (input->channel);
+        outputChannels.setRange (0, juce::jlimit (1, 2, device->getOutputChannelNames().size()), true);
+
+        if (device->open (inputChannels, outputChannels, chooseSampleRate (*device), blockSizeOf (*device)).isEmpty())
+            device->start (&engine);
+        if (device->isPlaying())
+            break;
         close();
-        return hasInput && canOpenAlone (type, to->name) ? Side::input : Side::output;
     }
+    if (device == nullptr)
+        return hasInput && canOpenAlone (to->family, to->name) ? Side::input : Side::output;
 
     if (to->family.countOverloads)
         overloads = to->family.countOverloads (hasInput ? std::optional (from->name) : std::nullopt, to->name);
@@ -162,7 +211,8 @@ int JuceAudioDevices::xRunCount() const
 {
     if (overloads != nullptr)
         return overloads->count();
-    return device != nullptr ? device->getXRunCount() : 0;
+    // Da -1 si el aparato no los sabe contar.
+    return device != nullptr ? std::max (0, device->getXRunCount()) : 0;
 }
 
 void JuceAudioDevices::audioDeviceListChanged()

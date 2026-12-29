@@ -180,13 +180,11 @@ public:
 
     juce::AudioIODevice* createDevice (const juce::String& outputName, const juce::String& inputName) override
     {
-        const auto* const input = FakeConnections::find (connections->inputs, inputName);
-        const auto* const output = FakeConnections::find (connections->outputs, outputName);
-        const auto isMissing = [] (const juce::String& name, const FakeEndpoint* side)
-        {
-            return name.isNotEmpty() && (side == nullptr || ! side->creates);
-        };
-        if ((input == nullptr && output == nullptr) || isMissing (inputName, input) || isMissing (outputName, output))
+        // Como WASAPI: solo conoce los nombres de su lista, y si le falta uno crea el aparato con el otro lado.
+        const auto* const input = inputNames.contains (inputName) ? FakeConnections::find (connections->inputs, inputName) : nullptr;
+        const auto* const output = outputNames.contains (outputName) ? FakeConnections::find (connections->outputs, outputName) : nullptr;
+        const auto fails = [] (const FakeEndpoint* side) { return side != nullptr && ! side->creates; };
+        if ((input == nullptr && output == nullptr) || fails (input) || fails (output))
             return nullptr;
 
         return new FakeTypeDevice (connections, input != nullptr ? std::optional (*input) : std::nullopt,

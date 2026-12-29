@@ -36,7 +36,7 @@ private:
     const std::shared_ptr<const FakeOverloads> overloads;
 };
 
-// Una familia de un solo modo, y lo necesario para manejarla desde el test.
+// Una familia, de un solo modo si no se le añade otro, y lo necesario para manejarla desde el test.
 struct TestFamily
 {
     explicit TestFamily (const juce::String& suffix = {})
@@ -47,6 +47,14 @@ struct TestFamily
         family.modes.push_back (std::move (newType));
         family.describeInput = [] (const juce::String& name) { return InputDevice { name, name == mic ? 1 : 2, name == mic }; };
         family.describeOutput = [] (const juce::String& name) { return OutputDevice { name, name == speakers }; };
+    }
+
+    /** Otra forma de abrir los mismos aparatos, con sus propios bloques y frecuencias. */
+    std::shared_ptr<FakeConnections> addMode()
+    {
+        auto mode = std::make_shared<FakeConnections>();
+        family.modes.push_back (std::make_unique<FakeDeviceType> (mode));
+        return mode;
     }
 
     const std::shared_ptr<FakeConnections> connections = std::make_shared<FakeConnections>();
@@ -90,6 +98,7 @@ public:
         testStopping();
         testOverloads();
         testTwoFamilies();
+        testModes();
     }
 
 private:
@@ -353,6 +362,18 @@ private:
             devices.close();
             expectEquals (devices.xRunCount(), 0);
         }
+
+        beginTest ("Una familia sin countOverloads: si el aparato no sabe contar los cortes y da -1, son 0");
+        {
+            TestFamily normal;
+            connectUsual (normal);
+            normal.connections->xRuns = -1;
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal));
+
+            devices.open (SavedInput { usb, 0 }, speakers);
+            expectEquals (devices.xRunCount(), 0);
+        }
     }
 
     void testTwoFamilies()
@@ -391,6 +412,124 @@ private:
             expectEquals (asio.connections->openNow, 0);
             expectEquals (static_cast<int> (asio.connections->openings.size()), 1);
         }
+
+        beginTest ("Con ASIO: con la entrada de una familia y la salida de otra, falla la entrada y no se abre nada");
+        {
+            TestFamily normal, asio (" (ASIO)");
+            connectUsual (normal);
+            connectUsual (asio);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+
+            expectOpenedSide (devices.open (SavedInput { usb + " (ASIO)", 0 }, usb), Side::input);
+            expectOpenedSide (devices.open (SavedInput { usb, 0 }, usb + " (ASIO)"), Side::input);
+
+            expect (! devices.isRunning());
+            expect (normal.connections->openings.empty() && asio.connections->openings.empty(), "Ha abierto algo");
+        }
+    }
+
+    // La interfaz en un modo, igual en la entrada y en la salida.
+    static void connectInterface (FakeConnections& mode, std::vector<int> blocks, double rate)
+    {
+        mode.inputs = mode.outputs = { { usb, 2, std::move (blocks), { rate } } };
+    }
+
+    // El primer modo hace de compartido y el segundo, de exclusivo.
+    void testModes()
+    {
+        struct Case
+        {
+            FakeConnections& shared;
+            FakeConnections& exclusive;
+        };
+        struct Expected
+        {
+            bool isExclusive;
+            double rate;
+            int block;
+        };
+        // `expected` vacío: no se abre en ninguno, y falla `failed`.
+        const auto check = [this] (const juce::String& title, std::optional<Expected> expected, auto prepare,
+                                   std::optional<Side> failed = std::nullopt, bool withInput = true)
+        {
+            beginTest (title);
+            TestFamily normal;
+            const auto shared = normal.connections;
+            const auto exclusive = normal.addMode();
+            connectInterface (*shared, { 480 }, 48000);
+            connectInterface (*exclusive, { 128 }, 48000);
+            prepare (Case { *shared, *exclusive });
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal));
+
+            expectOpenedSide (devices.open (withInput ? std::optional (SavedInput { usb, 1 }) : std::nullopt, usb), failed);
+
+            expect (devices.isRunning() == expected.has_value(), "Aparato en marcha");
+            expectEquals (shared->openNow, expected.has_value() && ! expected->isExclusive ? 1 : 0, "Abiertos en compartido");
+            expectEquals (exclusive->openNow, expected.has_value() && expected->isExclusive ? 1 : 0, "Abiertos en exclusivo");
+            if (! expected.has_value())
+                return;
+
+            const auto& openings = (expected->isExclusive ? exclusive : shared)->openings;
+            expect (! openings.empty(), "No se ha abierto en el modo esperado");
+            if (openings.empty())
+                return;
+            expectEquals (openings.back().block, expected->block, "Bloque");
+            expectEquals (openings.back().rate, expected->rate, "Frecuencia");
+            expectEquals (openings.back().input, withInput ? usb : juce::String());
+            expectEquals (openings.back().output, usb);
+        };
+        const auto asTheyAre = [] (Case) {};
+
+        beginTest (utf8 ("Tamaño de bloque: abre con 64 muestras o con el tamaño admitido siguiente"));
+        {
+            TestFamily normal;
+            normal.connections->outputs = { { usb, 2, { 32, 64, 128 } }, { speakers, 2, { 128, 256 } } };
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal));
+
+            devices.open (std::nullopt, usb);
+            devices.open (std::nullopt, speakers);
+
+            const auto& openings = normal.connections->openings;
+            expect (openings.size() == 2 && openings[0].block == 64 && openings[1].block == 128);
+        }
+
+        check ("Dos modos: con 480 en compartido y 128 en exclusivo, abre en exclusivo con 128", Expected { true, 48000, 128 }, asTheyAre);
+        check ("Dos modos: abriendo solo la salida, elige igual", Expected { true, 48000, 128 }, asTheyAre, std::nullopt, false);
+        check ("Dos modos: si los dos admiten 128, abre en compartido", Expected { false, 48000, 128 },
+               [] (Case modes) { connectInterface (modes.shared, { 128 }, 48000); });
+        check (utf8 ("Dos modos: 512 a 96000 Hz es más corto que 480 a 48000 Hz, y abre en exclusivo"), Expected { true, 96000, 512 },
+               [] (Case modes) { connectInterface (modes.exclusive, { 512 }, 96000); });
+        check (utf8 ("Dos modos: 128 a 44100 Hz es más largo que 256 a 96000 Hz, y abre en compartido"), Expected { false, 96000, 256 },
+               [] (Case modes)
+               {
+                   connectInterface (modes.shared, { 256 }, 96000);
+                   connectInterface (modes.exclusive, { 128 }, 44100);
+               });
+
+        check ("El mejor modo no se abre: con el exclusivo ocupado, abre en compartido con 480 y sin error", Expected { false, 48000, 480 },
+               [] (Case modes) { modes.exclusive.inputs[0].opens = modes.exclusive.outputs[0].opens = false; });
+        check ("El mejor modo no se abre: si es el compartido, abre en exclusivo", Expected { true, 48000, 256 },
+               [] (Case modes)
+               {
+                   connectInterface (modes.shared, { 128 }, 48000);
+                   connectInterface (modes.exclusive, { 256 }, 48000);
+                   modes.shared.outputs[0].opens = false;
+               });
+
+        check ("Dos modos: se salta el que no puede crear el aparato", Expected { true, 48000, 128 },
+               [] (Case modes) { modes.shared.outputs[0].creates = false; });
+        check ("Dos modos: se salta el que no tiene la salida en su lista", Expected { false, 48000, 480 },
+               [] (Case modes) { modes.exclusive.outputs.clear(); });
+        check ("Dos modos: se salta el que no tiene la entrada en su lista", Expected { false, 48000, 480 },
+               [] (Case modes) { modes.exclusive.inputs.clear(); });
+
+        check (utf8 ("Ningún modo se abre: si es por la entrada, falla la entrada"), std::nullopt,
+               [] (Case modes) { modes.shared.inputs[0].opens = modes.exclusive.inputs[0].opens = false; }, Side::input);
+        check (utf8 ("Ningún modo se abre: si es por la salida, falla la salida"), std::nullopt,
+               [] (Case modes) { modes.shared.outputs[0].opens = modes.exclusive.outputs[0].opens = false; }, Side::output);
     }
 
     // Los canales van en bits: 1 es el primero, 2 el segundo y 3 los dos.
