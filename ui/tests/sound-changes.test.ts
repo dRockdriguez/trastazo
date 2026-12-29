@@ -55,6 +55,16 @@ describe('Cambiar de sonido donde lo marca la partitura', () => {
     ]);
   });
 
+  it('un adorno que se toca sobre el pulso del cambio ya suena con el sonido nuevo', () => {
+    // El adorno ocupa el principio del pulso, y la nota del cambio empieza después.
+    expect(programsOf(trackOf('Con adorno'))).toEqual([
+      ...quarters(1, CLEAN, CLEAN, CLEAN, CLEAN),
+      [2, near(0), DISTORTION],
+      [2, near(0.125), DISTORTION],
+      [2, near(1), DISTORTION],
+    ]);
+  });
+
   it('en un compás con el signo de repetir (%), cuenta la posición en ese compás y no en el que copia', () => {
     expect(programsOf(trackOf('Con %'))).toEqual([
       ...quarters(1, CLEAN, CLEAN, CLEAN, CLEAN),

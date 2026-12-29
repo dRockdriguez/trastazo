@@ -25,6 +25,7 @@ Hoy el programa MIDI va en la pista de `loadSong`, y `BankSynth` carga las zonas
 - `note-reader.ts` reúne los de toda la pista, ordenados por compás y posición, y da a cada `Sound` el último que no pase de su posición, con `ROUNDING_MARGIN`. Si no hay ninguno, el inicial.
 - Se comparan posiciones escritas: el `playbackStart` del beat de la nota y el del cambio, los dos sin swing. Con swing una nota puede sonar antes o después de donde está escrita, y no debe cruzar el cambio por eso.
 - En un compás con el signo de repetir (%), cuenta la posición en ese compás, no en el que copia.
+- Un adorno que se toca sobre el pulso del cambio ya usa el sonido nuevo, aunque alphaTab ponga el cambio en la nota principal. Los que van antes del pulso conservan el anterior.
 - La percusión usa siempre el inicial.
 - `timeline.ts` copia el programa a cada `SoundEvent`. Repeticiones, saltos y trozos salen bien sin más.
 

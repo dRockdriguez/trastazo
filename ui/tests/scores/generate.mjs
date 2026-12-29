@@ -168,6 +168,7 @@ const SOUND_CHANGES = [
     'Swing',
     `\\voice ${`${REST} | `.repeat(4)}\\tf triplet8th :8 5.4 5.4 5.4 5.4 :2 r \\voice ${`${REST} | `.repeat(4)}:8 r :32 r r{instrument 30} :16 r :4 r :2 r`,
   ),
+  cleanGuitar('Con adorno', `${bar('5.4')}| :4 7.4{gr ob} 5.4{instrument 30} 5.4 :2 r`),
   cleanGuitar('Fuera de MIDI', ':4 5.4 5.4{instrument 30} 5.4{instrument 99} 5.4'),
   `\\track "Bajo" "Bj" \\staff{tabs} \\tuning (G2 D2 A1 E1) \\instrument 33 ${Array(4).fill(bar('0.1')).join('| ')}`,
   drums('Batería', DRUM_RHYTHM),

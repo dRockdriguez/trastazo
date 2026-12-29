@@ -94,7 +94,7 @@ function readProgramsByBar(track: model.Track): ProgramChange[][] {
   for (const beat of beatsOf(track)) {
     for (const { type, value } of beat.automations) {
       if (type !== model.AutomationType.Instrument || value < 0 || value > MAX_PROGRAM) continue;
-      changesByBar[beat.voice.bar.index]!.push({ position: writtenPositionOf(beat), program: value });
+      changesByBar[beat.voice.bar.index]!.push({ position: changePositionOf(beat), program: value });
     }
   }
 
@@ -104,6 +104,12 @@ function readProgramsByBar(track: model.Track): ProgramChange[][] {
     program = programs.at(-1)!.program;
     return programs;
   });
+}
+
+/** Un adorno sobre el pulso ocupa su principio y retrasa el beat del cambio: el cambio vale ya para el adorno. */
+function changePositionOf(beat: model.Beat): number {
+  const firstGrace = beat.graceType === model.GraceType.None ? beat.graceGroup?.beats[0] : undefined;
+  return writtenPositionOf(firstGrace?.graceType === model.GraceType.OnBeat ? firstGrace : beat);
 }
 
 function programAt(programs: ProgramChange[], position: number): number {
