@@ -103,7 +103,6 @@ WKWebView* findWebView (NSView* view)
             return found;
     return nil;
 }
-}
 
 InputDevice describeInput (const juce::String& name)
 {
@@ -120,9 +119,10 @@ OutputDevice describeOutput (const juce::String& name)
 
 // `getXRunCount` de JUCE 9.0.7 devuelve siempre -1 en Mac, porque nunca apunta que el aparato está
 // en marcha. Aquí se escucha directamente el aviso de CoreAudio.
-struct OverloadCounter::Listeners
+class CoreAudioOverloadCounter final : public OverloadCounter
 {
-    Listeners (const std::optional<juce::String>& input, const juce::String& output)
+public:
+    CoreAudioOverloadCounter (const std::optional<juce::String>& input, const juce::String& output)
     {
         // JUCE junta la entrada y la salida en un aparato privado, y el aviso llega a ese.
         const auto joined = findJuceDevice();
@@ -138,12 +138,15 @@ struct OverloadCounter::Listeners
         }
     }
 
-    ~Listeners()
+    ~CoreAudioOverloadCounter() override
     {
         for (const auto device : devices)
             AudioObjectRemovePropertyListener (device, &overload, onOverload, this);
     }
 
+    int count() const override { return overloads; }
+
+private:
     static AudioObjectID findJuceDevice()
     {
         const auto name = "_JucePrivateAggregateDevice_" + juce::String ((int) getpid());
@@ -162,7 +165,7 @@ struct OverloadCounter::Listeners
     // Llega desde un hilo de CoreAudio.
     static OSStatus onOverload (AudioObjectID, UInt32, const AudioObjectPropertyAddress*, void* context)
     {
-        ++static_cast<Listeners*> (context)->overloads;
+        ++static_cast<CoreAudioOverloadCounter*> (context)->overloads;
         return noErr;
     }
 
@@ -170,14 +173,23 @@ struct OverloadCounter::Listeners
     std::vector<AudioObjectID> devices;
     std::atomic<int> overloads { 0 };
 };
-
-OverloadCounter::OverloadCounter (const std::optional<juce::String>& input, const juce::String& output)
-    : listeners (std::make_unique<Listeners> (input, output))
-{
 }
 
-OverloadCounter::~OverloadCounter() = default;
-int OverloadCounter::count() const { return listeners->overloads; }
+std::vector<DeviceFamily> createDeviceFamilies()
+{
+    DeviceFamily coreAudio;
+    coreAudio.modes.emplace_back (juce::AudioIODeviceType::createAudioIODeviceType_CoreAudio());
+    coreAudio.describeInput = describeInput;
+    coreAudio.describeOutput = describeOutput;
+    coreAudio.countOverloads = [] (const std::optional<juce::String>& input, const juce::String& output)
+    {
+        return std::make_unique<CoreAudioOverloadCounter> (input, output);
+    };
+
+    std::vector<DeviceFamily> families;
+    families.push_back (std::move (coreAudio));
+    return families;
+}
 
 void requestMicrophone (std::function<void (bool)> done)
 {

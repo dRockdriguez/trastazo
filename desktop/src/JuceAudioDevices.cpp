@@ -11,13 +11,22 @@ namespace
 constexpr int runningCheckMilliseconds = 1000;
 constexpr int checksToStart = 5;
 
-std::unique_ptr<juce::AudioIODeviceType> createSystemType()
+/** Un aparato de las listas: su familia y el nombre que le da JUCE. */
+struct FamilyDevice
 {
-   #if JUCE_MAC
-    return std::unique_ptr<juce::AudioIODeviceType> (juce::AudioIODeviceType::createAudioIODeviceType_CoreAudio());
-   #else
-    return std::unique_ptr<juce::AudioIODeviceType> (juce::AudioIODeviceType::createAudioIODeviceType_ALSA());
-   #endif
+    const DeviceFamily& family;
+    juce::String name;
+};
+
+juce::AudioIODeviceType& typeOf (const DeviceFamily& family) { return *family.modes.front(); }
+
+std::optional<FamilyDevice> findDevice (const std::vector<DeviceFamily>& families, const juce::String& listedName, bool isInput)
+{
+    for (const auto& family : families)
+        for (const auto& name : typeOf (family).getDeviceNames (isInput))
+            if (name + family.suffix == listedName)
+                return FamilyDevice { family, name };
+    return std::nullopt;
 }
 
 /** Se queda con la frecuencia a la que ya trabaja el aparato, si la admite. */
@@ -34,55 +43,80 @@ double chooseSampleRate (juce::AudioIODevice& device)
 }
 
 std::vector<int> toVector (const juce::Array<int>& sizes) { return { sizes.begin(), sizes.end() }; }
+
+/** JUCE no dice cuál de los dos ha fallado al abrirlos juntos. */
+bool canOpenAlone (juce::AudioIODeviceType& type, const juce::String& output)
+{
+    const std::unique_ptr<juce::AudioIODevice> alone (type.createDevice (output, {}));
+    if (alone == nullptr)
+        return false;
+
+    const auto failed = alone->open ({}, 1, chooseSampleRate (*alone), chooseBlockSize (toVector (alone->getAvailableBufferSizes()))).isNotEmpty();
+    alone->close();
+    return ! failed;
+}
 }
 
-JuceAudioDevices::JuceAudioDevices (AudioEngine& engineToUse)
-    : engine (engineToUse), type (createSystemType())
+JuceAudioDevices::JuceAudioDevices (AudioEngine& engineToUse, std::vector<DeviceFamily> familiesToUse)
+    : engine (engineToUse), families (std::move (familiesToUse))
 {
-    if (type == nullptr)
-        return;
-
-    type->scanForDevices();
-    type->addListener (this);
+    for (const auto& family : families)
+    {
+        typeOf (family).scanForDevices();
+        typeOf (family).addListener (this);
+    }
 }
 
 JuceAudioDevices::~JuceAudioDevices()
 {
-    if (type != nullptr)
-        type->removeListener (this);
+    for (const auto& family : families)
+        typeOf (family).removeListener (this);
     close();
 }
 
 std::vector<InputDevice> JuceAudioDevices::inputs()
 {
     std::vector<InputDevice> list;
-    if (type != nullptr)
-        for (const auto& name : type->getDeviceNames (true))
-            list.push_back (platform::describeInput (name));
+    for (const auto& family : families)
+        for (const auto& name : typeOf (family).getDeviceNames (true))
+        {
+            list.push_back (family.describeInput (name));
+            list.back().name += family.suffix;
+        }
     return list;
 }
 
 std::vector<OutputDevice> JuceAudioDevices::outputs()
 {
     std::vector<OutputDevice> list;
-    if (type != nullptr)
-        for (const auto& name : type->getDeviceNames (false))
-            list.push_back (platform::describeOutput (name));
+    for (const auto& family : families)
+        for (const auto& name : typeOf (family).getDeviceNames (false))
+        {
+            list.push_back (family.describeOutput (name));
+            list.back().name += family.suffix;
+        }
     return list;
 }
 
 std::optional<AudioDevices::Side> JuceAudioDevices::open (std::optional<SavedInput> input, const juce::String& output)
 {
     close();
-    if (silentSide == Side::output || type == nullptr)
-        return Side::output;
-    if (input.has_value() && (silentSide == Side::input || ! type->getDeviceNames (true).contains (input->device)))
-        return Side::input;
-    if (! type->getDeviceNames (false).contains (output))
+    if (silentSide == Side::output)
         return Side::output;
 
     hasInput = input.has_value();
-    device.reset (type->createDevice (output, hasInput ? input->device : juce::String()));
+    const auto from = hasInput ? findDevice (families, input->device, true) : std::nullopt;
+    if (hasInput && (silentSide == Side::input || ! from.has_value()))
+        return Side::input;
+    const auto to = findDevice (families, output, false);
+    if (! to.has_value())
+        return Side::output;
+    // JUCE solo abre juntos dos aparatos del mismo tipo.
+    if (hasInput && &from->family != &to->family)
+        return Side::input;
+
+    auto& type = typeOf (to->family);
+    device.reset (type.createDevice (to->name, hasInput ? from->name : juce::String()));
     if (device == nullptr)
         return hasInput ? Side::input : Side::output;
 
@@ -98,27 +132,16 @@ std::optional<AudioDevices::Side> JuceAudioDevices::open (std::optional<SavedInp
     if (! device->isPlaying())
     {
         close();
-        return hasInput && canOpenAlone (output) ? Side::input : Side::output;
+        return hasInput && canOpenAlone (type, to->name) ? Side::input : Side::output;
     }
 
-    overloads = std::make_unique<platform::OverloadCounter> (hasInput ? std::optional (input->device) : std::nullopt, output);
+    if (to->family.countOverloads)
+        overloads = to->family.countOverloads (hasInput ? std::optional (from->name) : std::nullopt, to->name);
     lastBlockCount = blockCountAtOpen = engine.receivedBlocks();
     checksSinceOpen = 0;
     stalled = false;
     startTimer (runningCheckMilliseconds);
     return std::nullopt;
-}
-
-/** JUCE no dice cuál de los dos ha fallado al abrirlos juntos. */
-bool JuceAudioDevices::canOpenAlone (const juce::String& output) const
-{
-    const std::unique_ptr<juce::AudioIODevice> alone (type->createDevice (output, {}));
-    if (alone == nullptr)
-        return false;
-
-    const auto failed = alone->open ({}, 1, chooseSampleRate (*alone), chooseBlockSize (toVector (alone->getAvailableBufferSizes()))).isNotEmpty();
-    alone->close();
-    return ! failed;
 }
 
 void JuceAudioDevices::close()
@@ -135,7 +158,12 @@ void JuceAudioDevices::close()
 
 bool JuceAudioDevices::isRunning() const { return device != nullptr && device->isPlaying() && ! stalled; }
 
-int JuceAudioDevices::xRunCount() const { return overloads != nullptr ? overloads->count() : 0; }
+int JuceAudioDevices::xRunCount() const
+{
+    if (overloads != nullptr)
+        return overloads->count();
+    return device != nullptr ? device->getXRunCount() : 0;
+}
 
 void JuceAudioDevices::audioDeviceListChanged()
 {
@@ -144,7 +172,7 @@ void JuceAudioDevices::audioDeviceListChanged()
 }
 
 // Un aparato puede dejar de mandar audio sin que JUCE lo dé por parado ni cambie la lista.
-void JuceAudioDevices::timerCallback()
+void JuceAudioDevices::checkRunning()
 {
     const auto blockCount = engine.receivedBlocks();
     const auto hasStarted = blockCount != blockCountAtOpen;

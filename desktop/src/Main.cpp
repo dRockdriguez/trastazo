@@ -95,7 +95,7 @@ struct Trastazo
 
     SoundBank sounds { SoundData::default_sf3, SoundData::default_sf3Size };
     AudioEngine engine { AudioEngine::systemClock, [this] { return std::make_unique<BankSynth> (sounds); } };
-    JuceAudioDevices devices { engine };
+    JuceAudioDevices devices { engine, platform::createDeviceFamilies() };
     JucePluginHost plugins;
     SystemPermission permission;
     SettingsStore settings { settingsFile() };

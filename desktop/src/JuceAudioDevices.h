@@ -1,10 +1,7 @@
 #pragma once
 
 #include "AudioEngine.h"
-#include "Hardware.h"
-#include "Platform.h"
-
-#include <juce_audio_devices/juce_audio_devices.h>
+#include "DeviceFamily.h"
 
 namespace trastazo
 {
@@ -17,7 +14,7 @@ class JuceAudioDevices final : public AudioDevices,
                                private juce::Timer
 {
 public:
-    explicit JuceAudioDevices (AudioEngine& engine);
+    JuceAudioDevices (AudioEngine& engine, std::vector<DeviceFamily> families);
     ~JuceAudioDevices() override;
 
     std::vector<InputDevice> inputs() override;
@@ -27,16 +24,17 @@ public:
     bool isRunning() const override;
     int xRunCount() const override;
 
+    /** Avisa si lo abierto se ha parado. Se llama sola cada segundo. */
+    void checkRunning();
+
 private:
     void audioDeviceListChanged() override;
-    void timerCallback() override;
-
-    bool canOpenAlone (const juce::String& output) const;
+    void timerCallback() override { checkRunning(); }
 
     AudioEngine& engine;
-    const std::unique_ptr<juce::AudioIODeviceType> type;
+    const std::vector<DeviceFamily> families;
     std::unique_ptr<juce::AudioIODevice> device;
-    std::unique_ptr<platform::OverloadCounter> overloads;
+    std::unique_ptr<OverloadCounter> overloads;
     /** Los bloques que había recibido el motor en la última comprobación. */
     juce::uint32 lastBlockCount = 0;
     juce::uint32 blockCountAtOpen = 0;

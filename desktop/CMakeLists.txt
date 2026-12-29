@@ -31,7 +31,7 @@ FetchContent_Declare(JUCE
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(JUCE)
 
-# Lo comparten la app y los tests. Main.cpp y los adaptadores de Mac no van aquí.
+# Lo comparten la app y los tests. Main.cpp y los adaptadores de cada sistema no van aquí.
 set(core_sources
     src/AudioClock.cpp
     src/AudioEngine.cpp
@@ -40,6 +40,7 @@ set(core_sources
     src/DeviceSession.cpp
     src/Hardware.cpp
     src/JsonValues.cpp
+    src/JuceAudioDevices.cpp
     src/JucePluginHost.cpp
     src/Measurements.cpp
     src/PageServer.cpp
@@ -100,7 +101,6 @@ juce_add_gui_app(Trastazo
     MICROPHONE_PERMISSION_TEXT "Para oír tu guitarra o tu bajo desde la interfaz de audio.")
 target_sources(Trastazo PRIVATE ${core_sources}
     src/Bridge.cpp
-    src/JuceAudioDevices.cpp
     src/Main.cpp)
 if(APPLE)
     target_sources(Trastazo PRIVATE src/Platform_mac.mm)
