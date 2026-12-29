@@ -2,6 +2,8 @@ name: Comprobaciones
 
 on:
   pull_request:
+    # `edited`: el texto dice qué issue se implementa, y de ella salen los criterios.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 

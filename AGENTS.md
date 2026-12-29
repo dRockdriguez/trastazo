@@ -41,7 +41,7 @@ Si un cambio pequeño crece hasta cumplir algo de la última fila, se para y se 
 5. **Implementarla con TDD**, en la misma rama que el plan. El pull request la enlaza con `Implementa #número`, que no la cierra al fusionar.
 6. **Revisarla.** `revisor` siempre; además `revisor-audio` si toca el motor de audio y `evaluador-deteccion` si toca la detección.
 7. **Fusionarla** y decirle a David cómo probarla: en el navegador o, si afecta al audio o al juego, con el instrumento.
-8. **Cerrar la issue y archivar** el cambio de OpenSpec cuando David dé sus pruebas por buenas. Si pide retoques, se hacen antes de archivar.
+8. **Cerrar la issue y archivar** el cambio de OpenSpec cuando David dé sus pruebas por buenas, o al fusionar si no tenía ninguna. Si pide retoques, se hacen antes de archivar.
 
 ### Estado de las issues
 
