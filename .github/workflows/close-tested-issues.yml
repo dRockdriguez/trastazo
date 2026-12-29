@@ -1,0 +1,32 @@
+name: Cerrar issues probadas
+
+on:
+  issues:
+    # `labeled`: al fusionar puede que ya estén todas las casillas marcadas.
+    types: [edited, labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.issue.number }}
+
+jobs:
+  close:
+    name: Cerrar si todo está marcado
+    if: ${{ contains(github.event.issue.labels.*.name, 'por probar') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Cerrar la issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: node scripts/close-tested-issue.mjs

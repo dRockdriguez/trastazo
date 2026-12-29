@@ -22,7 +22,7 @@ export function startsSpecChange(files) {
   return files.some(({ status, filename }) => status === 'added' && /^openspec\/changes\/(?!archive\/)[^/]+\//.test(filename))
 }
 
-function acceptanceCriteria(issueBody) {
+export function acceptanceCriteria(issueBody) {
   const [, section = ''] = (issueBody ?? '').replaceAll('\r', '').split(/^#{2,} Qué se comprueba:?[ \t]*$/m)
   return section
     .split(/^#{1,2} /m)[0]
