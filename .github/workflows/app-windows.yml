@@ -1,0 +1,124 @@
+name: App para Windows
+
+on:
+  push:
+    branches: [main, feature/app-windows]
+    # Publica una versión con su instalador. Los `paths` no se aplican a las etiquetas.
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    paths:
+      - desktop/**
+      - ui/**
+      - scripts/test-windows-installer.mjs
+      - .github/workflows/app-windows.yml
+  workflow_dispatch:
+    inputs:
+      asio:
+        description: Con ASIO. Solo para David, sale cifrada.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.asio }}
+  # Una versión que se está publicando no se cancela.
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  app-windows:
+    name: App para Windows
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Provisional, solo en la rama.
+      ASIO: ${{ (inputs.asio || contains(github.event.head_commit.message, '[asio]')) && 'ON' || 'OFF' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Elegir el número de versión
+        run: |
+          version="$(sed -n 's/^set(TRASTAZO_VERSION "\([0-9.]*\)".*/\1/p' desktop/CMakeLists.txt)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Compilar la página
+        working-directory: ui
+        run: npm ci && npm run build
+      - name: Compilar la app
+        run: |
+          cmake -S desktop -B desktop/build -A x64 "-DTRASTAZO_VERSION=$VERSION" "-DTRASTAZO_ASIO=$ASIO"
+          cmake --build desktop/build --config Release --parallel
+      - name: Tests
+        run: ctest --test-dir desktop/build -C Release --output-on-failure
+      - name: Preparar el instalador
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = Get-Item desktop/build/Trastazo_artefacts/Release/Trastazo.exe
+          if ($app.VersionInfo.ProductVersion -ne $env:VERSION) { throw "La app dice que es la $($app.VersionInfo.ProductVersion)" }
+
+          $webview2 = "$env:RUNNER_TEMP\MicrosoftEdgeWebview2Setup.exe"
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $webview2
+          $signature = Get-AuthenticodeSignature $webview2
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'WebView2 no viene firmado por Microsoft' }
+
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$env:VERSION" "/DWebView2Setup=$webview2" "/O$env:RUNNER_TEMP" /FTrastazo-Setup desktop\installer\Trastazo.iss
+          if ($LASTEXITCODE) { throw 'Inno Setup ha fallado' }
+      - name: Instalarla, abrirla y desinstalarla
+        run: |
+          mkdir -p "$RUNNER_TEMP/captures"
+          node scripts/test-windows-installer.mjs "$RUNNER_TEMP/Trastazo-Setup.exe" "$VERSION" "$RUNNER_TEMP/captures"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: Capturas-windows
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: env.ASIO == 'OFF'
+        with:
+          name: Trastazo-windows
+          path: ${{ runner.temp }}/Trastazo-Setup.exe
+      # El repositorio es público y lo compilado con ASIO no se puede repartir: solo lo abre quien tiene la clave.
+      - name: Cifrar la versión con ASIO
+        if: env.ASIO == 'ON'
+        run: |
+          openssl cms -encrypt -binary -aes-256-cbc -outform DER -in "$RUNNER_TEMP/Trastazo-Setup.exe" \
+            -out "$RUNNER_TEMP/Trastazo-ASIO-Setup.exe.cms" -recip .github/asio-recipient.pem
+      - uses: actions/upload-artifact@v4
+        if: env.ASIO == 'ON'
+        with:
+          name: Trastazo-windows-asio-cifrada
+          path: ${{ runner.temp }}/Trastazo-ASIO-Setup.exe.cms
+          retention-days: 1
+
+  publish:
+    name: Publicar la versión
+    if: github.ref_type == 'tag'
+    needs: app-windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Trastazo-windows
+      - name: Subir el instalador
+        run: scripts/publish-installer.sh "$GITHUB_REF_NAME" Trastazo-Setup.exe

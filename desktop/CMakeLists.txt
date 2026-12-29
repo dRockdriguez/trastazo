@@ -6,7 +6,26 @@ project(Trastazo VERSION ${TRASTAZO_VERSION} LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Sin firmar el acuerdo de Steinberg, lo compilado con ASIO no se puede repartir (issue 33).
+option(TRASTAZO_ASIO "Añade los aparatos ASIO. Solo en Windows." OFF)
+
+if(MSVC)
+    # Así no hace falta instalar aparte las bibliotecas de Visual C++.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    add_compile_options(/utf-8)
+endif()
+
 include(FetchContent)
+if(WIN32)
+    # La ventana web. Un .nupkg es un zip.
+    FetchContent_Declare(WebView2
+        URL https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.3485.44/microsoft.web.webview2.1.0.3485.44.nupkg
+        URL_HASH SHA256=bc09150b179246ac90189649b13be8e6b11b3ac200e817e18df106e1f3cf489e
+        DOWNLOAD_NAME webview2.zip
+        SOURCE_DIR "${CMAKE_BINARY_DIR}/packages/Microsoft.Web.WebView2")
+    FetchContent_MakeAvailable(WebView2)
+    set(JUCE_WEBVIEW2_PACKAGE_LOCATION "${CMAKE_BINARY_DIR}/packages")
+endif()
 FetchContent_Declare(JUCE
     URL https://codeload.github.com/juce-framework/JUCE/tar.gz/refs/tags/9.0.7
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
@@ -76,6 +95,7 @@ juce_add_gui_app(Trastazo
     COMPANY_NAME "trastazo"
     BUNDLE_ID com.trastazo.app
     NEEDS_WEB_BROWSER TRUE
+    NEEDS_WEBVIEW2 TRUE
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Para oír tu guitarra o tu bajo desde la interfaz de audio.")
 target_sources(Trastazo PRIVATE ${core_sources}
@@ -86,6 +106,11 @@ if(APPLE)
     target_sources(Trastazo PRIVATE src/Platform_mac.mm)
     set_source_files_properties(src/Platform_mac.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
     target_link_libraries(Trastazo PRIVATE "-framework AVFoundation" "-framework CoreAudio" "-framework WebKit")
+elseif(WIN32)
+    target_sources(Trastazo PRIVATE src/Platform_windows.cpp)
+    target_compile_definitions(Trastazo PRIVATE
+        JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
+        JUCE_ASIO=$<BOOL:${TRASTAZO_ASIO}>)
 else()
     target_sources(Trastazo PRIVATE src/Platform_linux.cpp)
 endif()

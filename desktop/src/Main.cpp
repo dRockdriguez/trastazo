@@ -34,16 +34,24 @@ juce::File settingsFile()
 class MainWindow final : public juce::DocumentWindow
 {
 public:
-    explicit MainWindow (SoundController& controller)
+    MainWindow (SoundController& controller, [[maybe_unused]] juce::MenuBarModel& menu)
         : DocumentWindow ("Trastazo", juce::Colour (0xff0b0e17), DocumentWindow::allButtons)
     {
         setUsingNativeTitleBar (true);
         setContentOwned (new Bridge (controller), false);
+       #if ! JUCE_MAC
+        // En Mac va en la barra del sistema.
+        setMenuBar (&menu);
+       #endif
         setResizable (true, false);
         setResizeLimits (800, 560, 10000, 10000);
         centreWithSize (1440, 820);
         setVisible (true);
     }
+
+   #if ! JUCE_MAC
+    ~MainWindow() override { setMenuBar (nullptr); }
+   #endif
 
     void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
 };
@@ -94,7 +102,7 @@ struct Trastazo
     SoundController controller { { devices, plugins, permission, settings, engine,
                                    [] { return juce::Time::getMillisecondCounterHiRes() / 1000.0; } } };
     Menu menu { controller };
-    MainWindow window { controller };
+    MainWindow window { controller, menu };
 };
 
 class Application final : public juce::JUCEApplication
