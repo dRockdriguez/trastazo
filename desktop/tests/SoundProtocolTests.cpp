@@ -113,6 +113,7 @@ const char* const validTransport = R"({"type":"setTransport","startsAt":1234.5,"
 SoundState exampleState()
 {
     SoundState state;
+    state.system = System::mac;
     state.input.selected = option ("USB AUDIO  CODEC#1", "USB AUDIO  CODEC, entrada 2");
     state.input.connected = true;
     state.input.options = { option ("USB AUDIO  CODEC#0", "USB AUDIO  CODEC, entrada 1"),
@@ -188,6 +189,21 @@ public:
             expected["plugin"].getDynamicObject()->setProperty ("selected", juce::var());
             expected["plugin"].getDynamicObject()->setProperty ("status", "none");
             expectSameJson (toVar (state), expected);
+        }
+
+        beginTest (utf8 ("Textos según el sistema: el estado dice si la app está en Mac o en Windows"));
+        {
+            const std::vector<std::pair<System, juce::String>> systems {
+                { System::mac, "mac" },
+                { System::windows, "windows" }
+            };
+
+            for (const auto& [system, text] : systems)
+            {
+                auto state = exampleState();
+                state.system = system;
+                expectEquals (toVar (state)["system"].toString(), text);
+            }
         }
 
         beginTest (utf8 ("Cada estado del plugin sale con su nombre"));

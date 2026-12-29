@@ -6,7 +6,7 @@ El grupo 1 se prueba entero en Linux. Solo la 4.2 exige que David pruebe con el 
 
 ## 1. Lógica común
 
-- [ ] 1.1 `system` en `soundState`: sale en el estado y en el ejemplo `sound-state.json`, que leen los dos lados. Los avisos del permiso y del acople hablan de Windows con `'windows'`; con `'mac'` no cambian.
+- [x] 1.1 `system` en `soundState`: sale en el estado y en el ejemplo `sound-state.json`, que leen los dos lados. Los avisos del permiso y del acople hablan de Windows con `'windows'`; con `'mac'` no cambian.
 - [ ] 1.2 `JuceAudioDevices` con familias inyectadas, dentro de los tests: con una familia de un solo modo hace lo de ahora; con dos, las listas juntan los aparatos con el sufijo de su familia, y al abrir uno se usa el suyo.
 - [ ] 1.3 Elegir el modo: 64 muestras o el tamaño siguiente; exclusivo con 128 frente a compartido con 480; compartido si empatan; compara en tiempo si las frecuencias son distintas; si el mejor no se abre, el siguiente; si no se abre ninguno, el error de siempre.
 - [ ] 1.4 ASIO conectado: no sale un driver que no se abre o no tiene canales; se comprueba al arrancar, al avisar WASAPI y al pararse el abierto; el que está en uso no se comprueba; al desenchufarlo desaparece y al volver, reaparece.
@@ -22,7 +22,7 @@ El grupo 1 se prueba entero en Linux. Solo la 4.2 exige que David pruebe con el 
 ## 3. Instalador y publicación
 
 - [ ] 3.1 `Trastazo.iss` y su prueba en `app-windows.yml`: instala en silencio, con WebView2 quitado si se puede; están el acceso y la entrada de la lista de aplicaciones; la app sigue abierta y la página ha cargado; al desinstalar no queda el programa y se conservan los ajustes.
-- [ ] 3.2 `scripts/publish-installer.sh`, con un `gh` falso: crea la versión si no existe; si existe, solo sube; si otro la crea a la vez, sigue y sube; cualquier otro error lo hace fallar; al repetirlo, sustituye el instalador.
+- [x] 3.2 `scripts/publish-installer.sh`, con un `gh` falso: crea la versión si no existe; si existe, solo sube; si otro la crea a la vez, sigue y sube; cualquier otro error lo hace fallar; al repetirlo, sustituye el instalador.
 - [ ] 3.3 Los dos workflows publican con ese script, y el número de la etiqueta llega a la app y al instalador de Windows. Es configuración: se comprueba que «App para Mac» sigue pasando, lanzado a mano en la rama, y que el ejecutable de Windows lleva el número que se le da.
 - [ ] 3.4 Versión con ASIO: casilla al lanzar a mano, instalador cifrado que dura 1 día, y nunca desde una etiqueta. Es configuración: se comprueba que lo cifrado se abre con la clave privada, que no se sube nada sin cifrar y que la versión normal no lleva ASIO.
 

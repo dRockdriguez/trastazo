@@ -8,6 +8,18 @@ namespace trastazo
 {
 namespace
 {
+juce::String toString (System system)
+{
+    switch (system)
+    {
+        case System::mac:     return "mac";
+        case System::windows: return "windows";
+    }
+
+    jassertfalse;
+    return {};
+}
+
 juce::String toString (PluginStatus status)
 {
     switch (status)
@@ -220,7 +232,8 @@ std::optional<SoundCommand> readSetTransport (const juce::var& message)
 
 juce::var toVar (const SoundState& state)
 {
-    return makeObject ({ { "input", toVar (state.input) },
+    return makeObject ({ { "system", toString (state.system) },
+                         { "input", toVar (state.input) },
                          { "output", toVar (state.output) },
                          { "plugins", toVar (state.plugins) },
                          { "plugin", toVar (state.plugin) },

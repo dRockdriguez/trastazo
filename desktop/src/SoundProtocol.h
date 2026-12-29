@@ -57,8 +57,15 @@ struct Notice
     std::optional<juce::String> name;
 };
 
+enum class System { mac, windows };
+
 struct SoundState
 {
+   #if JUCE_WINDOWS
+    System system = System::windows;
+   #else
+    System system = System::mac;
+   #endif
     DeviceChoice input;
     DeviceChoice output;
     std::vector<PluginOption> plugins;

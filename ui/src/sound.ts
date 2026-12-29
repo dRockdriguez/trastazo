@@ -43,7 +43,7 @@ export function createSound(bridge: SoundBridge, tracksPanel: TracksPanel): Soun
     guitar.show(state);
     masterVolume.show(state.masterVolume);
     metronomeVolume.show(state.metronomeVolume);
-    notices.show(state.notices);
+    notices.show(state.notices, state.system);
     if (isFirstState) tracksPanel.setOpen(state.tracksPanelOpen);
     isFirstState = false;
   });
