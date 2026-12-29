@@ -42,6 +42,10 @@ struct FakeConnections
     std::vector<FakeOpening> openings;
     /** Cuántos siguen abiertos. */
     int openNow = 0;
+    /** Los que se han pedido con createDevice, por orden, también si no se han podido crear. */
+    juce::StringArray requested;
+    /** Cuántos aparatos creados quedan sin soltar, y cuántos ha llegado a haber a la vez. */
+    int aliveNow = 0, mostAlive = 0;
     /** El motor, mientras el aparato está en marcha. */
     juce::AudioIODeviceCallback* callback = nullptr;
     /** El aparato abierto se ha parado y JUCE lo sabe. */
@@ -78,9 +82,14 @@ public:
           connections (std::move (connectionsToUse)), input (std::move (inputToUse)), output (std::move (outputToUse)),
           main (output.has_value() ? *output : *input)
     {
+        connections->mostAlive = std::max (connections->mostAlive, ++connections->aliveNow);
     }
 
-    ~FakeTypeDevice() override { closeDevice(); }
+    ~FakeTypeDevice() override
+    {
+        closeDevice();
+        --connections->aliveNow;
+    }
 
     juce::StringArray getInputChannelNames() override { return channelNames (input); }
     juce::StringArray getOutputChannelNames() override { return channelNames (output); }
@@ -180,6 +189,8 @@ public:
 
     juce::AudioIODevice* createDevice (const juce::String& outputName, const juce::String& inputName) override
     {
+        connections->requested.add (outputName.isNotEmpty() ? outputName : inputName);
+
         // Como WASAPI: solo conoce los nombres de su lista, y si le falta uno crea el aparato con el otro lado.
         const auto* const input = inputNames.contains (inputName) ? FakeConnections::find (connections->inputs, inputName) : nullptr;
         const auto* const output = outputNames.contains (outputName) ? FakeConnections::find (connections->outputs, outputName) : nullptr;

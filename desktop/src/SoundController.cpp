@@ -64,6 +64,10 @@ bool SoundController::apply (const SetInput& command)
     if (const auto input = devices.findInput (command.id))
     {
         settings.input = input;
+        if (devices.sharesBothSides (input->device))
+            settings.output = input->device;
+        else if (settings.output.has_value() && devices.sharesBothSides (*settings.output))
+            settings.output.reset();
         useChosenDevices();
     }
     return true;
@@ -73,7 +77,15 @@ bool SoundController::apply (const SetOutput& command)
 {
     if (const auto output = devices.findOutput (command.id))
     {
+        const auto isInputDevice = settings.input.has_value() && settings.input->device == *output;
         settings.output = output;
+        if (devices.sharesBothSides (*output))
+        {
+            if (! isInputDevice)
+                settings.input = SavedInput { *output, 0 };
+        }
+        else if (settings.input.has_value() && devices.sharesBothSides (settings.input->device))
+            settings.input.reset();
         useChosenDevices();
     }
     return true;

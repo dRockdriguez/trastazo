@@ -19,6 +19,8 @@ struct InputDevice
     juce::String name;
     int channelCount = 1;
     bool isBuiltInMicrophone = false;
+    /** La entrada y la salida son el mismo aparato, y se eligen juntas. */
+    bool sharesBothSides = false;
 };
 
 struct OutputDevice
@@ -26,6 +28,8 @@ struct OutputDevice
     juce::String name;
     /** Los auriculares conectados al Mac no cuentan. */
     bool isBuiltInSpeakers = false;
+    /** Como en InputDevice. */
+    bool sharesBothSides = false;
 };
 
 class AudioDevices

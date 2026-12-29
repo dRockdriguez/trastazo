@@ -261,4 +261,9 @@ std::optional<juce::String> DeviceSession::findOutput (const juce::String& id) c
     const auto* device = find (outputs, [&id] (const auto& candidate) { return candidate.name == id; });
     return device != nullptr ? std::optional (device->name) : std::nullopt;
 }
+
+bool DeviceSession::sharesBothSides (const juce::String& device) const
+{
+    return find (outputs, [&device] (const auto& candidate) { return candidate.name == device && candidate.sharesBothSides; }) != nullptr;
+}
 }

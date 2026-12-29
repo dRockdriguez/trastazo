@@ -28,12 +28,38 @@ public:
     void checkRunning();
 
 private:
+    /** Un aparato de las listas: su familia y el nombre que le da JUCE. */
+    struct FamilyDevice
+    {
+        const DeviceFamily& family;
+        juce::String name;
+    };
+
+    /** Un aparato conectado de una familia con la entrada y la salida juntas. */
+    struct SharedDevice
+    {
+        const DeviceFamily* family;
+        juce::String name;
+        int inputChannelCount;
+    };
+
     void audioDeviceListChanged() override;
     void timerCallback() override { checkRunning(); }
 
+    juce::StringArray connectedNames (const DeviceFamily&, bool isInput) const;
+    std::optional<FamilyDevice> findDevice (const juce::String& listedName, bool isInput) const;
+    /** Abre un momento cada aparato compartido, menos el que está en uso. Si el abierto se ha parado, antes lo cierra. */
+    void updateSharedDevices();
+
     AudioEngine& engine;
     const std::vector<DeviceFamily> families;
+    /** Los de la última comprobación. */
+    std::vector<SharedDevice> sharedDevices;
+    // Al abrir un aparato puede llegar un aviso de cambio.
+    bool updatingSharedDevices = false;
+    bool opening = false;
     std::unique_ptr<juce::AudioIODevice> device;
+    const DeviceFamily* deviceFamily = nullptr;
     std::unique_ptr<OverloadCounter> overloads;
     /** Los bloques que había recibido el motor en la última comprobación. */
     juce::uint32 lastBlockCount = 0;

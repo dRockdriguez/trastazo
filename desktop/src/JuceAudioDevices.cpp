@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <utility>
 
@@ -12,24 +13,8 @@ namespace
 constexpr int runningCheckMilliseconds = 1000;
 constexpr int checksToStart = 5;
 
-/** Un aparato de las listas: su familia y el nombre que le da JUCE. */
-struct FamilyDevice
-{
-    const DeviceFamily& family;
-    juce::String name;
-};
-
 /** El que da los nombres de las listas. */
 juce::AudioIODeviceType& firstMode (const DeviceFamily& family) { return *family.modes.front(); }
-
-std::optional<FamilyDevice> findDevice (const std::vector<DeviceFamily>& families, const juce::String& listedName, bool isInput)
-{
-    for (const auto& family : families)
-        for (const auto& name : firstMode (family).getDeviceNames (isInput))
-            if (name + family.suffix == listedName)
-                return FamilyDevice { family, name };
-    return std::nullopt;
-}
 
 /** Se queda con la frecuencia a la que ya trabaja el aparato, si la admite. */
 double chooseSampleRate (juce::AudioIODevice& device)
@@ -112,6 +97,7 @@ JuceAudioDevices::JuceAudioDevices (AudioEngine& engineToUse, std::vector<Device
             mode->addListener (this);
         }
     }
+    updateSharedDevices();
 }
 
 JuceAudioDevices::~JuceAudioDevices()
@@ -126,11 +112,17 @@ std::vector<InputDevice> JuceAudioDevices::inputs()
 {
     std::vector<InputDevice> list;
     for (const auto& family : families)
-        for (const auto& name : firstMode (family).getDeviceNames (true))
+    {
+        if (family.sharesBothSides)
+            continue;
+        for (const auto& name : connectedNames (family, true))
         {
             list.push_back (family.describeInput (name));
             list.back().name += family.suffix;
         }
+    }
+    for (const auto& shared : sharedDevices)
+        list.push_back ({ shared.name + shared.family->suffix, shared.inputChannelCount, false, true });
     return list;
 }
 
@@ -138,31 +130,91 @@ std::vector<OutputDevice> JuceAudioDevices::outputs()
 {
     std::vector<OutputDevice> list;
     for (const auto& family : families)
-        for (const auto& name : firstMode (family).getDeviceNames (false))
+    {
+        if (family.sharesBothSides)
+            continue;
+        for (const auto& name : connectedNames (family, false))
         {
             list.push_back (family.describeOutput (name));
             list.back().name += family.suffix;
         }
+    }
+    for (const auto& shared : sharedDevices)
+        list.push_back ({ shared.name + shared.family->suffix, false, true });
     return list;
+}
+
+juce::StringArray JuceAudioDevices::connectedNames (const DeviceFamily& family, bool isInput) const
+{
+    if (! family.sharesBothSides)
+        return firstMode (family).getDeviceNames (isInput);
+
+    juce::StringArray names;
+    for (const auto& shared : sharedDevices)
+        if (shared.family == &family)
+            names.add (shared.name);
+    return names;
+}
+
+std::optional<JuceAudioDevices::FamilyDevice> JuceAudioDevices::findDevice (const juce::String& listedName, bool isInput) const
+{
+    for (const auto& family : families)
+        for (const auto& name : connectedNames (family, isInput))
+            if (name + family.suffix == listedName)
+                return FamilyDevice { family, name };
+    return std::nullopt;
+}
+
+void JuceAudioDevices::updateSharedDevices()
+{
+    const juce::ScopedValueSetter<bool> scoped (updatingSharedDevices, true);
+    if (device != nullptr && deviceFamily->sharesBothSides && ! isRunning())
+        close();
+
+    std::vector<SharedDevice> connected;
+    for (const auto& family : families)
+    {
+        if (! family.sharesBothSides)
+            continue;
+        for (const auto& name : firstMode (family).getDeviceNames (false))
+        {
+            const auto isThis = [&] (const auto& shared) { return shared.family == &family && shared.name == name; };
+            if (device != nullptr && deviceFamily == &family && device->getName() == name)
+            {
+                std::copy_if (sharedDevices.begin(), sharedDevices.end(), std::back_inserter (connected), isThis);
+                continue;
+            }
+
+            const auto candidate = createDevice (firstMode (family), name, name);
+            if (candidate == nullptr)
+                continue;
+            const auto inputChannelCount = candidate->getInputChannelNames().size();
+            if (inputChannelCount > 0 && ! candidate->getOutputChannelNames().isEmpty())
+                connected.push_back ({ &family, name, inputChannelCount });
+        }
+    }
+    sharedDevices = std::move (connected);
 }
 
 std::optional<AudioDevices::Side> JuceAudioDevices::open (std::optional<SavedInput> input, const juce::String& output)
 {
+    const juce::ScopedValueSetter<bool> scoped (opening, true);
     close();
     if (silentSide == Side::output)
         return Side::output;
 
     hasInput = input.has_value();
-    const auto from = hasInput ? findDevice (families, input->device, true) : std::nullopt;
+    const auto from = hasInput ? findDevice (input->device, true) : std::nullopt;
     if (hasInput && (silentSide == Side::input || ! from.has_value()))
         return Side::input;
-    const auto to = findDevice (families, output, false);
+    const auto to = findDevice (output, false);
     if (! to.has_value())
         return Side::output;
     // JUCE solo abre juntos dos aparatos del mismo tipo.
     if (hasInput && &from->family != &to->family)
         return Side::input;
 
+    deviceFamily = &to->family;
     const auto inputName = hasInput ? from->name : juce::String();
     for (auto* const mode : modesByLatency (to->family, inputName, to->name))
     {
@@ -217,6 +269,12 @@ int JuceAudioDevices::xRunCount() const
 
 void JuceAudioDevices::audioDeviceListChanged()
 {
+    // Avisa quien ha empezado la comprobación. Repetirla aquí podría no acabar nunca.
+    if (updatingSharedDevices)
+        return;
+    // Mientras se abre un aparato aún no está en marcha, y no hay que darlo por parado.
+    if (! opening)
+        updateSharedDevices();
     if (onChange)
         onChange();
 }
@@ -224,6 +282,9 @@ void JuceAudioDevices::audioDeviceListChanged()
 // Un aparato puede dejar de mandar audio sin que JUCE lo dé por parado ni cambie la lista.
 void JuceAudioDevices::checkRunning()
 {
+    if (updatingSharedDevices)
+        return;
+
     const auto blockCount = engine.receivedBlocks();
     const auto hasStarted = blockCount != blockCountAtOpen;
     const auto hasAdvanced = std::exchange (lastBlockCount, blockCount) != blockCount;
@@ -239,6 +300,7 @@ void JuceAudioDevices::checkRunning()
     stopTimer();
     const auto side = hasInput ? Side::input : Side::output;
     const juce::ScopedValueSetter<std::optional<Side>> scoped (silentSide, hasStarted ? std::nullopt : std::optional (side));
+    updateSharedDevices();
     if (onChange)
         onChange();
 }

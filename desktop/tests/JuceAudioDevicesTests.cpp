@@ -99,6 +99,7 @@ public:
         testOverloads();
         testTwoFamilies();
         testModes();
+        testConnectedDrivers();
     }
 
 private:
@@ -530,6 +531,195 @@ private:
                [] (Case modes) { modes.shared.inputs[0].opens = modes.exclusive.inputs[0].opens = false; }, Side::input);
         check (utf8 ("Ningún modo se abre: si es por la salida, falla la salida"), std::nullopt,
                [] (Case modes) { modes.shared.outputs[0].opens = modes.exclusive.outputs[0].opens = false; }, Side::output);
+    }
+
+    // Los drivers instalados salen siempre en los nombres de JUCE. Con su interfaz desenchufada, no se pueden crear.
+    static void setPlugged (FakeConnections& drivers, const juce::String& name, bool plugged)
+    {
+        FakeConnections::find (drivers.inputs, name)->creates = plugged;
+        FakeConnections::find (drivers.outputs, name)->creates = plugged;
+    }
+
+    void expectDrivers (JuceAudioDevices& devices, const juce::String& expected)
+    {
+        const auto shared = [] (const auto& list)
+        {
+            juce::StringArray names;
+            for (const auto& device : list)
+                if (device.sharesBothSides)
+                    names.add (device.name);
+            return names.joinIntoString (", ");
+        };
+        expectEquals (shared (devices.inputs()), expected, "Entradas ASIO");
+        expectEquals (shared (devices.outputs()), expected, "Salidas ASIO");
+    }
+
+    // La segunda familia hace de ASIO: `usb` y `other` son sus drivers instalados.
+    void testConnectedDrivers()
+    {
+        const juce::String other = "Otra interfaz";
+        const auto usbAsio = usb + " (ASIO)", otherAsio = other + " (ASIO)";
+        const auto connect = [&other] (TestFamily& normal, TestFamily& asio)
+        {
+            connectUsual (normal);
+            asio.family.sharesBothSides = true;
+            asio.connections->inputs = asio.connections->outputs = { { usb }, { other } };
+        };
+
+        beginTest (utf8 ("Con ASIO: sus aparatos dicen que la entrada y la salida van juntas, con los canales del driver, y nunca son los internos"));
+        {
+            TestFamily normal, asio (" (ASIO)");
+            connectUsual (normal);
+            asio.family.sharesBothSides = true;
+            // Con estos nombres, las funciones que describen los aparatos los darían por internos.
+            asio.connections->inputs = { { mic, 8 }, { speakers, 1 } };
+            asio.connections->outputs = { { mic, 4 }, { speakers, 2 } };
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+
+            const auto inputs = devices.inputs();
+            expectEquals (namesOf (inputs), usb + ", " + mic + ", " + mic + " (ASIO), " + speakers + " (ASIO)");
+            if (inputs.size() == 4)
+            {
+                expect (! inputs[0].sharesBothSides && ! inputs[1].sharesBothSides, "Una entrada normal va junta con la salida");
+                expect (inputs[2].sharesBothSides && inputs[3].sharesBothSides, "Una entrada ASIO no va junta con la salida");
+                expectEquals (inputs[2].channelCount, 8);
+                expectEquals (inputs[3].channelCount, 1);
+                expect (! inputs[2].isBuiltInMicrophone && ! inputs[3].isBuiltInMicrophone);
+            }
+
+            const auto outputs = devices.outputs();
+            expectEquals (namesOf (outputs), usb + ", " + speakers + ", " + mic + " (ASIO), " + speakers + " (ASIO)");
+            if (outputs.size() == 4)
+            {
+                expect (! outputs[0].sharesBothSides && ! outputs[1].sharesBothSides, "Una salida normal va junta con la entrada");
+                expect (outputs[2].sharesBothSides && outputs[3].sharesBothSides, "Una salida ASIO no va junta con la entrada");
+                expect (! outputs[2].isBuiltInSpeakers && ! outputs[3].isBuiltInSpeakers);
+            }
+        }
+
+        beginTest (utf8 ("Driver sin interfaz: al abrir la app no está el que no se abre ni el que no tiene canales de entrada y de salida"));
+        {
+            TestFamily normal, asio (" (ASIO)");
+            connectUsual (normal);
+            asio.family.sharesBothSides = true;
+            asio.connections->inputs = { { "No se abre" }, { "Sin canales", 0 }, { "Sin entrada", 0 }, { "Sin salida", 2 }, { usb } };
+            asio.connections->outputs = { { "No se abre" }, { "Sin canales", 0 }, { "Sin entrada", 2 }, { "Sin salida", 0 }, { usb } };
+            setPlugged (*asio.connections, "No se abre", false);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+
+            expectDrivers (devices, usbAsio);
+            expectEquals (asio.connections->aliveNow, 0, "Drivers sin soltar");
+        }
+
+        beginTest ("Con ASIO: comprueba los drivers al arrancar, y pedir las listas no abre ninguno");
+        {
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+
+            expect (asio.connections->requested.contains (usb) && asio.connections->requested.contains (other), "No los ha comprobado");
+            const auto requested = asio.connections->requested.size();
+            for (int i = 0; i < 3; ++i)
+                expectDrivers (devices, usbAsio + ", " + otherAsio);
+            expectEquals (asio.connections->requested.size(), requested);
+            expectEquals (asio.connections->aliveNow, 0, "Drivers sin soltar");
+        }
+
+        // Avisa el primer modo de los aparatos normales, el segundo, y la propia familia ASIO.
+        for (const auto* const notifier : { "los aparatos normales", "su segundo modo", "ASIO" })
+        {
+            beginTest (utf8 ("Con ASIO: al avisar de un cambio ") + notifier + utf8 (", desaparece la interfaz desenchufada, y al volver reaparece"));
+            TestFamily normal, asio (" (ASIO)");
+            normal.addMode();
+            connect (normal, asio);
+            auto* const secondMode = static_cast<FakeDeviceType*> (normal.family.modes.back().get());
+            auto* const type = juce::String (notifier) == "ASIO" ? asio.type : juce::String (notifier) == "su segundo modo" ? secondMode : normal.type;
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            int changes = 0;
+            juce::String whileChanging;
+            devices.onChange = [&] { ++changes; whileChanging = namesOf (devices.outputs()); };
+
+            setPlugged (*asio.connections, usb, false);
+            type->systemChanged();
+            expectEquals (changes, 1);
+            expect (! whileChanging.contains (usbAsio), "Al avisar, sigue en la lista");
+            expectDrivers (devices, otherAsio);
+
+            setPlugged (*asio.connections, usb, true);
+            type->systemChanged();
+            expectEquals (changes, 2);
+            expect (whileChanging.contains (usbAsio), utf8 ("Al avisar, aún no está en la lista"));
+            expectDrivers (devices, usbAsio + ", " + otherAsio);
+            expectEquals (asio.connections->aliveNow, 0, "Drivers sin soltar");
+        }
+
+        beginTest (utf8 ("Con ASIO: la que está en uso no se comprueba y sigue en las listas; las demás, sí"));
+        {
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            expectOpenedSide (devices.open (SavedInput { usbAsio, 1 }, usbAsio), std::nullopt);
+            asio.connections->sendBlock();
+            asio.connections->requested.clear();
+
+            // Con el driver ya abierto, abrirlo otra vez fallaría.
+            setPlugged (*asio.connections, usb, false);
+            setPlugged (*asio.connections, other, false);
+            normal.type->systemChanged();
+
+            expect (! asio.connections->requested.contains (usb), "Ha comprobado la que está en uso");
+            expect (asio.connections->requested.contains (other), utf8 ("No ha comprobado la otra"));
+            expectDrivers (devices, usbAsio);
+            expect (devices.isRunning(), "Ha cortado el sonido");
+            expectEquals (asio.connections->openNow, 1);
+        }
+
+        for (const auto unplugged : { true, false })
+        {
+            beginTest (unplugged ? utf8 ("Con ASIO: al desenchufar la que está en uso la cierra y desaparece antes de avisar, y al volver reaparece")
+                                 : utf8 ("Con ASIO: si se para la que está en uso y se deja abrir, la cierra, avisa y sigue en las listas"));
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            int changes = 0, aliveWhileChanging = -1;
+            juce::String whileChanging;
+            devices.onChange = [&]
+            {
+                ++changes;
+                whileChanging = namesOf (devices.outputs());
+                aliveWhileChanging = asio.connections->aliveNow;
+            };
+            expectOpenedSide (devices.open (SavedInput { usbAsio, 1 }, usbAsio), std::nullopt);
+            asio.connections->sendBlock();
+            devices.checkRunning();
+            expectEquals (changes, 0);
+            asio.connections->requested.clear();
+            asio.connections->mostAlive = asio.connections->aliveNow;
+
+            setPlugged (*asio.connections, usb, ! unplugged);
+            devices.checkRunning();
+
+            expectEquals (changes, 1);
+            expect (asio.connections->requested.contains (usb), "No la ha comprobado");
+            expectEquals (asio.connections->mostAlive, 1, "La ha comprobado sin cerrarla antes");
+            expectEquals (aliveWhileChanging, 0, "Al avisar, drivers sin soltar");
+            expect (whileChanging.contains (usbAsio) == ! unplugged, "Lista al avisar: " + whileChanging);
+            expectDrivers (devices, unplugged ? otherAsio : usbAsio + ", " + otherAsio);
+            expect (! devices.isRunning());
+
+            setPlugged (*asio.connections, usb, true);
+            normal.type->systemChanged();
+            expectEquals (changes, 2);
+            expectDrivers (devices, usbAsio + ", " + otherAsio);
+            expectOpenedSide (devices.open (SavedInput { usbAsio, 1 }, usbAsio), std::nullopt);
+            expect (devices.isRunning());
+        }
     }
 
     // Los canales van en bits: 1 es el primero, 2 el segundo y 3 los dos.
