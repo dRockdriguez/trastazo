@@ -39,6 +39,7 @@ const sound = (bar: number, position: number, duration: number, key: number, vel
   duration,
   key,
   velocity,
+  program: 0,
 });
 
 const trackWith = (sounds: Sound[]): Track => ({
@@ -141,6 +142,18 @@ describe('Todas las piezas de la batería', () => {
     expect(trackOf('orphan-ties.gp5', 'Batería').sounds.map(({ key, position }) => [key, position])).toEqual(
       rows([38, 0], [38, 2]),
     );
+  });
+});
+
+describe('Las pistas sin cambios suenan igual', () => {
+  // Al guardar en .gp, alphaTab pierde los cambios de instrumento de la batería.
+  it('la percusión usa siempre su juego inicial, aunque la partitura marque un cambio', () => {
+    const { isPercussion, sounds } = pianoFromTex(
+      '\\instrument percussion \\articulation defaults :4 "Kick (hit)" "Kick (hit)"{instrument 30} "Kick (hit)" r',
+    );
+
+    expect(isPercussion).toBe(true);
+    expect(sounds.map(({ program }) => program)).toEqual([0, 0, 0]);
   });
 });
 

@@ -19,10 +19,15 @@ constexpr int maximumBlock = 512;
 constexpr int piano = 0;
 constexpr int organ = 16;
 constexpr int nylonGuitar = 24;
+constexpr int cleanGuitar = 27;
+constexpr int distortionGuitar = 30;
 constexpr int fingerBass = 33;
 constexpr int violin = 40;
 constexpr int trumpet = 56;
 constexpr int fiddle = 110;
+
+constexpr int standardKit = 0;
+constexpr int roomKit = 8;
 
 constexpr int snare = 38;
 constexpr int closedHiHat = 42;
@@ -52,8 +57,8 @@ juce::AudioBuffer<float> renderNote (SoundBank& bank, int program, bool isPercus
                                      double seconds, double rate = usualRate)
 {
     BankSynth synth (bank);
-    synth.prepare (rate, maximumBlock, program, isPercussion);
-    synth.noteOn (key, 100);
+    synth.prepare (rate, maximumBlock, { program }, isPercussion);
+    synth.noteOn (program, key, 100);
     return render (synth, samplesIn (seconds, rate));
 }
 
@@ -164,6 +169,7 @@ public:
         testHiHat();
         testLongNote();
         testNoteOff();
+        testSeveralPrograms();
         testSilence();
         testPrepareAgain();
         testVoices();
@@ -187,9 +193,9 @@ private:
     void expectHarmless (SoundBank& broken, const juce::String& which)
     {
         BankSynth synth (broken);
-        synth.prepare (usualRate, maximumBlock, fingerBass, false);
+        synth.prepare (usualRate, maximumBlock, { fingerBass }, false);
         for (const int key : { 0, 40, 127 })
-            synth.noteOn (key, 100);
+            synth.noteOn (fingerBass, key, 100);
         expect (allFinite (render (synth, samplesIn (0.05))), which);
         synth.noteOff (40);
         synth.silence();
@@ -204,8 +210,8 @@ private:
         BankSynth synth (broken);
         for (const bool isPercussion : { false, true })
         {
-            synth.prepare (usualRate, maximumBlock, piano, isPercussion);
-            synth.noteOn (60, 100);
+            synth.prepare (usualRate, maximumBlock, { piano }, isPercussion);
+            synth.noteOn (piano, 60, 100);
             expectEquals (peak (render (synth, samplesIn (0.02))), 0.0f, which + ", debe quedar en silencio");
             synth.noteOff (60);
             synth.silence();
@@ -320,10 +326,10 @@ private:
         const auto open = renderNote (bank, 0, true, openHiHat, 1.0);
 
         BankSynth synth (bank);
-        synth.prepare (usualRate, maximumBlock, 0, true);
-        synth.noteOn (openHiHat, 100);
+        synth.prepare (usualRate, maximumBlock, { 0 }, true);
+        synth.noteOn (0, openHiHat, 100);
         render (synth, samplesIn (0.3));
-        synth.noteOn (closedHiHat, 100);
+        synth.noteOn (0, closedHiHat, 100);
         const auto closed = render (synth, samplesIn (0.7));
 
         expectGreaterThan (peak (closed, 0, samplesIn (0.05)), 0.01f, "el cerrado no suena");
@@ -351,14 +357,82 @@ private:
     {
         beginTest (utf8 ("Al apagar una nota, cae sola y se calla"));
         BankSynth synth (bank);
-        synth.prepare (usualRate, maximumBlock, organ, false);
-        synth.noteOn (60, 100);
+        synth.prepare (usualRate, maximumBlock, { organ }, false);
+        synth.noteOn (organ, 60, 100);
         const auto held = render (synth, samplesIn (0.5));
         synth.noteOff (60);
         const auto released = render (synth, samplesIn (3.0));
         expectGreaterThan (peak (held), 0.001f);
         expectGreaterThan (peak (released, samplesIn (0.01), samplesIn (0.02)), peak (held) * 0.05f, "se corta en seco");
         expectLessThan (peak (released, samplesIn (2.5), samplesIn (0.5)), inaudible, "se queda colgada");
+    }
+
+    struct TestNote { int program; int key; };
+
+    // Con los dos programas preparados: `first` desde el principio, `second` a los 0,3 segundos y,
+    // a los 0,6, se apaga `first`. Sin una de ellas, lo demás se pide igual, muestra a muestra.
+    juce::AudioBuffer<float> renderPair (bool isPercussion, TestNote first, TestNote second, bool withFirst, bool withSecond)
+    {
+        BankSynth synth (bank);
+        synth.prepare (usualRate, maximumBlock, { std::min (first.program, second.program), std::max (first.program, second.program) },
+                       isPercussion);
+        juce::AudioBuffer<float> sound (2, samplesIn (2.0));
+        sound.clear();
+        for (int start = 0; start < sound.getNumSamples(); start += 480)
+        {
+            if (start == 0 && withFirst)
+                synth.noteOn (first.program, first.key, 100);
+            if (start == samplesIn (0.3) && withSecond)
+                synth.noteOn (second.program, second.key, 100);
+            if (start == samplesIn (0.6))
+                synth.noteOff (first.key);
+            synth.addTo (sound, start, 480);
+        }
+        return sound;
+    }
+
+    // Lo que se separan las dos notas juntas de la suma de cada una por su lado.
+    float differenceFromSum (bool isPercussion, TestNote first, TestNote second)
+    {
+        auto sum = renderPair (isPercussion, first, second, true, false);
+        const auto other = renderPair (isPercussion, first, second, false, true);
+        expectGreaterThan (peak (sum, samplesIn (0.3), samplesIn (0.3)), 0.001f, "la primera ya no suena al llegar la segunda");
+        expectGreaterThan (peak (other), 0.001f, "la segunda no suena");
+        for (int channel = 0; channel < 2; ++channel)
+            sum.addFrom (channel, 0, other, channel, 0, sum.getNumSamples());
+        return largestDifference (renderPair (isPercussion, first, second, true, true), sum);
+    }
+
+    void testSeveralPrograms()
+    {
+        beginTest (utf8 ("Con dos programas preparados, cada nota suena con el suyo"));
+        for (const int program : { cleanGuitar, distortionGuitar })
+        {
+            BankSynth synth (bank);
+            synth.prepare (usualRate, maximumBlock, { cleanGuitar, distortionGuitar }, false);
+            synth.noteOn (program, 52, 100);
+            const auto expected = renderNote (bank, program, false, 52, 0.4);
+            expectGreaterThan (peak (expected), 0.001f);
+            expectLessThan (largestDifference (render (synth, samplesIn (0.4)), expected), inaudible,
+                            "instrumento " + juce::String (program));
+        }
+
+        beginTest (utf8 ("Nota larga sobre el cambio: sigue igual, muestra a muestra, al encender otra de otro programa, y cae sola"));
+        expectLessThan (differenceFromSum (false, { cleanGuitar, 52 }, { distortionGuitar, 59 }), 0.00001f);
+
+        beginTest (utf8 ("Un grupo exclusivo solo corta notas del mismo programa"));
+        expectGreaterThan (differenceFromSum (true, { roomKit, openHiHat }, { roomKit, closedHiHat }), 0.001f,
+                           "en el mismo juego, el charles cerrado debe cortar el abierto");
+        expectLessThan (differenceFromSum (true, { standardKit, openHiHat }, { roomKit, closedHiHat }), 0.00001f);
+
+        beginTest (utf8 ("Un programa sin preparar no suena"));
+        for (const auto& programs : { std::vector<int> {}, std::vector<int> { cleanGuitar } })
+        {
+            BankSynth synth (bank);
+            synth.prepare (usualRate, maximumBlock, programs, false);
+            synth.noteOn (distortionGuitar, 52, 100);
+            expectEquals (peak (render (synth, samplesIn (0.1))), 0.0f);
+        }
     }
 
     void testSilence()
@@ -371,8 +445,8 @@ private:
         for (const auto& test : cases)
         {
             BankSynth synth (bank);
-            synth.prepare (usualRate, maximumBlock, test.program, test.isPercussion);
-            synth.noteOn (test.key, 100);
+            synth.prepare (usualRate, maximumBlock, { test.program }, test.isPercussion);
+            synth.noteOn (test.program, test.key, 100);
             const auto before = render (synth, samplesIn (0.3));
             synth.silence();
             const auto after = render (synth, samplesIn (0.5));
@@ -383,8 +457,8 @@ private:
         beginTest (utf8 ("Callar todo no da un chasquido"));
         {
             BankSynth synth (bank);
-            synth.prepare (usualRate, maximumBlock, fingerBass, false);
-            synth.noteOn (33, 100);
+            synth.prepare (usualRate, maximumBlock, { fingerBass }, false);
+            synth.noteOn (fingerBass, 33, 100);
             render (synth, samplesIn (0.3));
             const auto steady = render (synth, samplesIn (0.1));
             const auto step = largestStep (steady, steady.getSample (0, 0));
@@ -403,11 +477,11 @@ private:
         for (const int key : { 60, 67 })
         {
             BankSynth synth (bank);
-            synth.prepare (usualRate, maximumBlock, piano, false);
-            synth.noteOn (60, 100);
+            synth.prepare (usualRate, maximumBlock, { piano }, false);
+            synth.noteOn (piano, 60, 100);
             render (synth, samplesIn (0.3));
             synth.silence();
-            synth.noteOn (key, 100);
+            synth.noteOn (piano, key, 100);
             const auto sound = render (synth, samplesIn (0.4));
             const auto expected = renderNote (bank, piano, false, key, 0.4);
             expectGreaterThan (peak (expected), 0.001f);
@@ -419,11 +493,11 @@ private:
     {
         beginTest (utf8 ("Preparar deja en silencio"));
         BankSynth synth (bank);
-        synth.prepare (usualRate, maximumBlock, organ, false);
+        synth.prepare (usualRate, maximumBlock, { organ }, false);
         expectEquals (peak (render (synth, samplesIn (0.05))), 0.0f);
-        synth.noteOn (60, 100);
+        synth.noteOn (organ, 60, 100);
         expectGreaterThan (peak (render (synth, samplesIn (0.2))), 0.001f);
-        synth.prepare (44100.0, maximumBlock, organ, false);
+        synth.prepare (44100.0, maximumBlock, { organ }, false);
         expectEquals (peak (render (synth, samplesIn (0.05))), 0.0f);
     }
 
@@ -443,11 +517,11 @@ private:
         beginTest (utf8 ("Con las 64 voces ocupadas, la nota nueva suena"));
         {
             BankSynth synth (bank);
-            synth.prepare (usualRate, maximumBlock, organ, false);
+            synth.prepare (usualRate, maximumBlock, { organ }, false);
             for (int key = 24; key < 24 + 70; ++key)
-                synth.noteOn (key, 100);
+                synth.noteOn (organ, key, 100);
             render (synth, samplesIn (0.05));
-            synth.noteOn (96, 100);
+            synth.noteOn (organ, 96, 100);
             expect (allFinite (render (synth, samplesIn (0.05))));
             for (int key = 24; key < 24 + 70; ++key)
                 synth.noteOff (key);
@@ -457,12 +531,12 @@ private:
         beginTest (utf8 ("Antes que una nota mantenida se quitan las que se están apagando"));
         {
             BankSynth synth (bank);
-            synth.prepare (usualRate, maximumBlock, organ, false);
-            synth.noteOn (40, 100);
+            synth.prepare (usualRate, maximumBlock, { organ }, false);
+            synth.noteOn (organ, 40, 100);
             for (int i = 0; i < 200; ++i)
             {
                 const int key = 50 + i % 45;
-                synth.noteOn (key, 100);
+                synth.noteOn (organ, key, 100);
                 synth.noteOff (key);
             }
             expectOnlyNoteLeft (synth, 40, 0.0, "la nota mantenida");
@@ -471,25 +545,25 @@ private:
 
     void testMemory()
     {
-        beginTest (utf8 ("Encender notas, apagarlas, callar y sonar no reservan ni liberan memoria"));
+        beginTest (utf8 ("Encender notas de varios programas, apagarlas, callar y sonar no reservan ni liberan memoria"));
         for (const bool isPercussion : { false, true })
         {
             BankSynth synth (bank);
-            synth.prepare (usualRate, maximumBlock, piano, isPercussion);
+            synth.prepare (usualRate, maximumBlock, { piano, roomKit }, isPercussion);
             juce::AudioBuffer<float> sound (2, maximumBlock);
             sound.clear();
             int operations = 0;
             {
                 const CountedCallback counted;
                 for (int key = 0; key < 128; ++key)
-                    synth.noteOn (key, 100);
+                    synth.noteOn (key % 2 == 0 ? piano : roomKit, key, 100);
                 synth.addTo (sound, 0, maximumBlock);
                 for (int key = 0; key < 128; key += 2)
                     synth.noteOff (key);
                 synth.addTo (sound, 0, maximumBlock);
                 synth.silence();
-                synth.noteOn (60, 1);
-                synth.noteOn (60, 127);
+                synth.noteOn (piano, 60, 1);
+                synth.noteOn (piano, 60, 127);
                 for (int block = 0; block < 10; ++block)
                     synth.addTo (sound, 0, maximumBlock);
                 operations = memoryOperations;
@@ -509,8 +583,8 @@ private:
         expectGreaterThan (peak (alone), 0.0005f);
 
         BankSynth synth (bank);
-        synth.prepare (usualRate, maximumBlock, organ, false);
-        synth.noteOn (60, 100);
+        synth.prepare (usualRate, maximumBlock, { organ }, false);
+        synth.noteOn (organ, 60, 100);
         juce::AudioBuffer<float> sound (2, maximumBlock);
         for (int channel = 0; channel < 2; ++channel)
             juce::FloatVectorOperations::fill (sound.getWritePointer (channel), 0.25f, maximumBlock);

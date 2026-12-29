@@ -21,6 +21,7 @@ Para practicar un trozo:
 En la app de Mac suena la canción, con sonidos generados a partir de la partitura, y tu guitarra o tu bajo suenan por el plugin que elijas:
 
 - En el panel «Pistas» se enciende, se silencia y se ajusta el volumen de cada una. Para oírte solo a ti, desactiva la que tocas.
+- Cada pista cambia de sonido donde lo marca la partitura, por ejemplo de guitarra limpia a distorsión.
 - El metrónomo tiene su botón y su volumen. Apagarlo no quita los clics de la cuenta atrás, que tiene su propio botón.
 - «Principal» sube o baja todo a la vez, y «Mi instrumento», solo tu guitarra o tu bajo.
 - Al bajar la velocidad, el tono no cambia.

@@ -17,7 +17,7 @@ export interface Track {
   hits: DrumHit[];
   /** Nombres, sin repetir, de los sonidos que no son de una batería normal. Vacía si no es de batería. */
   missingSounds: string[];
-  /** Programa MIDI del instrumento, desde 0. */
+  /** Programa MIDI del instrumento inicial, desde 0. */
   program: number;
   isPercussion: boolean;
   /** Volumen de la pista en el archivo, de 0 a 1. */
@@ -37,6 +37,8 @@ export interface Sound {
   key: number;
   /** Intensidad MIDI, de 1 a 127. */
   velocity: number;
+  /** Programa MIDI con el que suena, desde 0. */
+  program: number;
 }
 
 export interface Note {

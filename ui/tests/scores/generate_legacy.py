@@ -100,8 +100,34 @@ def create_orphan_ties() -> gp.Song:
     return song
 
 
+# (compás, negra dentro del compás): programa
+SOUND_CHANGES = {(1, 2): 30, (2, 0): 27, (3, 0): 30}
+
+
+def create_sound_changes() -> gp.Song:
+    """Cuatro compases de guitarra en negras, con los cambios de instrumento en la tabla de mezcla."""
+    song = gp.Song(title="Cambios de sonido", artist="Trastazo", tempo=120)
+    song.measureHeaders = [gp.MeasureHeader(number=n + 1, start=960 * (1 + 4 * n)) for n in range(4)]
+    track = gp.Track(song, number=1, name="Guitarra")
+    track.strings = [gp.GuitarString(i, v) for i, v in enumerate([64, 59, 55, 50, 45, 40], start=1)]
+    track.channel = gp.MidiChannel(channel=0, effectChannel=0, instrument=27)
+    track.measures = [gp.Measure(track, header) for header in song.measureHeaders]
+    song.tracks = [track]
+    for bar in track.measures:
+        voice = bar.voices[0]
+        for quarter in range(4):
+            beat = gp.Beat(voice, status=gp.BeatStatus.normal)
+            beat.notes = [gp.Note(beat, value=1, string=1, type=gp.NoteType.normal)]
+            program = SOUND_CHANGES.get((bar.header.number, quarter))
+            if program is not None:
+                beat.effect.mixTableChange = gp.MixTableChange(instrument=gp.MixTableItem(value=program))
+            voice.beats.append(beat)
+    return song
+
+
 for extension, version in {"gp3": (3, 0, 0), "gp4": (4, 0, 6), "gp5": (5, 1, 0)}.items():
     gp.write(create(CHANGES), str(FOLDER / f"quintet.{extension}"), version=version)
     gp.write(create(TRICKY_CHANGES), str(FOLDER / f"tricky-tempos.{extension}"), version=version)
     gp.write(create_drum_kit(), str(FOLDER / f"drum-kit.{extension}"), version=version)
     gp.write(create_orphan_ties(), str(FOLDER / f"orphan-ties.{extension}"), version=version)
+    gp.write(create_sound_changes(), str(FOLDER / f"sound-changes.{extension}"), version=version)

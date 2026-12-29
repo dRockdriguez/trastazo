@@ -149,6 +149,39 @@ const DRUM_TRACKS = [
   drums('Swing', REST, REST, REST, REST, REST, REST, `\\tf triplet8th :8 ${'"Snare (hit)" '.repeat(4)}r r r r`),
 ];
 
+const cleanGuitar = (name, content) =>
+  `\\track "${name}" "Gtr" \\staff{tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\instrument 27 ${content}`;
+
+// Cambios de instrumento. alphaTex los escribe en una nota o en un silencio, y valen para toda la pista.
+// El swing es de todas las pistas a la vez: solo está en el compás 5, que las demás no usan.
+const SOUND_CHANGES = [
+  cleanGuitar('Limpia y distorsión', [bar('5.4'), bar('5.4'), ':4 5.4{instrument 30} 5.4 5.4 5.4', bar('5.4')].join('| ')),
+  cleanGuitar('Varios seguidos', ':4 5.4 5.4 5.4{instrument 30} 5.4 | :4 5.4{instrument 29} 5.4{instrument 25} 5.4 5.4{instrument 27}'),
+  // El cambio cae donde solo hay notas en la segunda voz o en el segundo pentagrama.
+  cleanGuitar('Dos voces', '\\voice :2 5.4{d} :4 5.4 \\voice :2 3.6 3.6{instrument 30}'),
+  `\\track "Dos pentagramas" "Tec" \\staff{score} \\instrument 0 :2 C4{d} :4 C4 \\staff{score} :2 E3 E3{instrument 48}`,
+  cleanGuitar('Ligada', ':2 3.6 5.4 | :4 -.4{instrument 30} 7.4 :2 r'),
+  // El compás 2 repite el 1 y cambia en su tercer pulso; el 3 repite el 2.
+  cleanGuitar('Con %', `${bar('5.4')}| \\simile simple :4 r r r{instrument 30} r | \\simile simple r`),
+  // La segunda corchea está escrita en 0,5 y suena en 0,667. El cambio está escrito en 0,625.
+  cleanGuitar(
+    'Swing',
+    `\\voice ${`${REST} | `.repeat(4)}\\tf triplet8th :8 5.4 5.4 5.4 5.4 :2 r \\voice ${`${REST} | `.repeat(4)}:8 r :32 r r{instrument 30} :16 r :4 r :2 r`,
+  ),
+  cleanGuitar('Con adorno', `${bar('5.4')}| :4 7.4{gr ob} 5.4{instrument 30} 5.4 :2 r`),
+  cleanGuitar('Fuera de MIDI', ':4 5.4 5.4{instrument 30} 5.4{instrument 99} 5.4'),
+  `\\track "Bajo" "Bj" \\staff{tabs} \\tuning (G2 D2 A1 E1) \\instrument 33 ${Array(4).fill(bar('0.1')).join('| ')}`,
+  drums('Batería', DRUM_RHYTHM),
+];
+
+/** alphaTex no admite un programa mayor de 127: se cambia el 99 por el 200. */
+function useProgramOutOfRange(score) {
+  const track = score.tracks.find(({ name }) => name === 'Fuera de MIDI');
+  for (const { automations } of track.staves[0].bars[0].voices[0].beats) {
+    for (const change of automations) if (change.value === 99) change.value = 200;
+  }
+}
+
 /** alphaTex no admite un número MIDI sin nombre: se cambia el de la única palmada, que es el 39, por el 27. */
 function useUnnamedSound(score) {
   const track = score.tracks.find(({ name }) => name === 'Sin nombre');
@@ -183,6 +216,7 @@ exportScore('swing.gp', 'Con swing', 'Trastazo', WITH_SWING);
 exportScore('sounds.gp', 'Cómo suena cada nota', 'Trastazo', SOUNDS);
 exportScore('drums.gp', 'Batería', 'Trastazo', DRUM_TRACKS, useUnnamedSound);
 exportScore('drum-kit.gp', 'Batería completa', 'Trastazo', [DRUM_KIT]);
+exportScore('sound-changes.gp', 'Cambios de sonido', 'Trastazo', SOUND_CHANGES, useProgramOutOfRange);
 
 // Signos de repetir el compás anterior (%) y los dos anteriores. Esos compases no traen notas en el archivo.
 exportScore('simile-bars.gp', 'Compases repetidos', 'Trastazo', [

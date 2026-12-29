@@ -91,9 +91,10 @@ bool isCountIn (const CountIn& countIn, double beats, double secondsPerBeat, dou
     return same (countIn.beats, beats) && same (countIn.secondsPerBeat, secondsPerBeat) && same (countIn.total, total);
 }
 
-bool isNote (const SongNote& note, double start, double duration, int key, int velocity)
+bool isNote (const SongNote& note, double start, double duration, int key, int velocity, int program)
 {
-    return same (note.start, start) && same (note.duration, duration) && note.key == key && note.velocity == velocity;
+    return same (note.start, start) && same (note.duration, duration) && note.key == key && note.velocity == velocity
+        && note.program == program;
 }
 
 bool isClick (const SongClick& click, double second, bool strong)
@@ -102,7 +103,7 @@ bool isClick (const SongClick& click, double second, bool strong)
 }
 
 const char* const validSong = R"({"type":"loadSong","duration":24.5,
-    "tracks":[{"program":27,"percussion":false,"gain":0.75,"notes":[[0,0.5,40,95],[2.25,1.5,47,111]]}],
+    "tracks":[{"percussion":false,"gain":0.75,"notes":[[0,0.5,40,95,27],[2.25,1.5,47,111,30]]}],
     "clicks":[[0,true],[0.5,false]]})";
 
 const char* const validTransport = R"({"type":"setTransport","startsAt":1234.5,"playing":true,"seconds":8.25,
@@ -231,14 +232,14 @@ public:
                 expectCommand<LoadSong> (commands[11], [] (const auto& c)
                                          {
                                              return same (c.duration, 24.5) && c.tracks.size() == 3
-                                                 && c.tracks[0].program == 27 && ! c.tracks[0].percussion
+                                                 && ! c.tracks[0].percussion
                                                  && same (c.tracks[0].gain, 0.75) && c.tracks[0].notes.size() == 2
-                                                 && isNote (c.tracks[0].notes[0], 0.0, 0.5, 40, 95)
-                                                 && isNote (c.tracks[0].notes[1], 2.25, 1.5, 47, 111)
-                                                 && c.tracks[1].program == 0 && c.tracks[1].percussion
+                                                 && isNote (c.tracks[0].notes[0], 0.0, 0.5, 40, 95, 27)
+                                                 && isNote (c.tracks[0].notes[1], 2.25, 1.5, 47, 111, 30)
+                                                 && c.tracks[1].percussion
                                                  && same (c.tracks[1].gain, 1.0) && c.tracks[1].notes.size() == 1
-                                                 && isNote (c.tracks[1].notes[0], 0.5, 0.25, 38, 127)
-                                                 && c.tracks[2].program == 52 && ! c.tracks[2].percussion
+                                                 && isNote (c.tracks[1].notes[0], 0.5, 0.25, 38, 127, 0)
+                                                 && ! c.tracks[2].percussion
                                                  && same (c.tracks[2].gain, 0.5) && c.tracks[2].notes.empty()
                                                  && c.clicks.size() == 3 && isClick (c.clicks[0], 0.0, true)
                                                  && isClick (c.clicks[1], 0.5, false) && isClick (c.clicks[2], 1.0, false);
@@ -358,7 +359,8 @@ public:
             expectEveryFieldNeeded (validSong, { "tracks", 0 });
             expectIgnoredWith (validSong, { "tracks", 0, "percussion" }, 0);
 
-            for (const auto* note : { "[2.25,1.5,47]", "[2.25,1.5,47,111,0]", "[2.25,1.5,\"47\",111]", "[2.25,null,47,111]",
+            for (const auto* note : { "[2.25,1.5,47,111]", "[2.25,1.5,47,111,30,0]", "[2.25,1.5,\"47\",111,30]",
+                                      "[2.25,null,47,111,30]", "[2.25,1.5,47,111,\"30\"]", "[2.25,1.5,47,111,null]",
                                       "[]", "{}", "null", "7" })
                 expectIgnoredWith (validSong, { "tracks", 0, "notes", 1 }, juce::JSON::parse (note));
 
@@ -366,7 +368,7 @@ public:
                 expectIgnoredWith (validSong, { "clicks", 1 }, juce::JSON::parse (click));
 
             const auto nan = std::numeric_limits<double>::quiet_NaN();
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < 5; ++i)
                 expectIgnoredWith (validSong, { "tracks", 0, "notes", 1, i }, nan);
             expectIgnoredWith (validSong, { "clicks", 1, 0 }, nan);
         }
@@ -408,8 +410,8 @@ public:
                 for (const auto value : { -1.0, infinity })
                     expectIgnoredWith (validSong, path, value);
 
-            for (const auto& path : { Path { "tracks", 0, "program" }, Path { "tracks", 0, "notes", 1, 2 },
-                                      Path { "tracks", 0, "notes", 1, 3 } })
+            for (const auto& path : { Path { "tracks", 0, "notes", 1, 2 }, Path { "tracks", 0, "notes", 1, 3 },
+                                      Path { "tracks", 0, "notes", 1, 4 } })
                 for (const auto value : { -1, 128 })
                     expectIgnoredWith (validSong, path, value);
         }

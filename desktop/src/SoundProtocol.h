@@ -92,6 +92,7 @@ struct SongNote
     double duration = 0.0;
     int key = 0;
     int velocity = 0;
+    int program = 0;
 };
 
 struct SongClick
@@ -102,7 +103,6 @@ struct SongClick
 
 struct SongTrack
 {
-    int program = 0;
     bool percussion = false;
     double gain = 1.0;
     std::vector<SongNote> notes;
