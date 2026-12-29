@@ -1,5 +1,9 @@
 # app-escritorio Specification Delta
 
+## Purpose
+
+Reúne todo Trastazo en una app para Mac que funciona sin conexión, recuerda la configuración y va fluida.
+
 ## ADDED Requirements
 
 ### Requirement: Una sola app para Mac

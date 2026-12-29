@@ -24,12 +24,14 @@ async function requestGitHub(method, path, body) {
 async function main() {
   const path = `issues/${process.env.ISSUE}`
   // Se lee ahora, y no del evento: puede haber cambiado mientras esperaba.
-  if (!isReadyToClose(await requestGitHub('GET', path))) {
+  const issue = await requestGitHub('GET', path)
+  if (!isReadyToClose(issue)) {
     console.log('Aún no se puede cerrar.')
     return
   }
-  await requestGitHub('PATCH', path, { state: 'closed', state_reason: 'completed' })
-  await requestGitHub('DELETE', `${path}/labels/${encodeURIComponent(LABEL)}`)
+  // En una sola llamada, para que no se quede cerrada con la etiqueta puesta.
+  const labels = issue.labels.map(({ name }) => name).filter((name) => name !== LABEL)
+  await requestGitHub('PATCH', path, { state: 'closed', state_reason: 'completed', labels })
   console.log('Cerrada.')
 }
 

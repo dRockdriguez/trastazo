@@ -1,5 +1,9 @@
 # sonido-instrumento Specification Delta
 
+## Purpose
+
+Hace sonar la guitarra del usuario por la app, con su interfaz de audio y su plugin.
+
 ## ADDED Requirements
 
 ### Requirement: Elegir entrada y salida

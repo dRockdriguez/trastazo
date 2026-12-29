@@ -41,7 +41,7 @@ Si un cambio pequeño crece hasta cumplir algo de la última fila, se para y se 
 5. **Implementarla con TDD**, en la misma rama que el plan. El pull request la enlaza con `Implementa #número`, que no la cierra al fusionar.
 6. **Revisarla.** `revisor` siempre; además `revisor-audio` si toca el motor de audio y `evaluador-deteccion` si toca la detección.
 7. **Fusionarla** y decirle a David cómo probarla: en el navegador o, si afecta al audio o al juego, con el instrumento.
-8. **Cerrar y archivar.** Cuando todas las casillas están marcadas, GitHub cierra la issue (`.github/workflows/close-tested-issues.yml`) y Claude archiva el cambio de OpenSpec sin esperar a que David lo pida. Si pide retoques, se hacen antes y su casilla sigue sin marcar.
+8. **Cerrar y archivar.** Cuando todas las casillas están marcadas, GitHub cierra la issue (`.github/workflows/close-tested-issues.yml`) y Claude archiva el cambio de OpenSpec sin que David lo pida: en cuanto lo diga en la conversación o, si ha marcado las casillas en GitHub, al empezar la siguiente issue. Si pide retoques de algo ya marcado, se desmarca su casilla y la issue se reabre con `por probar` hasta que los pruebe.
 
 ### Estado de las issues
 
