@@ -12,6 +12,7 @@
 #include <future>
 #include <optional>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace
@@ -30,7 +31,21 @@ const std::vector<int> irregular { 1, 480, 37, 512, 3, 129, 64, 1024, 7 };
 
 juce::String utf8 (const char* text) { return juce::String::fromUTF8 (text); }
 
-SongTrack track (std::vector<SongNote> notes) { return { 0, false, 1.0, std::move (notes) }; }
+SongTrack track (std::vector<SongNote> notes) { return { false, 1.0, std::move (notes) }; }
+
+constexpr int clean = 27;
+constexpr int distortion = 30;
+constexpr int fingerBass = 33;
+
+/** 4 compases de 4/4 a 120, con una negra en cada pulso: limpia, y con distorsión desde el
+    compás 3. El tono dice el compás: 60 en el 1, 61 en el 2... */
+SongTrack changingGuitar()
+{
+    std::vector<SongNote> notes;
+    for (int beat = 0; beat < 16; ++beat)
+        notes.push_back ({ beat * 0.5, 0.4, 60 + beat / 4, 100, beat < 8 ? clean : distortion });
+    return track (std::move (notes));
+}
 
 SetTransport play (double startsAt, double seconds, double speed = 1.0)
 {
@@ -223,6 +238,7 @@ public:
         testRepeatedKeys();
         testCuts();
         testLoops();
+        testSoundChanges();
         testSpeed();
         testLateAndGaps();
         testEnd();
@@ -460,6 +476,72 @@ private:
         }
     }
 
+    void testSoundChanges()
+    {
+        beginTest (utf8 ("Cada pista prepara los programas distintos de sus notas, también sin notas y al volver a abrir el aparato"));
+        {
+            const auto rig = Rig::withNotes ({ track ({ { 0.0, 0.2, 60, 100, distortion }, { 0.5, 0.2, 60, 100, clean },
+                                                        { 1.0, 0.2, 60, 100, distortion } }),
+                                               track ({}),
+                                               track ({ { 0.0, 0.2, 61, 100, fingerBass }, { 1.0, 0.2, 61, 100, fingerBass } }) });
+            expectPrograms (*rig, { { clean, distortion }, {}, { fingerBass } });
+
+            rig->synths.preparations.clear();
+            rig->open();
+            expectPrograms (*rig, { { clean, distortion }, {}, { fingerBass } });
+
+            rig->player.send (play (1000.1, 0.0));
+            rig->runUntil (1001.5);
+            expect (notesOn (*rig, 0) == Notes { { 60, distortion }, { 60, clean }, { 60, distortion } }, "Guitarra");
+            expect (notesOn (*rig, 1).empty(), "Suena la pista sin notas");
+            expect (notesOn (*rig, 2) == Notes { { 61, fingerBass }, { 61, fingerBass } }, "Bajo");
+            expectClean (*rig);
+        }
+
+        beginTest (utf8 ("Nota larga sobre el cambio: sigue hasta su final, sin cortarse ni volver a atacar"));
+        for (const auto& sizes : { regular, irregular })
+        {
+            const auto rig = Rig::withNotes ({ track ({ { 3.0, 2.0, 60, 100, clean }, { 4.0, 0.5, 61, 100, distortion } }) }, sizes);
+            rig->player.send (play (1000.0, 2.5));
+            rig->runUntil (1003.0);
+            expectNote (*rig, 60, 1000.5, 1002.5);
+            expectNote (*rig, 61, 1001.5, 1002.0);
+            expect (notesOn (*rig) == Notes { { 60, clean }, { 61, distortion } }, "Otro sonido");
+            expectClean (*rig);
+        }
+
+        beginTest (utf8 ("Saltar por encima del cambio y volver al principio: cada compás suena con su sonido"));
+        for (const auto& sizes : { regular, irregular })
+        {
+            const auto rig = Rig::withNotes ({ changingGuitar() }, sizes);
+            rig->player.send (play (1000.0, 0.0));
+            rig->runUntil (1000.8);
+            rig->player.send (play (1000.9, 6.0));
+            rig->runUntil (1001.7);
+            rig->player.send (play (1001.8, 0.0));
+            rig->runUntil (1002.7);
+            expect (notesOn (*rig) == Notes { { 60, clean }, { 60, clean }, { 63, distortion }, { 63, distortion },
+                                              { 60, clean }, { 60, clean } }, "Otro sonido");
+            expectClean (*rig);
+        }
+
+        beginTest (utf8 ("Repetir un trozo con un cambio: en las 3 vueltas, el compás 2 limpio y el 3 con distorsión"));
+        for (const auto& sizes : { regular, irregular })
+        {
+            const auto rig = Rig::withNotes ({ changingGuitar() }, sizes);
+            rig->player.send (playLoop (1000.0, 2.0, { 2.0, 6.0, noCountIn }));
+            rig->runUntil (1011.9);
+            Notes expected;
+            for (int pass = 0; pass < 3; ++pass)
+            {
+                expected.insert (expected.end(), 4, { 61, clean });
+                expected.insert (expected.end(), 4, { 62, distortion });
+            }
+            expect (notesOn (*rig) == expected, "Otro sonido");
+            expectClean (*rig);
+        }
+    }
+
     void testSpeed()
     {
         beginTest ("Al 50 %: la nota del segundo 2,000 suena a los 4,000 y dura el doble");
@@ -572,8 +654,8 @@ private:
         {
             Rig rig;
             rig.player.setMetronomeOn (false);
-            SongTrack drums { 5, true, 1.0, { { 0.0, 0.5, 60, 100 } } };
-            SongTrack bass { 33, false, 1.0, { { 0.5, 0.5, 61, 100 } } };
+            SongTrack drums { true, 1.0, { { 0.0, 0.5, 60, 100, 5 } } };
+            SongTrack bass { false, 1.0, { { 0.5, 0.5, 61, 100, 33 } } };
             const LoadSong song { 24.0, { drums, bass }, {} };
             if (loadFirst)
             {
@@ -595,8 +677,8 @@ private:
             std::vector<bool> prepared (2);
             for (const auto& p : rig.synths.preparations)
                 if (juce::exactlyEqual (p.sampleRate, 48000.0) && p.maximumBlock >= 1024)
-                    prepared[static_cast<std::size_t> (p.synth % 2)] = p.synth % 2 == 0 ? p.program == 5 && p.percussion
-                                                                                       : p.program == 33 && ! p.percussion;
+                    prepared[static_cast<std::size_t> (p.synth % 2)] = p.synth % 2 == 0 ? p.programs == std::vector { 5 } && p.percussion
+                                                                                       : p.programs == std::vector { 33 } && ! p.percussion;
             expect (prepared[0] && prepared[1], "Falta preparar una pista con su instrumento");
             expectClean (rig);
         }
@@ -948,6 +1030,29 @@ private:
             rig->runUntil (1003.0);
             expectClicks (*rig, { { 1000.15, true }, { 1000.6, false }, { 1001.1, false }, { 1001.6, false } });
         }
+    }
+
+    /** Tono y programa. */
+    using Notes = std::vector<std::pair<int, int>>;
+
+    /** Las notas encendidas en una pista, en orden. */
+    static Notes notesOn (const Rig& rig, int trackIndex = 0)
+    {
+        Notes found;
+        for (std::size_t i = 0; i < rig.synths.size; ++i)
+            if (const auto& call = rig.synths.calls[i]; call.kind == Call::Kind::noteOn && call.synth == trackIndex)
+                found.push_back ({ call.key, call.program });
+        return found;
+    }
+
+    /** Los programas con los que se ha preparado cada pista la última vez. */
+    void expectPrograms (const Rig& rig, const std::vector<std::vector<int>>& expected)
+    {
+        std::vector<std::optional<std::vector<int>>> prepared (expected.size());
+        for (const auto& p : rig.synths.preparations)
+            prepared.at (static_cast<std::size_t> (p.synth)) = p.programs;
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            expect (prepared[i] == expected[i], "Pista " + juce::String (i) + ": no se prepara con sus programas");
     }
 
     /** Suena una nota de 5 segundos, desde el 1000,0. Va por el 1000,4. */

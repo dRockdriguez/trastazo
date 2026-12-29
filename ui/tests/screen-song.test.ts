@@ -65,13 +65,32 @@ describe('Al abrir una partitura, el motor recibe la canción', () => {
     const [song] = songsIn(app.songCommands());
     expect(song).toBeDefined();
     expect(song!.tracks.map(({ percussion }) => percussion)).toEqual([false, false, true, false, false]);
-    expect(song!.tracks.filter((track) => !track.percussion).map(({ program }) => program)).toEqual([29, 33, 52, 4]);
     expect(song!.tracks.map(({ notes }) => notes.length)).toEqual([32, 32, 32, 32, 32]);
-    // Inicio, duración, tono e intensidad. La primera nota del compás 3 ya va a 90.
+    // Inicio, duración, tono, intensidad y programa. La primera nota del compás 3 ya va a 90.
     expect(song!.tracks.map(({ notes }) => notes[0])).toEqual(
-      [64, 43, 35, 60, 60].map((key) => [near(0), near(0.5), key, 95]),
+      [
+        [64, 29],
+        [43, 33],
+        [35, 0],
+        [60, 52],
+        [60, 4],
+      ].map(([key, program]) => [near(0), near(0.5), key, 95, program]),
     );
-    expect(song!.tracks[1]!.notes[8]).toEqual([near(4), near(2 / 3), 43, 95]);
+    expect(song!.tracks[1]!.notes[8]).toEqual([near(4), near(2 / 3), 43, 95, 33]);
+  });
+
+  it('De limpia a distorsión: cada nota va con el sonido que le toca', async () => {
+    const app = startInDesktopApp();
+
+    await open('sound-changes.gp', 'Cambios de sonido');
+
+    const [song] = songsIn(app.songCommands());
+    expect(song).toBeDefined();
+    // Las notas de los segundos 3,500 y 4,000: la última del compás 2 y la primera del 3.
+    expect(song!.tracks[0]!.notes.slice(7, 9)).toEqual([
+      [near(3.5), near(0.5), 55, 95, 27],
+      [near(4), near(0.5), 55, 95, 30],
+    ]);
   });
 
   it('lleva la duración, con las repeticiones, y los clics del metrónomo', async () => {

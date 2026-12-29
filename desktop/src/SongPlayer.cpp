@@ -41,7 +41,7 @@ struct SongPlayer::Track
     float targetGain() const { return enabled ? volume.load() * margin : 0.0f; }
 
     std::unique_ptr<SongSynth> synth;
-    int program = 0;
+    std::vector<int> programs; // los de sus notas, ordenados y sin repetir
     bool percussion = false;
     float margin = 0.0f;
     std::atomic<float> volume { 1.0f };
@@ -64,6 +64,7 @@ struct SongPlayer::Song
         std::size_t track;
         int key;
         int velocity;
+        int program;
     };
 
     Song (const LoadSong& source, const SynthFactory& factory) : tracks (source.tracks.size()), clicks (source.clicks)
@@ -72,11 +73,16 @@ struct SongPlayer::Song
         {
             const auto& from = source.tracks[i];
             tracks[i].synth = factory();
-            tracks[i].program = from.program;
             tracks[i].percussion = from.percussion;
             tracks[i].margin = static_cast<float> (from.gain) * trackMargin;
+            auto& programs = tracks[i].programs;
             for (const auto& note : from.notes)
-                notes.push_back ({ note.start, note.start + note.duration, i, note.key, note.velocity });
+            {
+                notes.push_back ({ note.start, note.start + note.duration, i, note.key, note.velocity, note.program });
+                programs.push_back (note.program);
+            }
+            std::sort (programs.begin(), programs.end());
+            programs.erase (std::unique (programs.begin(), programs.end()), programs.end());
         }
 
         std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.start < b.start; });
@@ -89,7 +95,7 @@ struct SongPlayer::Song
     {
         for (auto& track : tracks)
         {
-            track.synth->prepare (sampleRate, maximumBlock, track.program, track.percussion);
+            track.synth->prepare (sampleRate, maximumBlock, track.programs, track.percussion);
             track.gain.reset (sampleRate, rampSeconds);
         }
     }
@@ -372,7 +378,7 @@ void SongPlayer::startNote (int sample)
         track.gain.setCurrentAndTargetValue (track.targetGain());
     }
     track.active = true; // también si `render` la acaba de dar por callada
-    track.synth->noteOn (note.key, note.velocity);
+    track.synth->noteOn (note.program, note.key, note.velocity);
     track.quietSamples = 0;
     ++track.held;
     sounding.push_back (note);

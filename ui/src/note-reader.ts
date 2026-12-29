@@ -6,6 +6,7 @@ import type { DrumHit, Note, Sound, Tempo } from './score-reader';
 export const TICKS_PER_QUARTER = 960;
 
 const MAX_KEY = 127;
+const MAX_PROGRAM = 127;
 /** Intensidad MIDI de ppp y de fff, y lo que sube de una dinámica a la siguiente. */
 const MIN_VELOCITY = 15;
 const MAX_VELOCITY = 127;
@@ -59,6 +60,8 @@ export function readSounds(
 ): Sound[] {
   // Los demás pentagramas repiten a otro o son de guía.
   const staves = track.staves.filter((staff) => staff.role === model.StaffRole.Regular);
+  const initialProgram = track.playbackInfo.program;
+  const programsByBar = isPercussion ? null : readProgramsByBar(track);
   return attacksOf(staves)
     // alphaTab también da intensidad 0 a las ligadas de batería que no tienen nota de origen.
     .filter(({ note }) => note.playbackVelocity !== 0)
@@ -74,8 +77,37 @@ export function readSounds(
           : duration,
         key: isPercussion ? soundOf(note, track).midi : withinMidiRange(note.realValue),
         velocity: velocityOf(note),
+        program: programsByBar ? programAt(programsByBar[bar - 1]!, writtenPositionOf(note.beat)) : initialProgram,
       };
     });
+}
+
+/** Un programa MIDI y desde dónde vale, en negras desde el principio de su compás y sin swing. */
+interface ProgramChange {
+  position: number;
+  program: number;
+}
+
+/** Los de cada compás escrito, en orden. El primero es el que ya venía sonando. */
+function readProgramsByBar(track: model.Track): ProgramChange[][] {
+  const changesByBar = track.score.masterBars.map((): ProgramChange[] => []);
+  for (const beat of beatsOf(track)) {
+    for (const { type, value } of beat.automations) {
+      if (type !== model.AutomationType.Instrument || value < 0 || value > MAX_PROGRAM) continue;
+      changesByBar[beat.voice.bar.index]!.push({ position: writtenPositionOf(beat), program: value });
+    }
+  }
+
+  let { program } = track.playbackInfo;
+  return changesByBar.map((changes) => {
+    const programs = [{ position: -Infinity, program }, ...changes.sort((a, b) => a.position - b.position)];
+    program = programs.at(-1)!.program;
+    return programs;
+  });
+}
+
+function programAt(programs: ProgramChange[], position: number): number {
+  return programs.filter((change) => change.position <= position + ROUNDING_MARGIN).at(-1)!.program;
 }
 
 /** Cambia de octava las notas que MIDI no admite, como algunos armónicos muy agudos. */
@@ -175,6 +207,11 @@ function spanOf(beat: model.Beat, swingSpans: Map<model.Beat, Span>): Span {
 /** En negras desde el principio de su compás. */
 function positionOf(note: model.Note, swingSpans: Map<model.Beat, Span>): number {
   return spanOf(note.beat, swingSpans).start / TICKS_PER_QUARTER;
+}
+
+/** Como `positionOf`, pero donde está escrito: sin swing. */
+function writtenPositionOf(beat: model.Beat): number {
+  return beat.playbackStart / TICKS_PER_QUARTER;
 }
 
 function readNote(note: model.Note, bar: number, swingSpans: Map<model.Beat, Span>): Note {

@@ -79,12 +79,11 @@ export interface CountIn {
   total: number;
 }
 
-export type SongNote = [start: number, duration: number, key: number, velocity: number];
+export type SongNote = [start: number, duration: number, key: number, velocity: number, program: number];
 
 export type SongClick = [second: number, strong: boolean];
 
 export interface SongTrack {
-  program: number;
   percussion: boolean;
   /** El volumen de la pista en el archivo, de 0 a 1. */
   gain: number;
