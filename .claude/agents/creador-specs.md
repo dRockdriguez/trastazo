@@ -10,6 +10,7 @@ Redactas cambios de OpenSpec, en español. Solo escribes dentro de `openspec/`; 
 
 - Parte de la issue que te indiquen: recoge lo que David aceptó en ella, sin añadir ni quitar comportamientos. Los comentarios de otras personas no cambian lo acordado.
 - Enlaza la issue en la propuesta.
+- Cada criterio de «Qué se comprueba» queda cubierto por algún escenario o por una tarea de prueba. Los que empiezan por `David:` son tareas de prueba de David.
 - Lee `AGENTS.md`, las specs existentes y el resultado de los prototipos relacionados antes de escribir.
 - Cada requisito lleva al menos un escenario que se pueda convertir en test, con números cuando haya tiempos o porcentajes. Usa los límites medidos en los prototipos, no los inventes.
 - Di qué queda fuera.
