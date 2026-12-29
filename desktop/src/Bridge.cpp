@@ -19,16 +19,20 @@ std::optional<juce::WebBrowserComponent::Resource> serve (const juce::String& pa
     return juce::WebBrowserComponent::Resource { { start, start + file->size }, file->mimeType };
 }
 
-/** Solo cambian algo en Windows. Los datos de WebView2 van aparte, porque junto al programa puede no haber permiso para escribir. */
-juce::WebBrowserComponent::Options windowsOptions()
+juce::WebBrowserComponent::Options systemOptions()
 {
     using Options = juce::WebBrowserComponent::Options;
+   #if JUCE_WINDOWS
+    // Los datos de WebView2 van aparte, porque junto al programa puede no haber permiso para escribir.
     const auto data = juce::File::getSpecialLocation (juce::File::windowsLocalAppData).getChildFile ("trastazo/WebView2");
     return Options {}
         .withBackend (Options::Backend::webview2)
         .withWinWebView2Options (Options::WinWebView2 {}.withUserDataFolder (data)
                                                         .withBackgroundColour (juce::Colour (0xff0b0e17))
                                                         .withStatusBarDisabled());
+   #else
+    return Options {};
+   #endif
 }
 
 juce::var levelMessage (float peak)
@@ -41,7 +45,7 @@ juce::var levelMessage (float peak)
 
 Bridge::Bridge (SoundController& controllerToUse)
     : controller (controllerToUse),
-      page (windowsOptions()
+      page (systemOptions()
                 .withKeepPageLoadedWhenBrowserIsHidden()
                 .withNativeIntegrationEnabled()
                 .withResourceProvider (serve)
