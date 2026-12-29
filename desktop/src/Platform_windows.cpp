@@ -5,8 +5,10 @@
 #include <initguid.h>
 #include <windows.h>
 
-#include <functiondiscoverykeys_devpkey.h>
+#include <mmreg.h>
 #include <mmdeviceapi.h>
+// Necesita lo que define mmdeviceapi.h.
+#include <functiondiscoverykeys_devpkey.h>
 #include <wrl/client.h>
 
 namespace trastazo::platform
