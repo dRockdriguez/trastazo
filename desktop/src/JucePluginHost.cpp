@@ -3,6 +3,13 @@
 #include <algorithm>
 #include <utility>
 
+#if JUCE_WINDOWS
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace trastazo
 {
 namespace
@@ -98,6 +105,10 @@ private:
 
 JucePluginHost::JucePluginHost (std::optional<juce::FileSearchPath> folders) : vst3Folders (std::move (folders))
 {
+   #if JUCE_WINDOWS
+    // Sin esto, con un plugin roto Windows abre una ventana de error y la app se queda parada hasta que se cierra.
+    SetErrorMode (GetErrorMode() | SEM_FAILCRITICALERRORS);
+   #endif
     juce::addDefaultFormatsToManager (formats);
 }
 

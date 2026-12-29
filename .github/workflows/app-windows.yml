@@ -64,6 +64,7 @@ jobs:
       - name: Tests
         run: ctest --test-dir desktop/build -C Release --verbose
       - name: Preparar el instalador
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -78,6 +79,7 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$env:VERSION" "/DWebView2Setup=$webview2" "/O$env:RUNNER_TEMP" /FTrastazo-Setup desktop\installer\Trastazo.iss
           if ($LASTEXITCODE) { throw 'Inno Setup ha fallado' }
       - name: Instalarla, abrirla y desinstalarla
+        if: ${{ !cancelled() }}
         run: |
           mkdir -p "$RUNNER_TEMP/captures"
           node scripts/test-windows-installer.mjs "$RUNNER_TEMP/Trastazo-Setup.exe" "$VERSION" "$RUNNER_TEMP/captures"
