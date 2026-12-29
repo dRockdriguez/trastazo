@@ -254,13 +254,12 @@ function loadSongCommand(score: Score, timeline: Timeline): SoundCommand {
   return {
     type: 'loadSong',
     duration: timeline.duration,
-    tracks: score.tracks.map(({ program, isPercussion, gain }, index) => ({
-      program,
+    tracks: score.tracks.map(({ isPercussion, gain }, index) => ({
       percussion: isPercussion,
       gain,
       notes: timeline
         .soundEvents(index)
-        .map(({ start, duration, key, velocity }) => [start, duration, key, velocity]),
+        .map(({ start, duration, key, velocity, program }) => [start, duration, key, velocity, program]),
     })),
     clicks: timeline.clicks(),
   };

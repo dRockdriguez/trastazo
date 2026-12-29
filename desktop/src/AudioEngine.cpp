@@ -32,8 +32,8 @@ bool chooseLayout (juce::AudioProcessor& processor)
 
 class SilentSynth final : public SongSynth
 {
-    void prepare (double, int, int, bool) override {}
-    void noteOn (int, int) override {}
+    void prepare (double, int, const std::vector<int>&, bool) override {}
+    void noteOn (int, int, int) override {}
     void noteOff (int) override {}
     void silence() override {}
     void addTo (juce::AudioBuffer<float>&, int, int) override {}

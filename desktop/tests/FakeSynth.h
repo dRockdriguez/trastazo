@@ -23,6 +23,7 @@ struct FakeSynths
         Kind kind = Kind::noteOn;
         int key = 0;
         int velocity = 0;
+        int program = 0; // solo en noteOn
     };
 
     struct Preparation
@@ -30,7 +31,7 @@ struct FakeSynths
         int synth = 0;
         double sampleRate = 0.0;
         int maximumBlock = 0;
-        int program = 0;
+        std::vector<int> programs;
         bool percussion = false;
     };
 
@@ -91,18 +92,21 @@ public:
         --synths.alive;
     }
 
-    void prepare (double newSampleRate, int newMaximumBlock, int program, bool isPercussion) override
+    void prepare (double newSampleRate, int newMaximumBlock, const std::vector<int>& newPrograms, bool isPercussion) override
     {
         slowWork();
         sampleRate = newSampleRate;
         maximumBlock = newMaximumBlock;
+        programs = newPrograms;
         voices = {};
-        synths.preparations.push_back ({ id, sampleRate, maximumBlock, program, isPercussion });
+        synths.preparations.push_back ({ id, sampleRate, maximumBlock, programs, isPercussion });
     }
 
-    void noteOn (int key, int velocity) override
+    void noteOn (int program, int key, int velocity) override
     {
-        synths.add ({ id, FakeSynths::Call::Kind::noteOn, key, velocity });
+        if (std::find (programs.begin(), programs.end(), program) == programs.end())
+            synths.problem = "se enciende una nota con un programa sin preparar";
+        synths.add ({ id, FakeSynths::Call::Kind::noteOn, key, velocity, program });
         for (auto& voice : voices)
             if (voice.level <= 0.0f)
             {
@@ -114,7 +118,7 @@ public:
 
     void noteOff (int key) override
     {
-        synths.add ({ id, FakeSynths::Call::Kind::noteOff, key, 0 });
+        synths.add ({ id, FakeSynths::Call::Kind::noteOff, key, 0, 0 });
         for (auto& voice : voices)
             if (voice.level > 0.0f && voice.key == key && ! voice.released)
                 release (voice, synths.releaseSeconds);
@@ -122,7 +126,7 @@ public:
 
     void silence() override
     {
-        synths.add ({ id, FakeSynths::Call::Kind::silence, 0, 0 });
+        synths.add ({ id, FakeSynths::Call::Kind::silence, 0, 0, 0 });
         for (auto& voice : voices)
             if (voice.level > 0.0f)
                 release (voice, 0.010);
@@ -176,6 +180,7 @@ private:
     const int id;
     double sampleRate = 0.0;
     int maximumBlock = 0;
+    std::vector<int> programs;
     std::array<Voice, 32> voices;
 };
 

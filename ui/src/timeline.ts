@@ -33,6 +33,8 @@ export interface SoundEvent {
   key: number;
   /** Intensidad MIDI, de 1 a 127. */
   velocity: number;
+  /** Programa MIDI con el que suena, desde 0. */
+  program: number;
 }
 
 /** Compás que se cuenta antes de empezar a tocar. */
@@ -129,9 +131,9 @@ export function createTimeline(score: Score): Timeline {
       })),
     soundEvents: (track) =>
       withoutOverlaps(
-        inPlayOrder(score.tracks[track]!.sounds, ({ position, duration, key, velocity }, secondsAt) => {
+        inPlayOrder(score.tracks[track]!.sounds, ({ position, duration, key, velocity, program }, secondsAt) => {
           const start = secondsAt(position);
-          return { start, duration: secondsAt(position + duration) - start, key, velocity };
+          return { start, duration: secondsAt(position + duration) - start, key, velocity, program };
         }),
       ),
     clicks: () =>

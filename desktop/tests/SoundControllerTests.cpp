@@ -523,7 +523,7 @@ private:
 
     static LoadSong bassAndDrums()
     {
-        return { 24.0, { { 33, false, 1.0, { { 0.0, 20.0, 64, 100 } } }, { 0, true, 1.0, { { 0.0, 20.0, 63, 100 } } } }, {} };
+        return { 24.0, { { false, 1.0, { { 0.0, 20.0, 64, 100, 33 } } }, { true, 1.0, { { 0.0, 20.0, 63, 100 } } } }, {} };
     }
 
     static LoadSong onlyClicks()

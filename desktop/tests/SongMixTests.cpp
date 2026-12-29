@@ -34,7 +34,7 @@ const std::vector<int> irregular { 1, 480, 37, 512, 3, 129, 64, 7 };
 /** Lo que da en la salida una nota de ese tono, con todo al 100 %. */
 float levelOf (int key) { return trackMargin * FakeSynths::levelOf (key); }
 
-SongTrack track (std::vector<SongNote> notes, double gain = 1.0) { return { 0, false, gain, std::move (notes) }; }
+SongTrack track (std::vector<SongNote> notes, double gain = 1.0) { return { false, gain, std::move (notes) }; }
 SongTrack longNote (int key, double gain = 1.0) { return track ({ { 0.0, 20.0, key, 100 } }, gain); }
 
 std::vector<SongClick> clicksEveryHalfSecond()

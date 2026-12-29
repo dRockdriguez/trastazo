@@ -129,6 +129,30 @@ describe('Las repeticiones se tocan', () => {
   });
 });
 
+describe('En cada punto, el sonido que le toca', () => {
+  it('Repetición escrita: en cada vuelta, los compases 1 y 2 suenan limpios y el 3 y el 4, con distorsión', () => {
+    const song = score(4, { playOrder: [1, 2, 3, 4, 1, 2, 3, 4] });
+    song.tracks[0]!.sounds = [27, 27, 30, 30].map((program, index) => ({
+      bar: index + 1,
+      position: 0,
+      duration: 1,
+      key: 55,
+      velocity: 95,
+      program,
+    }));
+
+    expect(createTimeline(song).soundEvents(0)).toEqual(
+      [27, 27, 30, 30, 27, 27, 30, 30].map((program, index) => ({
+        start: expect.closeTo(index * 2, DECIMALS),
+        duration: expect.closeTo(0.5, DECIMALS),
+        key: 55,
+        velocity: 95,
+        program,
+      })),
+    );
+  });
+});
+
 describe('Estela de las notas largas', () => {
   const onlyEvent = (bars: number, notes: Note[], tempos?: Tempo[]) => {
     const events = createTimeline(score(bars, { notes, tempos })).events(0);

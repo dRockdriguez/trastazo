@@ -123,17 +123,18 @@ std::optional<std::vector<Item>> readList (const juce::var& value, std::optional
 
 std::optional<SongNote> readNote (const juce::var& value)
 {
-    if (! value.isArray() || value.size() != 4)
+    if (! value.isArray() || value.size() != 5)
         return std::nullopt;
 
     const auto start = readMeasure (value[0]);
     const auto duration = readMeasure (value[1]);
     const auto key = readMidiValue (value[2]);
     const auto velocity = readMidiValue (value[3]);
-    if (! (start.has_value() && duration.has_value() && key.has_value() && velocity.has_value()))
+    const auto program = readMidiValue (value[4]);
+    if (! (start.has_value() && duration.has_value() && key.has_value() && velocity.has_value() && program.has_value()))
         return std::nullopt;
 
-    return SongNote { *start, *duration, *key, *velocity };
+    return SongNote { *start, *duration, *key, *velocity, *program };
 }
 
 std::optional<SongClick> readClick (const juce::var& value)
@@ -151,14 +152,13 @@ std::optional<SongClick> readClick (const juce::var& value)
 
 std::optional<SongTrack> readTrack (const juce::var& value)
 {
-    const auto program = readMidiValue (value["program"]);
     const auto percussion = readBool (value["percussion"]);
     const auto gain = readMeasure (value["gain"]);
     auto notes = readList<SongNote> (value["notes"], readNote);
-    if (! (program.has_value() && percussion.has_value() && gain.has_value() && notes.has_value()))
+    if (! (percussion.has_value() && gain.has_value() && notes.has_value()))
         return std::nullopt;
 
-    return SongTrack { *program, *percussion, *gain, std::move (*notes) };
+    return SongTrack { *percussion, *gain, std::move (*notes) };
 }
 
 std::optional<CountIn> readCountIn (const juce::var& value)

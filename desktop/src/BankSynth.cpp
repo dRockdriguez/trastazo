@@ -1,6 +1,7 @@
 #include "BankSynth.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace trastazo
 {
@@ -10,21 +11,31 @@ constexpr int melodicBank = 0;
 constexpr int percussionBank = 128;
 }
 
-void BankSynth::prepare (double sampleRate, int, int program, bool isPercussion)
+void BankSynth::prepare (double sampleRate, int, const std::vector<int>& programs, bool isPercussion)
 {
     for (auto& slot : slots)
         slot.voice.stop();
 
     rate = sampleRate;
-    zones = bank.load (isPercussion ? percussionBank : melodicBank, program);
-    if (isPercussion && zones.empty())
-        zones = bank.load (percussionBank, 0);
+    instruments.clear();
+    for (const int program : programs)
+    {
+        auto zones = bank.load (isPercussion ? percussionBank : melodicBank, program);
+        if (isPercussion && zones.empty())
+            zones = bank.load (percussionBank, 0);
+        instruments.push_back ({ program, std::move (zones) });
+    }
 }
 
-void BankSynth::noteOn (int key, int velocity)
+void BankSynth::noteOn (int program, int key, int velocity)
 {
+    const auto instrument = std::find_if (instruments.begin(), instruments.end(),
+                                          [program] (const Instrument& other) { return other.program == program; });
+    if (instrument == instruments.end())
+        return;
+
     const auto now = ++events;
-    for (const auto& zone : zones)
+    for (const auto& zone : instrument->zones)
     {
         if (! zone.matches (key, velocity))
             continue;
@@ -32,11 +43,12 @@ void BankSynth::noteOn (int key, int velocity)
         const auto group = zone.values[exclusiveClass];
         if (group > 0)
             for (auto& slot : slots)
-                if (slot.voice.isActive() && slot.exclusiveClass == group && slot.startedAt != now)
+                if (slot.voice.isActive() && slot.program == program && slot.exclusiveClass == group && slot.startedAt != now)
                     cut (slot);
 
         auto& slot = slotForNewVoice();
         slot.voice.start (zone, key, velocity, rate);
+        slot.program = program;
         slot.key = key;
         slot.exclusiveClass = group;
         slot.startedAt = now;
