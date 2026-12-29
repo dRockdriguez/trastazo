@@ -14,6 +14,9 @@
 // Todo se llama, y responde, en el hilo de mensajes.
 namespace trastazo
 {
+/** Al final del nombre de las interfaces ASIO. Con él se reconocen también las que no están conectadas. */
+inline constexpr auto asioSuffix = " (ASIO)";
+
 struct InputDevice
 {
     juce::String name;

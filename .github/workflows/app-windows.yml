@@ -30,12 +30,16 @@ jobs:
     name: App para Windows
     runs-on: windows-2025
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        asio: ['OFF', 'ON']
     defaults:
       run:
         shell: bash
     env:
       # Provisional, solo en la rama.
-      ASIO: ${{ (inputs.asio || contains(github.event.head_commit.message, '[asio]')) && 'ON' || 'OFF' }}
+      ASIO: ${{ matrix.asio }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,7 +62,7 @@ jobs:
           cmake -S desktop -B desktop/build -A x64 "-DTRASTAZO_VERSION=$VERSION" "-DTRASTAZO_ASIO=$ASIO"
           cmake --build desktop/build --config Release --parallel
       - name: Tests
-        run: ctest --test-dir desktop/build -C Release --output-on-failure
+        run: ctest --test-dir desktop/build -C Release --verbose
       - name: Preparar el instalador
         shell: pwsh
         run: |
@@ -80,7 +84,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: Capturas-windows
+          name: Capturas-windows-${{ matrix.asio }}
           path: ${{ runner.temp }}/captures
           if-no-files-found: ignore
           retention-days: 7

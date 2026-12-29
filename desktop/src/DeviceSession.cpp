@@ -264,6 +264,8 @@ std::optional<juce::String> DeviceSession::findOutput (const juce::String& id) c
 
 bool DeviceSession::sharesBothSides (const juce::String& device) const
 {
-    return find (outputs, [&device] (const auto& candidate) { return candidate.name == device && candidate.sharesBothSides; }) != nullptr;
+    if (const auto* connected = find (outputs, [&device] (const auto& candidate) { return candidate.name == device; }))
+        return connected->sharesBothSides;
+    return device.endsWith (asioSuffix);
 }
 }

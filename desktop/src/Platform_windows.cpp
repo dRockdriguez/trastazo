@@ -119,7 +119,7 @@ std::vector<DeviceFamily> createDeviceFamilies()
 
    #if JUCE_ASIO
     DeviceFamily asio;
-    asio.suffix = " (ASIO)";
+    asio.suffix = asioSuffix;
     asio.modes.emplace_back (juce::AudioIODeviceType::createAudioIODeviceType_ASIO());
     asio.sharesBothSides = true;
     families.push_back (std::move (asio));

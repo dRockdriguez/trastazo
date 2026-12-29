@@ -20,6 +20,7 @@ public:
         testChoosingOutput();
         testChoosingNormal();
         testUnplugging();
+        testChoosingNormalWhileUnplugged();
     }
 
 private:
@@ -183,6 +184,31 @@ private:
             mac.expectOpened ({ asio, 1, asio });
             mac.send (SetGuitarOn { true });
             mac.expectSounds (0.4f, { 0.0f, 0.8f });
+        }
+    }
+
+    void testChoosingNormalWhileUnplugged()
+    {
+        for (const auto choosesOutput : { true, false })
+        {
+            beginTest (utf8 (choosesOutput ? "Con la interfaz ASIO desenchufada, elegir una salida normal deja la entrada sin elegir"
+                                           : "Con la interfaz ASIO desenchufada, elegir una entrada normal deja la salida sin elegir"));
+            FakeMac mac (*this);
+            saveAsio (mac);
+            mac.openApp();
+
+            if (choosesOutput)
+            {
+                mac.chooseOutput (headphones);
+                expectChosen (mac, {}, headphones);
+                expectEquals (mac.notices(), juce::String ("chooseInput"));
+            }
+            else
+            {
+                mac.chooseInput (usb + ", entrada 2");
+                expectChosen (mac, usb + ", entrada 2", {});
+                expectEquals (mac.notices(), juce::String ("chooseOutput"));
+            }
         }
     }
 

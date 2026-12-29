@@ -12,7 +12,8 @@ option(TRASTAZO_ASIO "Añade los aparatos ASIO. Solo en Windows." OFF)
 if(MSVC)
     # Así no hace falta instalar aparte las bibliotecas de Visual C++.
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-    add_compile_options(/utf-8)
+    # Con /MP compila varios archivos a la vez.
+    add_compile_options(/utf-8 /MP)
 endif()
 
 include(FetchContent)
@@ -180,3 +181,5 @@ target_link_libraries(TrastazoTests PRIVATE
     juce::juce_recommended_warning_flags)
 
 add_test(NAME desktop COMMAND TrastazoTests)
+# Un test bloqueado, por ejemplo por un aviso de Windows, no puede gastar toda la hora de GitHub.
+set_tests_properties(desktop PROPERTIES TIMEOUT 300)
