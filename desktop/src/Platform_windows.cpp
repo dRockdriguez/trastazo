@@ -95,7 +95,8 @@ Endpoint findEndpoint (const juce::String& name, EDataFlow flow)
 DeviceFamily createWasapiFamily()
 {
     DeviceFamily family;
-    for (const auto mode : { juce::WASAPIDeviceMode::sharedLowLatency, juce::WASAPIDeviceMode::exclusive })
+    // El último es de reserva: convierte las frecuencias cuando la entrada y la salida no comparten ninguna.
+    for (const auto mode : { juce::WASAPIDeviceMode::sharedLowLatency, juce::WASAPIDeviceMode::exclusive, juce::WASAPIDeviceMode::shared })
         family.modes.emplace_back (juce::AudioIODeviceType::createAudioIODeviceType_WASAPI (mode));
 
     family.describeInput = [] (const juce::String& name)

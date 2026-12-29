@@ -51,6 +51,8 @@ struct FakeConnections
     /** El aparato abierto se ha parado y JUCE lo sabe. */
     bool stopped = false;
     int xRuns = 0;
+    /** Como en WASAPI: hasta abrir el aparato, su frecuencia actual es 0. */
+    bool rateUnknownUntilOpen = false;
 
     static FakeEndpoint* find (std::vector<FakeEndpoint>& list, const juce::String& name)
     {
@@ -102,6 +104,9 @@ public:
         closeDevice();
         if ((input.has_value() && ! input->opens) || (output.has_value() && ! output->opens))
             return "No se abre";
+        // Como WASAPI cuando la entrada y la salida no comparten ninguna.
+        if (main.rates.empty())
+            return "Sin frecuencias";
 
         opening = FakeOpening { nameOf (input), nameOf (output), inputChannels, outputChannels, rate, block };
         connections->openings.push_back (*opening);
@@ -125,7 +130,12 @@ public:
     bool isPlaying() override { return started != nullptr && ! connections->stopped; }
     juce::String getLastError() override { return {}; }
     int getCurrentBufferSizeSamples() override { return opening.has_value() ? opening->block : getDefaultBufferSize(); }
-    double getCurrentSampleRate() override { return opening.has_value() ? opening->rate : main.rates.empty() ? 0.0 : main.rates.front(); }
+    double getCurrentSampleRate() override
+    {
+        if (opening.has_value())
+            return opening->rate;
+        return main.rates.empty() || connections->rateUnknownUntilOpen ? 0.0 : main.rates.front();
+    }
     int getCurrentBitDepth() override { return 24; }
     juce::BigInteger getActiveOutputChannels() const override { return opening.has_value() ? opening->outputChannels : juce::BigInteger(); }
     juce::BigInteger getActiveInputChannels() const override { return opening.has_value() ? opening->inputChannels : juce::BigInteger(); }

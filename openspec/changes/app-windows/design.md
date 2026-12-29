@@ -35,13 +35,18 @@ Los prototipos 002 y 003 se midieron en el Mac de David: 64 muestras, 0 cortes y
 | Sistema | Familias |
 | --- | --- |
 | Mac | CoreAudio |
-| Windows | WASAPI: compartido de baja latencia y exclusivo |
+| Windows | WASAPI: compartido de baja latencia, exclusivo y, de reserva, compartido normal |
 | Windows con `TRASTAZO_ASIO` | La anterior y ASIO, con sufijo « (ASIO)» |
 
-- **Modo:** `chooseBlockSize` da el bloque de cada modo y se abre el más corto en tiempo. Si empatan, el primero, el compartido. Si no se abre, se prueba el siguiente.
+- **Modo:** `chooseBlockSize` da el bloque de cada modo y se abre el más corto en tiempo. Si empatan, el primero, el compartido. Si no se abre, se prueba el siguiente. El de reserva convierte frecuencias: sirve cuando la entrada y la salida no comparten ninguna.
+- **Listas de los modos:** cada modo WASAPI tiene la suya y avisa por su cuenta. Con el primer aviso se ponen todas al día.
+- **Frecuencia:** la actual del aparato. En WASAPI es 0 hasta abrirlo, y entonces se usa la que ofrece el primer modo, que es la de Windows. Con un solo modo, o si no ofrece ninguna, 44100 Hz.
 - **ASIO conectado:** JUCE lista los drivers instalados, no los conectados. Se da por conectado el que se deja abrir y tiene canales. Se comprueba al arrancar, cuando WASAPI avisa de un cambio y cuando el abierto se para. El que está en uso no se vuelve a comprobar.
+- **ASIO que tarda en estar listo:** tras un aviso de WASAPI, los drivers que faltan se comprueban otra vez a los 1 y 3 segundos, y nada más. Un aviso nuevo vuelve a empezar.
+- **Aviso de un driver ASIO:** es que pide reiniciarse. Solo se comprueba el abierto, si se ha parado; los demás no.
+- **ASIO que no se abre:** falla la salida, aunque haya entrada. Si fallara la entrada, `DeviceSession` probaría la salida sola, que es el mismo driver, y cada intento puede tardar 3 segundos.
 - **Entrada y salida juntas:** `InputDevice` y `OutputDevice` ganan `sharesBothSides`. Al elegir una entrada de ese tipo, la salida pasa a ser el mismo aparato. Al elegir una salida, la entrada conserva el canal si ya era ese aparato; si no, el primero. Al pasar un lado a un aparato normal, el otro queda sin elegir: no se elige nada por el usuario.
-- **Cortes:** en Windows, `OverloadCounter` recibe el aparato abierto y usa su `getXRunCount`; −1 cuenta como 0. Se suman a los bloques lentos que ya cuenta el motor.
+- **Cortes:** en Windows, `OverloadCounter` recibe el aparato abierto y usa su `getXRunCount`; −1 cuenta como 0. Se suman a los bloques lentos que ya cuenta el motor. Al cerrarse el aparato se conserva el último valor hasta abrir otro, para que «Copiar medidas» no los pierda. En WASAPI, JUCE solo cuenta los de la entrada: la prueba de 5 minutos sin ASIO se valida también de oído.
 
 ### Acople y permiso
 
@@ -75,7 +80,7 @@ Dos funciones puras, probadas en todos los sistemas. `Platform_windows.cpp` solo
 
 - [El Windows de GitHub no tiene tarjeta de audio] → La lógica se prueba con tipos falsos. Lo que suena lo prueba David en la tarea 4.2.
 - [El modo exclusivo calla las demás apps mientras Trastazo usa ese aparato] → Es el precio del menor retardo. Se explica en el `README.md`.
-- [Abrir un driver ASIO para saber si está conectado puede tardar o enseñar una ventana suya] → Se hace solo en los tres momentos descritos.
+- [Abrir un driver ASIO para saber si está conectado puede tardar o enseñar una ventana suya] → Se hace solo en los momentos descritos.
 - [ASIO no pasa por el permiso del micrófono, pero la app no hace distinción] → Con el permiso denegado tampoco deja usar ASIO; el aviso dice cómo activarlo.
 - [El instalador con ASIO queda un día en GitHub, aunque cifrado] → Sin la clave no se puede usar. La issue dice que no se deja descargable: se cumple para cualquiera que no sea David.
 - [La app no va firmada] → El `README.md` explica «Más información» y «Ejecutar de todas formas», y que el Control inteligente de aplicaciones puede bloquearla.

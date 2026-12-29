@@ -3,6 +3,8 @@
 #include "AudioEngine.h"
 #include "DeviceFamily.h"
 
+#include <cstddef>
+
 namespace trastazo
 {
 /**
@@ -10,7 +12,6 @@ namespace trastazo
     aparato abre otro por su cuenta, y aquí nunca se cambia sin que lo elija el usuario.
 */
 class JuceAudioDevices final : public AudioDevices,
-                               private juce::AudioIODeviceType::Listener,
                                private juce::Timer
 {
 public:
@@ -27,7 +28,29 @@ public:
     /** Avisa si lo abierto se ha parado. Se llama sola cada segundo. */
     void checkRunning();
 
+    /**
+        Comprueba otra vez los drivers instalados que no se han podido abrir, y avisa si aparece alguno.
+        Se llama sola, pocas veces, después de un cambio: una interfaz recién enchufada tarda en estar lista.
+    */
+    void checkMissingDrivers();
+
 private:
+    /** Dice qué familia avisa de un cambio. */
+    class FamilyListener final : private juce::AudioIODeviceType::Listener
+    {
+    public:
+        FamilyListener (JuceAudioDevices&, const DeviceFamily&);
+        ~FamilyListener() override;
+
+    private:
+        void audioDeviceListChanged() override { owner.familyChanged (family); }
+
+        JuceAudioDevices& owner;
+        const DeviceFamily& family;
+
+        JUCE_DECLARE_NON_COPYABLE (FamilyListener)
+    };
+
     /** Un aparato de las listas: su familia y el nombre que le da JUCE. */
     struct FamilyDevice
     {
@@ -43,16 +66,29 @@ private:
         int inputChannelCount;
     };
 
-    void audioDeviceListChanged() override;
+    enum class DriverCheck
+    {
+        all,
+        /** Solo los que no están en la última comprobación. */
+        missing,
+        /** Solo el abierto, si se ha parado. */
+        stopped
+    };
+
+    void familyChanged (const DeviceFamily&);
     void timerCallback() override { checkRunning(); }
 
     juce::StringArray connectedNames (const DeviceFamily&, bool isInput) const;
     std::optional<FamilyDevice> findDevice (const juce::String& listedName, bool isInput) const;
-    /** Abre un momento cada aparato compartido, menos el que está en uso. Si el abierto se ha parado, antes lo cierra. */
-    void updateSharedDevices();
+    bool isConnected (const DeviceFamily&, const juce::String& name) const;
+    /** Abre un momento los aparatos compartidos que se pidan, menos el que está en uso. Si el abierto se ha parado, antes lo cierra. */
+    void updateSharedDevices (DriverCheck);
+    bool hasMissingDrivers() const;
+    void scheduleDriverRetry();
 
     AudioEngine& engine;
     const std::vector<DeviceFamily> families;
+    std::vector<std::unique_ptr<FamilyListener>> listeners;
     /** Los de la última comprobación. */
     std::vector<SharedDevice> sharedDevices;
     // Al abrir un aparato puede llegar un aviso de cambio.
@@ -61,6 +97,11 @@ private:
     std::unique_ptr<juce::AudioIODevice> device;
     const DeviceFamily* deviceFamily = nullptr;
     std::unique_ptr<OverloadCounter> overloads;
+    /** Los cortes de lo último que se cerró, para poder leerlos después de que se pare. */
+    int xRunsAtClose = 0;
+    juce::TimedCallback driverRetryTimer { [this] { checkMissingDrivers(); } };
+    /** Cuántas veces se comprueban aún los drivers que faltan. */
+    std::size_t driverRetriesLeft = 0;
     /** Los bloques que había recibido el motor en la última comprobación. */
     juce::uint32 lastBlockCount = 0;
     juce::uint32 blockCountAtOpen = 0;

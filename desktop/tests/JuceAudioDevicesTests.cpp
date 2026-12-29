@@ -99,7 +99,11 @@ public:
         testOverloads();
         testTwoFamilies();
         testModes();
+        testModeLists();
+        testSampleRates();
         testConnectedDrivers();
+        testDriverNotices();
+        testSlowDrivers();
     }
 
 private:
@@ -345,7 +349,7 @@ private:
             }
 
             devices.close();
-            expectEquals (devices.xRunCount(), 0);
+            expectEquals (devices.xRunCount(), 3);
         }
 
         beginTest (utf8 ("Una familia sin countOverloads: los cortes son los que cuenta el aparato abierto"));
@@ -359,9 +363,31 @@ private:
             expectEquals (devices.xRunCount(), 0);
             normal.connections->xRuns = 4;
             expectEquals (devices.xRunCount(), 4);
+        }
 
+        beginTest (utf8 ("Cortes: al cerrar o pararse el aparato se conservan hasta abrir otro"));
+        {
+            TestFamily asio (" (ASIO)");
+            asio.family.sharesBothSides = true;
+            asio.connections->inputs = asio.connections->outputs = { { usb } };
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (asio));
+            int whileChanging = -1;
+            devices.onChange = [&] { whileChanging = devices.xRunCount(); };
+
+            devices.open (SavedInput { usb + " (ASIO)", 0 }, usb + " (ASIO)");
+            asio.connections->sendBlock();
+            asio.connections->xRuns = 4;
+            asio.connections->stopped = true;
+            devices.checkRunning();
+            expectEquals (whileChanging, 4);
+
+            asio.connections->xRuns = 0;
             devices.close();
-            expectEquals (devices.xRunCount(), 0);
+            expectEquals (devices.xRunCount(), 4, "Cerrar dos veces los pierde");
+
+            expectOpenedSide (devices.open (std::nullopt, "No existe"), Side::output);
+            expectEquals (devices.xRunCount(), 0, "Al abrir otro siguen los de antes");
         }
 
         beginTest ("Una familia sin countOverloads: si el aparato no sabe contar los cortes y da -1, son 0");
@@ -533,6 +559,110 @@ private:
                [] (Case modes) { modes.shared.outputs[0].opens = modes.exclusive.outputs[0].opens = false; }, Side::output);
     }
 
+    void testModeLists()
+    {
+        beginTest (utf8 ("Dos modos: si solo avisa el primero al enchufar, abre en el segundo, que es más rápido"));
+        TestFamily normal;
+        const auto shared = normal.connections;
+        const auto exclusive = normal.addMode();
+        AudioEngine engine;
+        JuceAudioDevices devices (engine, familiesOf (normal));
+
+        connectInterface (*shared, { 480 }, 48000);
+        connectInterface (*exclusive, { 128 }, 48000);
+        normal.type->systemChanged();
+
+        expectOpenedSide (devices.open (SavedInput { usb, 0 }, usb), std::nullopt);
+        expectEquals (shared->openNow, 0, "Abiertos en compartido");
+        expectEquals (exclusive->openNow, 1, "Abiertos en exclusivo");
+    }
+
+    void expectOnlyRate (const FakeConnections& mode, double rate)
+    {
+        expectEquals (static_cast<int> (mode.openings.size()), 1, "Veces que se ha abierto");
+        if (! mode.openings.empty())
+            expectEquals (mode.openings.back().rate, rate, "Frecuencia");
+    }
+
+    // En WASAPI la frecuencia actual es 0 hasta abrir, y el primer modo solo ofrece la de Windows.
+    void testSampleRates()
+    {
+        const auto connectUnknown = [] (FakeConnections& mode, std::vector<int> blocks, std::vector<double> rates)
+        {
+            mode.inputs = mode.outputs = { { usb, 2, std::move (blocks), std::move (rates) } };
+            mode.rateUnknownUntilOpen = true;
+        };
+
+        beginTest ("Frecuencia desconocida hasta abrir: en exclusivo usa la que ofrece el compartido");
+        {
+            TestFamily normal;
+            const auto exclusive = normal.addMode();
+            connectUnknown (*normal.connections, { 480 }, { 48000 });
+            connectUnknown (*exclusive, { 128 }, { 44100, 48000 });
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal));
+
+            expectOpenedSide (devices.open (SavedInput { usb, 0 }, usb), std::nullopt);
+            expectOnlyRate (*exclusive, 48000);
+        }
+
+        beginTest ("Frecuencia desconocida hasta abrir: compara los bloques con la que ofrece el compartido");
+        {
+            TestFamily normal;
+            const auto exclusive = normal.addMode();
+            connectUnknown (*normal.connections, { 480 }, { 48000 });
+            // Más corto que el compartido a 48000 Hz, y más largo a 44100 Hz.
+            connectUnknown (*exclusive, { 460 }, { 44100, 48000 });
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal));
+
+            devices.open (SavedInput { usb, 0 }, usb);
+            expectEquals (exclusive->openNow, 1, "Abiertos en exclusivo");
+        }
+
+        beginTest ("Frecuencia desconocida hasta abrir: al probar la salida sola usa la que ofrece el compartido");
+        {
+            TestFamily normal;
+            const auto exclusive = normal.addMode();
+            connectUnknown (*normal.connections, { 480 }, { 48000 });
+            connectUnknown (*exclusive, { 128 }, { 44100, 48000 });
+            normal.connections->outputs[0].opens = exclusive->inputs[0].opens = false;
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal));
+
+            expectOpenedSide (devices.open (SavedInput { usb, 0 }, usb), Side::input);
+            expectOnlyRate (*exclusive, 48000);
+        }
+
+        beginTest (utf8 ("Frecuencia desconocida hasta abrir: con un solo modo usa 44100 y no crea un aparato de más"));
+        {
+            TestFamily normal;
+            connectUnknown (*normal.connections, { 64 }, { 8000, 44100, 48000 });
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal));
+
+            devices.open (SavedInput { usb, 0 }, usb);
+            expectOnlyRate (*normal.connections, 44100);
+            expectEquals (normal.connections->requested.size(), 1, "Aparatos creados");
+        }
+
+        beginTest ("Modo de reserva: si la entrada y la salida no comparten frecuencia, abre en el modo que las convierte");
+        {
+            TestFamily normal;
+            const auto exclusive = normal.addMode();
+            const auto converting = normal.addMode();
+            connectUnknown (*normal.connections, { 128 }, {});
+            connectUnknown (*exclusive, { 64 }, {});
+            connectUnknown (*converting, { 480 }, { 44100, 48000 });
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal));
+
+            expectOpenedSide (devices.open (SavedInput { usb, 0 }, usb), std::nullopt);
+            expect (devices.isRunning());
+            expectEquals (converting->openNow, 1, "Abiertos en el de reserva");
+        }
+    }
+
     // Los drivers instalados salen siempre en los nombres de JUCE. Con su interfaz desenchufada, no se pueden crear.
     static void setPlugged (FakeConnections& drivers, const juce::String& name, bool plugged)
     {
@@ -554,17 +684,19 @@ private:
         expectEquals (shared (devices.outputs()), expected, "Salidas ASIO");
     }
 
+    const juce::String other = "Otra interfaz";
+    const juce::String usbAsio = usb + " (ASIO)", otherAsio = other + " (ASIO)";
+
     // La segunda familia hace de ASIO: `usb` y `other` son sus drivers instalados.
+    void connect (TestFamily& normal, TestFamily& asio) const
+    {
+        connectUsual (normal);
+        asio.family.sharesBothSides = true;
+        asio.connections->inputs = asio.connections->outputs = { { usb }, { other } };
+    }
+
     void testConnectedDrivers()
     {
-        const juce::String other = "Otra interfaz";
-        const auto usbAsio = usb + " (ASIO)", otherAsio = other + " (ASIO)";
-        const auto connect = [&other] (TestFamily& normal, TestFamily& asio)
-        {
-            connectUsual (normal);
-            asio.family.sharesBothSides = true;
-            asio.connections->inputs = asio.connections->outputs = { { usb }, { other } };
-        };
 
         beginTest (utf8 ("Con ASIO: sus aparatos dicen que la entrada y la salida van juntas, con los canales del driver, y nunca son los internos"));
         {
@@ -628,15 +760,15 @@ private:
             expectEquals (asio.connections->aliveNow, 0, "Drivers sin soltar");
         }
 
-        // Avisa el primer modo de los aparatos normales, el segundo, y la propia familia ASIO.
-        for (const auto* const notifier : { "los aparatos normales", "su segundo modo", "ASIO" })
+        // Avisa el primer modo de los aparatos normales o el segundo.
+        for (const auto* const notifier : { "los aparatos normales", "su segundo modo" })
         {
             beginTest (utf8 ("Con ASIO: al avisar de un cambio ") + notifier + utf8 (", desaparece la interfaz desenchufada, y al volver reaparece"));
             TestFamily normal, asio (" (ASIO)");
             normal.addMode();
             connect (normal, asio);
             auto* const secondMode = static_cast<FakeDeviceType*> (normal.family.modes.back().get());
-            auto* const type = juce::String (notifier) == "ASIO" ? asio.type : juce::String (notifier) == "su segundo modo" ? secondMode : normal.type;
+            auto* const type = juce::String (notifier) == "su segundo modo" ? secondMode : normal.type;
             AudioEngine engine;
             JuceAudioDevices devices (engine, familiesOf (normal, asio));
             int changes = 0;
@@ -719,6 +851,119 @@ private:
             expectDrivers (devices, usbAsio + ", " + otherAsio);
             expectOpenedSide (devices.open (SavedInput { usbAsio, 1 }, usbAsio), std::nullopt);
             expect (devices.isRunning());
+        }
+    }
+
+    void testDriverNotices()
+    {
+        beginTest (utf8 ("Con ASIO: si avisa un driver y el abierto sigue en marcha, avisa sin comprobar ninguno"));
+        {
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            int changes = 0;
+            devices.onChange = [&] { ++changes; };
+            devices.open (SavedInput { usbAsio, 0 }, usbAsio);
+            asio.connections->requested.clear();
+
+            asio.type->systemChanged();
+
+            expectEquals (changes, 1);
+            expectEquals (asio.connections->requested.joinIntoString (", "), juce::String(), "Comprobados");
+            expect (devices.isRunning(), "Ha cortado el sonido");
+            expectDrivers (devices, usbAsio + ", " + otherAsio);
+        }
+
+        for (const auto unplugged : { true, false })
+        {
+            beginTest (unplugged ? utf8 ("Con ASIO: si avisa un driver y el abierto se ha parado y no se abre, lo cierra, comprueba solo ese y lo quita")
+                                 : utf8 ("Con ASIO: si avisa un driver y el abierto se ha parado y se abre, lo cierra, comprueba solo ese y lo deja"));
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            int changes = 0;
+            devices.onChange = [&] { ++changes; };
+            devices.open (SavedInput { usbAsio, 0 }, usbAsio);
+            asio.connections->requested.clear();
+
+            asio.connections->stopped = true;
+            setPlugged (*asio.connections, usb, ! unplugged);
+            asio.type->systemChanged();
+
+            expectEquals (changes, 1);
+            expectEquals (asio.connections->requested.joinIntoString (", "), usb, "Comprobados");
+            expectEquals (asio.connections->aliveNow, 0, "Drivers sin soltar");
+            expectDrivers (devices, unplugged ? otherAsio : usbAsio + ", " + otherAsio);
+        }
+
+        for (const auto inputOnly : { true, false })
+        {
+            beginTest (inputOnly ? utf8 ("Con ASIO: si no se abre por la entrada, falla la salida, para no abrir otra vez el mismo driver")
+                                 : utf8 ("Con ASIO: si el driver no se abre, falla la salida y solo se intenta una vez"));
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            asio.connections->inputs[0].opens = false;
+            asio.connections->outputs[0].opens = inputOnly;
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            asio.connections->requested.clear();
+
+            expectOpenedSide (devices.open (SavedInput { usbAsio, 0 }, usbAsio), Side::output);
+            expectEquals (asio.connections->requested.size(), 1, "Intentos");
+        }
+    }
+
+    void testSlowDrivers()
+    {
+        beginTest (utf8 ("Driver que tarda: tras el aviso se comprueban otra vez solo los que faltan, y avisa si aparece alguno"));
+        {
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            setPlugged (*asio.connections, usb, false);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            int changes = 0;
+            devices.onChange = [&] { ++changes; };
+            normal.type->systemChanged();
+            expectEquals (changes, 1);
+            asio.connections->requested.clear();
+
+            devices.checkMissingDrivers();
+            expectEquals (asio.connections->requested.joinIntoString (", "), usb, "Comprobados");
+            expectEquals (changes, 1, "Avisa sin que haya aparecido ninguno");
+
+            setPlugged (*asio.connections, usb, true);
+            devices.checkMissingDrivers();
+            expectEquals (changes, 2);
+            expectDrivers (devices, usbAsio + ", " + otherAsio);
+            expectEquals (asio.connections->aliveNow, 0, "Drivers sin soltar");
+        }
+
+        beginTest (utf8 ("Driver que tarda: se comprueba dos veces y ninguna más, y un aviso nuevo vuelve a empezar"));
+        {
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            setPlugged (*asio.connections, usb, false);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            const auto countChecks = [&]
+            {
+                asio.connections->requested.clear();
+                for (int i = 0; i < 5; ++i)
+                    devices.checkMissingDrivers();
+                return asio.connections->requested.size();
+            };
+            expectEquals (countChecks(), 0, "Sin aviso");
+
+            normal.type->systemChanged();
+            expectEquals (countChecks(), 2);
+
+            normal.type->systemChanged();
+            devices.checkMissingDrivers();
+            normal.type->systemChanged();
+            expectEquals (countChecks(), 2, "Tras otro aviso a medias");
         }
     }
 
