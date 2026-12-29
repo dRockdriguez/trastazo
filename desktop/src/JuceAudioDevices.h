@@ -30,6 +30,7 @@ public:
 
     /**
         Comprueba otra vez los drivers instalados que no se han podido abrir, y avisa si aparece alguno.
+        Si había un cambio pendiente, los comprueba todos y avisa siempre.
         Se llama sola, pocas veces, después de un cambio: una interfaz recién enchufada tarda en estar lista.
     */
     void checkMissingDrivers();
@@ -84,7 +85,9 @@ private:
     /** Abre un momento los aparatos compartidos que se pidan, menos el que está en uso. Si el abierto se ha parado, antes lo cierra. */
     void updateSharedDevices (DriverCheck);
     bool hasMissingDrivers() const;
+    void startDriverRetries();
     void scheduleDriverRetry();
+    std::optional<Side> tryToOpen (std::optional<SavedInput> input, const juce::String& output);
 
     AudioEngine& engine;
     const std::vector<DeviceFamily> families;
@@ -94,6 +97,8 @@ private:
     // Al abrir un aparato puede llegar un aviso de cambio.
     bool updatingSharedDevices = false;
     bool opening = false;
+    /** Ha llegado uno mientras tanto, y no se repetirá: lo atiende la próxima comprobación. Solo si hay drivers que comprobar. */
+    bool changePending = false;
     std::unique_ptr<juce::AudioIODevice> device;
     const DeviceFamily* deviceFamily = nullptr;
     std::unique_ptr<OverloadCounter> overloads;
@@ -110,7 +115,7 @@ private:
     bool hasInput = false;
     /**
         Lo que se abre, pero no manda nada: abrirlo otra vez enseguida daría lo mismo, sin fin. Con
-        los dos abiertos se da por muda la entrada, y se puede probar la salida sola.
+        los dos abiertos se da por muda la entrada, y se puede probar la salida sola, salvo si son el mismo driver.
     */
     std::optional<Side> silentSide;
 

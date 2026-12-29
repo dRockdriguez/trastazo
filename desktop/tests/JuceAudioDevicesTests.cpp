@@ -104,6 +104,9 @@ public:
         testConnectedDrivers();
         testDriverNotices();
         testSlowDrivers();
+        testChangesWhileBusy();
+        testSilentDriver();
+        testStoppedDriverRetries();
     }
 
 private:
@@ -964,6 +967,140 @@ private:
             devices.checkMissingDrivers();
             normal.type->systemChanged();
             expectEquals (countChecks(), 2, "Tras otro aviso a medias");
+        }
+    }
+
+    void testChangesWhileBusy()
+    {
+        for (const auto opens : { true, false })
+        {
+            beginTest (opens ? utf8 ("Con ASIO: un cambio que llega mientras se abre un driver se comprueba y se avisa después, una sola vez")
+                             : utf8 ("Con ASIO: un cambio que llega mientras se comprueban los drivers se comprueba y se avisa después, una sola vez"));
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            int changes = 0;
+            devices.onChange = [&] { ++changes; };
+
+            const auto unplug = [&]
+            {
+                setPlugged (*asio.connections, opens ? other : usb, false);
+                normal.type->systemChanged();
+            };
+            if (opens)
+            {
+                asio.connections->whileCreating = unplug;
+                expectOpenedSide (devices.open (SavedInput { usbAsio, 0 }, usbAsio), std::nullopt);
+            }
+            else
+            {
+                // Llega al comprobar `other`, cuando `usb` ya se ha dado por conectada.
+                asio.connections->whileCreating = [&] { asio.connections->whileCreating = unplug; };
+                normal.type->systemChanged();
+            }
+            expectEquals (changes, 1);
+            expectDrivers (devices, usbAsio + ", " + otherAsio);
+
+            devices.checkMissingDrivers();
+            expectEquals (changes, 2, "Tras comprobar");
+            expectDrivers (devices, opens ? usbAsio : otherAsio);
+            for (int i = 0; i < 5; ++i)
+                devices.checkMissingDrivers();
+            expectEquals (changes, 2, "Avisa otra vez del mismo cambio");
+            expect (devices.isRunning() == opens);
+        }
+
+        beginTest (utf8 ("Con ASIO: un cambio que llega mientras se comprueban los que faltan se avisa aunque no aparezca ninguno"));
+        {
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            setPlugged (*asio.connections, usb, false);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            juce::StringArray lists;
+            devices.onChange = [&] { lists.add (namesOf (devices.outputs())); };
+            normal.type->systemChanged();
+            devices.checkMissingDrivers();
+
+            asio.connections->whileCreating = [&]
+            {
+                normal.connections->outputs.push_back ({ headphones });
+                normal.type->systemChanged();
+            };
+            // La última comprobación de las dos.
+            for (int i = 0; i < 5; ++i)
+                devices.checkMissingDrivers();
+            expectEquals (lists.size(), 2);
+            expect (lists[lists.size() - 1].contains (headphones), "Lista al avisar: " + lists[lists.size() - 1]);
+        }
+
+        beginTest (utf8 ("Una familia: un cambio que llega mientras se abre un aparato avisa una vez y no se comprueba nada después"));
+        {
+            TestFamily normal;
+            connectUsual (normal);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal));
+            int changes = 0;
+            devices.onChange = [&] { ++changes; };
+            normal.connections->whileCreating = [&] { normal.type->systemChanged(); };
+            expectOpenedSide (devices.open (SavedInput { usb, 0 }, usb), std::nullopt);
+            devices.checkMissingDrivers();
+            expectEquals (changes, 1);
+        }
+    }
+
+    void testSilentDriver()
+    {
+        beginTest (utf8 ("Con ASIO: si el driver se abre con entrada pero no manda nada, falla la salida y no se abre otra vez"));
+        TestFamily normal, asio (" (ASIO)");
+        connect (normal, asio);
+        AudioEngine engine;
+        JuceAudioDevices devices (engine, familiesOf (normal, asio));
+        int changes = 0;
+        devices.onChange = [&]
+        {
+            ++changes;
+            expectOpenedSide (devices.open (SavedInput { usbAsio, 0 }, usbAsio), Side::output);
+        };
+        devices.open (SavedInput { usbAsio, 0 }, usbAsio);
+
+        for (int i = 0; i < 5; ++i)
+            devices.checkRunning();
+        expectEquals (changes, 1);
+        expectEquals (static_cast<int> (asio.connections->openings.size()), 1, "Veces que se ha abierto");
+    }
+
+    void testStoppedDriverRetries()
+    {
+        for (const auto driverTells : { true, false })
+        {
+            beginTest (driverTells ? utf8 ("Con ASIO: si el abierto se para, avisa y falta, se comprueba otra vez y reaparece al estar listo")
+                                   : utf8 ("Con ASIO: si el abierto se para sin avisar y falta, se comprueba otra vez y reaparece al estar listo"));
+            TestFamily normal, asio (" (ASIO)");
+            connect (normal, asio);
+            AudioEngine engine;
+            JuceAudioDevices devices (engine, familiesOf (normal, asio));
+            int changes = 0;
+            devices.onChange = [&] { ++changes; };
+            devices.open (SavedInput { usbAsio, 0 }, usbAsio);
+            asio.connections->sendBlock();
+
+            asio.connections->stopped = true;
+            setPlugged (*asio.connections, usb, false);
+            if (driverTells)
+                asio.type->systemChanged();
+            else
+                devices.checkRunning();
+            expectEquals (changes, 1);
+            expectDrivers (devices, otherAsio);
+
+            devices.checkMissingDrivers();
+            expectEquals (changes, 1, "Avisa sin que haya aparecido");
+            setPlugged (*asio.connections, usb, true);
+            devices.checkMissingDrivers();
+            expectEquals (changes, 2);
+            expectDrivers (devices, usbAsio + ", " + otherAsio);
         }
     }
 

@@ -21,6 +21,7 @@ public:
         testChoosingNormal();
         testUnplugging();
         testChoosingNormalWhileUnplugged();
+        testStoppingOnOpen();
     }
 
 private:
@@ -210,6 +211,19 @@ private:
                 expectEquals (mac.notices(), juce::String ("chooseOutput"));
             }
         }
+    }
+
+    void testStoppingOnOpen()
+    {
+        beginTest (utf8 ("La interfaz ASIO se para nada más abrirse: dice que falla y no la abre otra vez solo con la salida"));
+        FakeMac mac (*this);
+        connectAsio (mac);
+        saveAsio (mac);
+        mac.devices.dyingOutput = asio;
+        mac.openApp();
+        expect (mac.devices.attempts == std::vector { OpenedDevices { asio, 1, asio } }, "La ha abierto otra vez");
+        expectEquals (mac.notices(), "deviceFailed " + asio);
+        expect (! mac.devices.current.has_value(), "Sigue abierta");
     }
 
     // Como si ya se hubiera elegido otro día.

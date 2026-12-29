@@ -201,6 +201,9 @@ bool JuceAudioDevices::isConnected (const DeviceFamily& family, const juce::Stri
 void JuceAudioDevices::updateSharedDevices (DriverCheck check)
 {
     const juce::ScopedValueSetter<bool> scoped (updatingSharedDevices, true);
+    // Quien los comprueba todos avisa después.
+    if (check == DriverCheck::all)
+        changePending = false;
     const auto isOpen = [this] (const DeviceFamily& family, const juce::String& name)
     {
         return device != nullptr && deviceFamily == &family && device->getName() == name;
@@ -247,6 +250,10 @@ void JuceAudioDevices::updateSharedDevices (DriverCheck check)
         }
     }
     sharedDevices = std::move (connected);
+
+    // El que se ha parado puede estar reiniciándose.
+    if (changePending || (stoppedName.isNotEmpty() && ! isConnected (*deviceFamily, stoppedName)))
+        startDriverRetries();
 }
 
 bool JuceAudioDevices::hasMissingDrivers() const
@@ -260,16 +267,30 @@ bool JuceAudioDevices::hasMissingDrivers() const
     });
 }
 
+void JuceAudioDevices::startDriverRetries()
+{
+    driverRetriesLeft = driverRetryMilliseconds.size();
+    scheduleDriverRetry();
+}
+
 void JuceAudioDevices::scheduleDriverRetry()
 {
     driverRetryTimer.stopTimer();
-    if (! hasMissingDrivers())
+    if (! changePending && ! hasMissingDrivers())
         driverRetriesLeft = 0;
     if (driverRetriesLeft > 0)
         driverRetryTimer.startTimer (driverRetryMilliseconds[driverRetryMilliseconds.size() - driverRetriesLeft]);
 }
 
 std::optional<AudioDevices::Side> JuceAudioDevices::open (std::optional<SavedInput> input, const juce::String& output)
+{
+    const auto failed = tryToOpen (std::move (input), output);
+    if (changePending)
+        startDriverRetries();
+    return failed;
+}
+
+std::optional<AudioDevices::Side> JuceAudioDevices::tryToOpen (std::optional<SavedInput> input, const juce::String& output)
 {
     const juce::ScopedValueSetter<bool> scoped (opening, true);
     close();
@@ -352,6 +373,9 @@ void JuceAudioDevices::familyChanged (const DeviceFamily& family)
             for (const auto& mode : each.modes)
                 mode->scanForDevices();
 
+    if ((updatingSharedDevices || opening) && ! family.sharesBothSides)
+        changePending = std::any_of (families.begin(), families.end(), [] (const auto& each) { return each.sharesBothSides; });
+
     // Avisa quien ha empezado la comprobación. Repetirla aquí podría no acabar nunca.
     if (updatingSharedDevices)
         return;
@@ -361,10 +385,7 @@ void JuceAudioDevices::familyChanged (const DeviceFamily& family)
         // Un driver avisa cuando pide reiniciarse: los demás siguen como estaban, y comprobarlos puede tardar.
         updateSharedDevices (family.sharesBothSides ? DriverCheck::stopped : DriverCheck::all);
         if (! family.sharesBothSides)
-        {
-            driverRetriesLeft = driverRetryMilliseconds.size();
-            scheduleDriverRetry();
-        }
+            startDriverRetries();
     }
     if (onChange)
         onChange();
@@ -378,9 +399,10 @@ void JuceAudioDevices::checkMissingDrivers()
 
     --driverRetriesLeft;
     const auto connectedBefore = sharedDevices.size();
-    updateSharedDevices (DriverCheck::missing);
+    const auto hadChange = changePending;
+    updateSharedDevices (hadChange ? DriverCheck::all : DriverCheck::missing);
     scheduleDriverRetry();
-    if (sharedDevices.size() > connectedBefore && onChange)
+    if ((hadChange || sharedDevices.size() > connectedBefore) && onChange)
         onChange();
 }
 
@@ -403,7 +425,9 @@ void JuceAudioDevices::checkRunning()
         return;
 
     stopTimer();
-    const auto side = hasInput ? Side::input : Side::output;
+    // Si los dos lados son el mismo driver, probar la salida sola sería abrirlo otra vez.
+    const auto isShared = device != nullptr && deviceFamily->sharesBothSides;
+    const auto side = hasInput && ! isShared ? Side::input : Side::output;
     const juce::ScopedValueSetter<std::optional<Side>> scoped (silentSide, hasStarted ? std::nullopt : std::optional (side));
     updateSharedDevices (DriverCheck::all);
     if (onChange)

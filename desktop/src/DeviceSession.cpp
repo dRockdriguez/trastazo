@@ -142,7 +142,8 @@ std::optional<AudioDevices::Side> DeviceSession::tryToOpen (bool withInput)
 
     // Si se ha parado nada más abrirse no se insiste, para no abrirlo sin fin.
     devices.close();
-    return withInput ? AudioDevices::Side::input : AudioDevices::Side::output;
+    // Si los dos lados son el mismo aparato, probar la salida sola sería abrirlo otra vez.
+    return withInput && ! sharesBothSides (*settings.output) ? AudioDevices::Side::input : AudioDevices::Side::output;
 }
 
 void DeviceSession::close()

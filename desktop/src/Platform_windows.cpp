@@ -117,6 +117,9 @@ DeviceFamily createWasapiFamily()
 
 std::vector<DeviceFamily> createDeviceFamilies()
 {
+    // Como en JucePluginHost, que llega más tarde: un driver roto no debe parar la app con una ventana de error.
+    SetErrorMode (GetErrorMode() | SEM_FAILCRITICALERRORS);
+
     std::vector<DeviceFamily> families;
     families.push_back (createWasapiFamily());
 

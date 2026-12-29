@@ -3,6 +3,7 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -44,6 +45,8 @@ struct FakeConnections
     int openNow = 0;
     /** Los que se han pedido con createDevice, por orden, también si no se han podido crear. */
     juce::StringArray requested;
+    /** Lo que pasa mientras se crea el próximo aparato. Se usa una sola vez. */
+    std::function<void()> whileCreating;
     /** Cuántos aparatos creados quedan sin soltar, y cuántos ha llegado a haber a la vez. */
     int aliveNow = 0, mostAlive = 0;
     /** El motor, mientras el aparato está en marcha. */
@@ -200,6 +203,8 @@ public:
     juce::AudioIODevice* createDevice (const juce::String& outputName, const juce::String& inputName) override
     {
         connections->requested.add (outputName.isNotEmpty() ? outputName : inputName);
+        if (const auto action = std::exchange (connections->whileCreating, nullptr))
+            action();
 
         // Como WASAPI: solo conoce los nombres de su lista, y si le falta uno crea el aparato con el otro lado.
         const auto* const input = inputNames.contains (inputName) ? FakeConnections::find (connections->inputs, inputName) : nullptr;
