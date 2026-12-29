@@ -1,5 +1,9 @@
 # pantallas Specification Delta
 
+## Purpose
+
+Separa la preparación de la canción y el juego, para tener a la vista solo lo que hace falta en cada momento.
+
 ## ADDED Requirements
 
 ### Requirement: Preparación y juego
