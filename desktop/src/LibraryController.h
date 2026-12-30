@@ -21,8 +21,8 @@ public:
 
 private:
     void apply (const AddSong&);
-    /** Guarda la copia y después el índice. Si algo falla, no queda ni entrada ni copia. */
-    bool add (const AddSong&);
+    /** Si no está ya, guarda la copia y después el índice. Si algo falla, no queda ni entrada ni copia. */
+    AddOutcome add (const AddSong&);
     void send (const LibraryEvent&);
 
     const juce::File songs;

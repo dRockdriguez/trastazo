@@ -141,6 +141,44 @@ public:
                 expectCopy (rig.temporary.copy (library.songs.front()), bytes ("abc"));
         }
 
+        beginTest (utf8 ("El mismo archivo con otro nombre, o dos iguales a la vez: da duplicate y no añade nada"));
+        {
+            Rig rig;
+            rig.add ("demo.gp", bytes ("abc"));
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            const auto before = index.loadFileAsString();
+            rig.events.clear();
+
+            rig.add ("copia.gp", bytes ("abc"));
+
+            expectDuplicate (rig.all<AddResult>(), "copia.gp");
+            expect (rig.all<Library>().empty(), "No ha cambiado nada: no se manda la biblioteca");
+            expectEquals (index.loadFileAsString(), before);
+            expectEquals (rig.temporary.library().getChildFile ("songs").getNumberOfChildFiles (juce::File::findFiles), 1);
+        }
+
+        beginTest (utf8 ("Al volver a abrir la app, un archivo ya guardado sigue dando duplicate, aunque falte su copia"));
+        {
+            Rig rig;
+            rig.add ("demo.gp", bytes ("abc"));
+            const auto library = rig.saved();
+            expectEquals (static_cast<int> (library.songs.size()), 1);
+            if (library.songs.size() == 1)
+                expect (rig.temporary.copy (library.songs.front()).deleteFile());
+
+            LibraryController reopened { rig.temporary.library() };
+            std::vector<AddResult> results;
+            reopened.onEvent = [&results] (const LibraryEvent& event)
+            {
+                if (const auto* result = std::get_if<AddResult> (&event))
+                    results.push_back (*result);
+            };
+            reopened.handle (AddSong { "otra vez.gp", bytes ("abc"), {}, {}, { "guitar" } });
+
+            expectDuplicate (results, "otra vez.gp");
+            expectEquals (static_cast<int> (rig.saved().songs.size()), 1);
+        }
+
         beginTest (utf8 ("Si no se puede escribir la copia, da failed y no deja entrada"));
         {
             Rig rig;
@@ -181,6 +219,16 @@ private:
         juce::MemoryBlock data;
         expect (file.loadFileAsData (data), "No está " + file.getFullPathName());
         expect (data == expected, "El contenido no es el mismo");
+    }
+
+    void expectDuplicate (const std::vector<AddResult>& results, const juce::String& fileName)
+    {
+        expectEquals (static_cast<int> (results.size()), 1);
+        if (results.size() == 1)
+        {
+            expectEquals (results.front().fileName, fileName);
+            expect (results.front().result == AddOutcome::duplicate, "duplicate");
+        }
     }
 
     void expectFailed (const Rig& rig, const juce::String& fileName)
