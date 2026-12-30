@@ -237,6 +237,76 @@ public:
             }
         }
 
+        beginTest (utf8 ("Quitar borra la entrada y la copia, no el original ni las demás, y se puede volver a añadir"));
+        {
+            Rig rig;
+            const auto original = rig.temporary.folder.getChildFile ("demo.gp");
+            expect (original.replaceWithText ("abc"));
+            rig.add ("demo.gp", bytes ("abc"));
+            rig.add ("otra.gp", bytes ("otra"));
+            const auto before = rig.saved();
+            expectEquals (static_cast<int> (before.songs.size()), 2);
+            if (before.songs.size() == 2)
+            {
+                const auto removed = before.songs[0];
+                const auto kept = before.songs[1];
+                rig.events.clear();
+
+                rig.controller.handle (RemoveSong { removed.id });
+
+                const auto after = rig.saved();
+                expectEquals (static_cast<int> (after.songs.size()), 1);
+                if (after.songs.size() == 1)
+                    expectEquals (after.songs.front().id, kept.id);
+
+                expect (! rig.temporary.copy (removed).exists(), "La copia sigue");
+                expectCopy (rig.temporary.copy (kept), bytes ("otra"));
+                expectCopy (original, bytes ("abc"));
+
+                const auto listed = rig.all<Library>();
+                expectEquals (static_cast<int> (listed.size()), 1);
+                if (listed.size() == 1)
+                {
+                    expectEquals (static_cast<int> (listed.front().songs.size()), 1);
+                    if (listed.front().songs.size() == 1)
+                        expectEquals (listed.front().songs.front().id, kept.id);
+                }
+                expect (rig.all<WriteFailed>().empty(), "writeFailed");
+
+                rig.events.clear();
+                rig.add ("demo.gp", bytes ("abc"));
+                const auto results = rig.all<AddResult>();
+                expect (results.size() == 1 && results.front().result == AddOutcome::added, "added");
+            }
+        }
+
+        beginTest (utf8 ("Si no se puede escribir el índice al quitar, da writeFailed y la canción sigue con su copia"));
+        {
+            Rig rig;
+            rig.add ("demo.gp", bytes ("abc"));
+            const auto library = rig.saved();
+            const auto id = onlyId (rig);
+            if (library.songs.size() == 1)
+            {
+                // Una carpeta con algo dentro donde va el índice: no se puede sustituir.
+                const auto index = rig.temporary.library().getChildFile ("library.json");
+                expect (index.deleteFile());
+                expect (index.getChildFile ("ocupado").create().wasOk());
+                rig.events.clear();
+
+                rig.controller.handle (RemoveSong { id });
+
+                expectEquals (static_cast<int> (rig.all<WriteFailed>().size()), 1);
+                for (const auto& listed : rig.all<Library>())
+                    expectEquals (static_cast<int> (listed.songs.size()), 1);
+
+                expectCopy (rig.temporary.copy (library.songs.front()), bytes ("abc"));
+                rig.events.clear();
+                rig.controller.handle (OpenSong { id });
+                expectContent (rig.all<SongContent>(), id, bytes ("abc"));
+            }
+        }
+
         beginTest (utf8 ("Si no se puede escribir la copia, da failed y no deja entrada"));
         {
             Rig rig;

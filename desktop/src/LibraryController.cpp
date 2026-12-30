@@ -34,13 +34,47 @@ void LibraryController::apply (const AddSong& command)
 
 void LibraryController::apply (const OpenSong& command)
 {
-    const auto song = std::find_if (library.songs.begin(), library.songs.end(),
-                                    [&command] (const LibrarySong& other) { return other.id == command.id; });
+    const auto song = find (command.id);
     juce::MemoryBlock data;
     if (song != library.songs.end() && copyOf (*song).loadFileAsData (data) && sha256Of (data) == song->sha256)
         send (SongContent { command.id, std::move (data) });
     else
         send (SongUnavailable { command.id });
+}
+
+void LibraryController::apply (const RemoveSong& command)
+{
+    const auto song = find (command.id);
+    if (song == library.songs.end())
+        return;
+
+    // Primero el índice y después la copia: un corte a medias no deja una canción sin copia en la lista.
+    const auto copy = copyOf (*song);
+    auto updated = library;
+    updated.songs.erase (updated.songs.begin() + (song - library.songs.begin()));
+    if (! keep (std::move (updated)))
+    {
+        send (WriteFailed {});
+        return;
+    }
+
+    copy.deleteFile();
+    send (library);
+}
+
+bool LibraryController::keep (Library updated)
+{
+    if (! store.save (updated))
+        return false;
+
+    library = std::move (updated);
+    return true;
+}
+
+std::vector<LibrarySong>::const_iterator LibraryController::find (const juce::String& id) const
+{
+    return std::find_if (library.songs.begin(), library.songs.end(),
+                         [&id] (const LibrarySong& song) { return song.id == id; });
 }
 
 juce::File LibraryController::copyOf (const LibrarySong& song) const
@@ -69,13 +103,12 @@ AddOutcome LibraryController::add (const AddSong& command)
 
     auto updated = library;
     updated.songs.push_back (std::move (song));
-    if (! store.save (updated))
+    if (! keep (std::move (updated)))
     {
         copy.deleteFile();
         return AddOutcome::failed;
     }
 
-    library = std::move (updated);
     return AddOutcome::added;
 }
 
