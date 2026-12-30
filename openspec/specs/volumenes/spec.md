@@ -7,7 +7,7 @@ Permite equilibrar lo que se oye en la app de Mac: la canción, el metrónomo, e
 ## Requirements
 
 ### Requirement: Volumen principal
-La app de Mac SHALL tener un volumen principal, del 0 al 100 %, que sube o baja a la vez las pistas, los clics y el instrumento del usuario. La primera vez SHALL estar al 100 %. Se ve en las dos pantallas con el mismo valor.
+La app de Mac SHALL tener un volumen principal, del 0 al 100 %, que sube o baja a la vez las pistas, los clics y el instrumento del usuario. La primera vez SHALL estar al 100 %. Está en las dos pantallas con el mismo valor: en la preparación, dentro del panel Sonido.
 
 #### Scenario: A cero y de vuelta
 - **GIVEN** la canción, el metrónomo y la guitarra sonando, con el bajo al 30 %, el metrónomo al 50 % y el instrumento al 80 %
