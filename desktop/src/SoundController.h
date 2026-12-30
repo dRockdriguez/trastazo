@@ -4,6 +4,7 @@
 #include "DeviceSession.h"
 #include "Hardware.h"
 #include "Measurements.h"
+#include "NoteChecker.h"
 #include "PluginSession.h"
 #include "SettingsStore.h"
 #include "SoundProtocol.h"
@@ -21,6 +22,8 @@ public:
         MicrophonePermission& permission;
         SettingsStore& settings;
         AudioEngine& engine;
+        /** El que recibe la entrada del motor. Tiene que durar más que el controlador. */
+        NoteChecker& notes;
         /** Hora en segundos, desde cualquier origen. */
         std::function<double()> secondsNow;
     };
@@ -33,6 +36,7 @@ public:
     std::function<void (const SoundState&)> onState;
     std::function<void (float peak)> onInputLevel;
     std::function<void (const AudioClockState&)> onAudioClock;
+    std::function<void (const NoteMarks&)> onNoteMarks;
 
     /** Abre lo que se guardó la última vez. */
     void start();
@@ -64,9 +68,11 @@ private:
     bool apply (const SetTrackVolume&);
     bool apply (const SetTrackEnabled&);
     bool apply (const SetNoteSpacing&);
+    bool apply (const SetCheckedNotes&);
 
     void useChosenDevices();
     void setGuitarOn (bool);
+    void forgetCheckedNotes();
     /** `setting` es uno de los volúmenes de los ajustes, de 0 a 100. */
     void changeVolume (int& setting, int newVolume);
     void applyVolumes();
@@ -75,6 +81,7 @@ private:
 
     SettingsStore& store;
     AudioEngine& engine;
+    NoteChecker& notes;
     const std::function<double()> secondsNow;
 
     Settings settings;

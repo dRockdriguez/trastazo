@@ -75,6 +75,16 @@ export interface AudioClock {
   running: boolean;
 }
 
+/** Las notas de un instante de la pista que se comprueban juntas: su segundo y sus alturas MIDI. */
+export type CheckedNote = [start: number, keys: number[]];
+
+/** Resultados de lo comprobado: el índice de cada grupo en la lista que mandó la página y si se ha acertado. */
+export interface NoteMarks {
+  /** El de las notas a las que responde. */
+  target: number;
+  marks: [index: number, hit: boolean][];
+}
+
 export interface CountIn {
   /** Lo que falta de la cuenta: puede no ser entero. 0 si no hay. */
   beats: number;
@@ -124,7 +134,9 @@ export type SoundCommand =
   | { type: 'setMetronomeOn'; on: boolean }
   | { type: 'setTrackVolume'; track: number; volume: number }
   | { type: 'setTrackEnabled'; track: number; on: boolean }
-  | { type: 'setNoteSpacing'; spacing: number };
+  | { type: 'setNoteSpacing'; spacing: number }
+  /** Con `notes` vacío no se comprueba nada. `strings` son las cuerdas al aire, de grave a aguda. */
+  | { type: 'setCheckedNotes'; target: number; strings: number[]; notes: CheckedNote[] };
 
 /** Mensajes con la app de escritorio. */
 export interface SoundBridge {
@@ -136,6 +148,7 @@ export interface SoundBridge {
   /** El nivel va de 0 a 1. */
   onInputLevel(listener: (peak: number) => void): void;
   onAudioClock(listener: (clock: AudioClock) => void): void;
+  onNoteMarks(listener: (marks: NoteMarks) => void): void;
   send(command: SoundCommand): void;
 }
 
@@ -172,6 +185,9 @@ export function createSoundBridge(target: Window): SoundBridge | null {
     },
     onAudioClock(listener) {
       backend.addEventListener('audioClock', (data) => listener(data as AudioClock));
+    },
+    onNoteMarks(listener) {
+      backend.addEventListener('noteMarks', (data) => listener(data as NoteMarks));
     },
     send,
   };

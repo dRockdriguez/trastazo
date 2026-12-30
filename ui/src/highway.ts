@@ -26,6 +26,8 @@ import {
   stringsInUse,
   FRETS,
   handZone,
+  type VisibleMark,
+  uncovered,
   type VisibleNote,
 } from './scene';
 import { BAR_LINE_ORDER, glowAt, opacityAt } from './fade';
@@ -50,6 +52,8 @@ export interface StringsView {
   notes: VisibleNote[];
   /** Las notas de los próximos `HAND_SECONDS`, se vean o no. De ellas salen los trastes de la mano y la cámara. */
   upcoming: VisibleNote[];
+  /** Los aciertos y fallos que se ven sobre la línea. */
+  marks: VisibleMark[];
   /** Segundos que faltan para cada inicio o final de compás a la vista. */
   barBoundaries: number[];
   /** Cuánto se separan las notas: 1 es el 100 %. */
@@ -94,6 +98,9 @@ const SLOT_LEAD_TIME = 1;
 // Las notas se pintan de lejos a cerca, y en cada una, el frente y el borde y después el número.
 const FACE_ORDER = 0.001;
 const TEXT_ORDER = 0.002;
+/** Los aciertos y fallos van encima de todo lo que llega a la línea. */
+const MARK_ORDER = 1;
+const MARK_SIZE = 0.8;
 
 /** Solo pinta lo que dice la escena: no decide qué notas se ven ni dónde. */
 export function createHighway(container: HTMLElement): Highway {
@@ -151,6 +158,7 @@ export function createHighway(container: HTMLElement): Highway {
   const feet = createPool(() => new Mesh(box), stringStage);
   const texts = createPool(() => new Mesh(plane), stringStage);
   const groups = createPool(() => new LineSegments(edges), stringStage);
+  const marks = createPool(() => new Mesh(plane), stringStage);
 
   const notePools = [heads, faces, borders, noteGlows, slots, tails, feet, texts, groups];
 
@@ -268,8 +276,29 @@ export function createHighway(container: HTMLElement): Highway {
     renderer.render(scene, camera);
   }
 
+  /** Con símbolo y en blanco, porque el verde y el rojo ya son colores de cuerda. */
+  function drawMarks(shown: VisibleMark[], sceneY: (level: number) => number): void {
+    marks.begin();
+    const placed = shown.map(({ hit, level, fret, chord }) => ({
+      hit,
+      x: fret === null ? center : fret - 0.5,
+      // En un acorde va encima del grupo, para no tapar ninguno de sus trastes.
+      y: sceneY(level) + (chord ? STRING_SPACING : 0),
+    }));
+    for (const { hit, x, y } of uncovered(placed, MARK_SIZE)) {
+      const mark = marks.nextItem();
+      mark.material = labelFor(hit ? '✓' : '✗', 1);
+      // Se ve aunque la tape la siguiente nota.
+      mark.material.depthTest = false;
+      mark.renderOrder = MARK_ORDER;
+      mark.position.set(x, y, 0.2);
+      mark.scale.set(MARK_SIZE, MARK_SIZE, 1);
+    }
+    marks.finish();
+  }
+
   function drawStringView(
-    { notes, upcoming, barBoundaries, separation, stringCount, lowOnTop }: StringsView,
+    { notes, upcoming, marks: shownMarks, barBoundaries, separation, stringCount, lowOnTop }: StringsView,
     elapsed: number,
     progress: number,
   ): void {
@@ -288,6 +317,7 @@ export function createHighway(container: HTMLElement): Highway {
       barLine.scale.set(FRETS, 0.02, 0.3);
     }
     barLines.finish();
+    drawMarks(shownMarks, sceneY);
 
     for (const pool of notePools) pool.begin();
     const chords = new Map<number, Bounds>();

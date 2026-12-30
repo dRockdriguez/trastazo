@@ -1,5 +1,7 @@
 #pragma once
 
+#include "NoteJudge.h"
+
 #include <juce_core/juce_core.h>
 
 #include <optional>
@@ -147,14 +149,24 @@ struct SetMetronomeOn { bool on; };
 struct SetTrackVolume { int track; int volume; };
 struct SetTrackEnabled { int track; bool on; };
 struct SetNoteSpacing { int spacing; };
+/** Lo que hay que comprobar al tocar. Sin notas, nada. `strings` son las cuerdas al aire. */
+struct SetCheckedNotes { int target; std::vector<int> strings; std::vector<ExpectedNote> notes; };
 
 using SoundCommand = std::variant<Ready, SetInput, SetOutput, SetGuitarOn, SetVolume, SelectPlugin,
                                   OpenPluginWindow, SetTracksPanelOpen, ReportFrames, LoadSong, SetTransport,
                                   SetMasterVolume, SetMetronomeVolume, SetMetronomeOn, SetTrackVolume,
-                                  SetTrackEnabled, SetNoteSpacing>;
+                                  SetTrackEnabled, SetNoteSpacing, SetCheckedNotes>;
+
+/** Los resultados de las notas que se pidieron con ese `target`. */
+struct NoteMarks
+{
+    int target = 0;
+    std::vector<Verdict> marks;
+};
 
 juce::var toVar (const SoundState& state);
 juce::var toVar (const AudioClockState& clock);
+juce::var toVar (const NoteMarks& marks);
 
 // Sin valor si la orden no se conoce o no está bien formada.
 std::optional<SoundCommand> parseCommand (const juce::var& message);

@@ -267,13 +267,15 @@ void SongPlayer::setTrackEnabled (int track, bool on)
         found->enabled = on;
 }
 
-void SongPlayer::addTo (juce::AudioBuffer<float>& stereo, int numSamples, double blockTime)
+void SongPlayer::addTo (juce::AudioBuffer<float>& stereo, int numSamples, double blockTime, NoteFeed* feed)
 {
     const juce::SpinLock::ScopedTryLockType scoped (lock);
     if (! scoped.isLocked() || current == nullptr || numSamples > maximumBlock)
         return;
 
     output = &stereo;
+    noteFeed = feed;
+    outputTime = blockTime;
     clicks->beginBlock (metronomeVolume, metronomeOn);
     transport.process (blockTime, numSamples, sampleRate, *this);
 
@@ -308,6 +310,10 @@ void SongPlayer::song (int start, int count, double from, double to, double spee
     auto& [tracks, notes, songClicks, sounding, nextNote, nextClick] = *current;
     if (std::exchange (startsRun, false))
         current->moveTo (from - edgeMargin);
+
+    // Lo atrasado (`count` 0) no se espera que se toque.
+    if (noteFeed != nullptr && count > 0)
+        noteFeed->song (outputTime + start / sampleRate, from, to, speed);
 
     // Se cuenta desde el final: lo que llega tarde suena al llegar y lo demás, en su sitio.
     const auto sampleOf = [&] (double second)

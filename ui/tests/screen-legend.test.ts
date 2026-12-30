@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { foldingPanel, isVisible, open, openQuintet, select, startApp, textOf } from './screen-helpers';
+import type { SoundState } from '../src/sound-bridge';
+import {
+  createFakeDesktopApp,
+  foldingPanel,
+  isVisible,
+  open,
+  openQuintet,
+  select,
+  startApp,
+  textOf,
+} from './screen-helpers';
 
 // El módulo real carga Three.js. Aquí solo hace falta la clase del error, la misma para la pantalla y el test.
 const { No3DError } = vi.hoisted(() => ({ No3DError: class No3DError extends Error {} }));
@@ -78,5 +88,29 @@ describe('Leyenda de los símbolos', () => {
     select('Batería');
 
     expect(isVisible(legend())).toBe(false);
+  });
+});
+
+describe('La leyenda explica las marcas', () => {
+  const MARK_ENTRIES = ['Acertada', 'Fallada'];
+  /** La leyenda no depende del estado de la app: la página no llega a recibir ninguno. */
+  const startInDesktopApp = () => startApp(undefined, createFakeDesktopApp({} as SoundState).bridge);
+
+  it.each(['Guitarra solista', 'Bajo'])('Leyenda en la app de escritorio: %s explica ✓ y ✗', async (track) => {
+    startInDesktopApp();
+    await openQuintet();
+    select(track);
+
+    expect(entries()).toEqual([...STRING_ENTRIES, ...MARK_ENTRIES]);
+    const symbols = [...legend().querySelectorAll('li svg')].slice(-2).map(textOf);
+    expect(symbols).toEqual(['✓', '✗']);
+  });
+
+  it('Sin marcas: la de batería no las explica', async () => {
+    startInDesktopApp();
+    await openQuintet();
+    select('Batería');
+
+    expect(entries()).toEqual(DRUM_ENTRIES);
   });
 });

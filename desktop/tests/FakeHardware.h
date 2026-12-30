@@ -2,6 +2,7 @@
 
 #include "AudioEngine.h"
 #include "FakeAudioDevice.h"
+#include "FakeMessages.h"
 #include "FakeSynth.h"
 #include "Hardware.h"
 #include "SettingsStore.h"
@@ -362,13 +363,15 @@ public:
         sent.clear();
         levels.clear();
         clocks.clear();
-        engine = std::make_unique<AudioEngine> ([this] { return audioClock += audioCost; }, synths.factory());
+        marks.clear();
+        engine = std::make_unique<AudioEngine> ([this] { return audioClock += audioCost; }, synths.factory(), &notes);
         devices.engine = engine.get();
         controller = std::make_unique<SoundController> (SoundController::Dependencies {
-            devices, plugins, permission, store, *engine, [this] { return now; } });
+            devices, plugins, permission, store, *engine, notes, [this] { return now; } });
         controller->onState = [this] (const SoundState& state) { sent.push_back (state); };
         controller->onInputLevel = [this] (float peak) { levels.push_back (peak); };
         controller->onAudioClock = [this] (const AudioClockState& clock) { clocks.push_back (clock); };
+        controller->onNoteMarks = [this] (const NoteMarks& found) { marks.push_back (found); };
         controller->start();
         send (Ready {});
     }
@@ -518,6 +521,10 @@ public:
     }
 
     juce::UnitTest& test;
+    // Antes que el motor, que le escribe.
+    Messages messages;
+    NoteChecker notes { messages.post() };
+    std::vector<NoteMarks> marks;
     const juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
                                   .getChildFile ("trastazo-tests-" + juce::Uuid().toString());
     const juce::File settingsFile = folder.getChildFile ("settings.json");

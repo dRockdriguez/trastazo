@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioClock.h"
+#include "NoteFeed.h"
 #include "OutputTap.h"
 #include "SongPlayer.h"
 
@@ -19,9 +20,11 @@ class AudioEngine final : public juce::AudioIODeviceCallback
 public:
     static double systemClock();
 
-    // El reloj da segundos y se llama desde el hilo de audio.
+    // El reloj da segundos y se llama desde el hilo de audio. `noteFeedToUse` recibe la entrada
+    // limpia y la canción para comprobar las notas: tiene que durar más que el motor.
     explicit AudioEngine (std::function<double()> clockToUse = systemClock,
-                          SongPlayer::SynthFactory createSynth = createSilentSynth);
+                          SongPlayer::SynthFactory createSynth = createSilentSynth,
+                          NoteFeed* noteFeedToUse = nullptr);
     ~AudioEngine() override;
 
     void prepare (double newSampleRate, int newMaximumBlock);
@@ -71,6 +74,10 @@ private:
     void copyOutput (const float* const* outputs, int numOutputs, int numSamples, double blockTime);
 
     const std::function<double()> clock;
+    NoteFeed* const noteFeed;
+    // Del aparato abierto: su frecuencia y lo que pasa desde que entra un sonido hasta que se oye.
+    std::atomic<double> inputRate { 0.0 };
+    std::atomic<double> inputDelay { 0.0 };
     AudioClock audioClock;
     std::atomic<bool> listening { false };
     std::atomic<float> volume { 0.5f };

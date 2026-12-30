@@ -8,8 +8,9 @@ namespace trastazo::fakes
 class FakeAudioDevice final : public juce::AudioIODevice
 {
 public:
-    explicit FakeAudioDevice (double rateToUse = 44100.0, int blockToUse = 128, int outputLatencyToUse = 0)
-        : juce::AudioIODevice ("Falsa", "Falsa"), rate (rateToUse), block (blockToUse), outputLatency (outputLatencyToUse)
+    explicit FakeAudioDevice (double rateToUse = 44100.0, int blockToUse = 128, int outputLatencyToUse = 0, int inputLatencyToUse = 0)
+        : juce::AudioIODevice ("Falsa", "Falsa"), rate (rateToUse), block (blockToUse), outputLatency (outputLatencyToUse),
+          inputLatency (inputLatencyToUse)
     {
     }
 
@@ -31,11 +32,12 @@ public:
     juce::BigInteger getActiveOutputChannels() const override { return 3; }
     juce::BigInteger getActiveInputChannels() const override { return 1; }
     int getOutputLatencyInSamples() override { return outputLatency; }
-    int getInputLatencyInSamples() override { return 0; }
+    int getInputLatencyInSamples() override { return inputLatency; }
 
 private:
     const double rate;
     const int block;
     const int outputLatency;
+    const int inputLatency;
 };
 }
