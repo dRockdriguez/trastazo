@@ -6,22 +6,6 @@
   const emitir = (evento, datos) => window.__JUCE__.backend.emitEvent(evento, datos);
 
   let autopista = null;
-  /** Órdenes de dibujo de la autopista desde la última copia. */
-  let dibujos = 0;
-  const pedirContexto = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function (tipo, ...resto) {
-    if (tipo === 'webgl2' && window.conservarDibujo) resto = [{ ...resto[0], preserveDrawingBuffer: true }];
-    const contexto = pedirContexto.call(this, tipo, ...resto);
-    if (tipo === 'webgl2' && contexto) {
-      autopista = this;
-      const dibujar = contexto.drawElements;
-      contexto.drawElements = function (...datos) {
-        dibujos++;
-        dibujar.apply(this, datos);
-      };
-    }
-    return contexto;
-  };
 
   const boton = (texto) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === texto);
   const enMarcha = () => {
@@ -118,8 +102,8 @@
       contexto.drawImage(autopista, 0, 0, 480, 240);
       return leer(contexto);
     };
-    const gl = pedirContexto.call(autopista, 'webgl2');
-    const datos = { dibujos, perdido: gl.isContextLost(), tamano: `${autopista.width}x${autopista.height}` };
+    const gl = autopista.getContext('webgl2');
+    const datos = { perdido: gl.isContextLost(), tamano: `${autopista.width}x${autopista.height}` };
     datos.grafica = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
     const ancho = Math.floor(autopista.width / 2);
     const alto = Math.floor(autopista.height / 2);
@@ -146,7 +130,8 @@
   }
 
   function empezar() {
-    if (!autopista?.isConnected) throw new Error('No hay autopista a la vista');
+    autopista = document.querySelector('.highway canvas');
+    if (!autopista) throw new Error('No hay autopista a la vista');
     const lienzo = document.createElement('canvas');
     lienzo.width = ANCHO;
     lienzo.height = Math.round((ANCHO * autopista.height) / autopista.width / 2) * 2;
@@ -169,7 +154,6 @@
       dibujo.drawImage(autopista, 0, 0, lienzo.width, lienzo.height);
       copiadas++;
       if (copiadas === 60) diagnosticar(lienzo, dibujo);
-      dibujos = 0;
       if (!camara?.videoWidth) return;
       const ancho = lienzo.width * 0.24;
       const alto = (ancho * camara.videoHeight) / camara.videoWidth;
