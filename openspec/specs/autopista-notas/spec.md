@@ -7,7 +7,7 @@ Muestra la pista elegida, de guitarra, bajo o batería, en una autopista en 3D, 
 ## Requirements
 
 ### Requirement: Ver las notas de la pista elegida
-Al elegir una pista de guitarra o bajo, la app SHALL mostrar sus notas en una autopista en 3D, en la que vienen desde el fondo hacia una línea. Funciona con bajos de 4 y 5 cuerdas y guitarras de 6 y 7.
+Al pasar al juego con una pista de guitarra o bajo, la app SHALL mostrar sus notas en una autopista en 3D, en la que vienen desde el fondo hacia una línea. Funciona con bajos de 4 y 5 cuerdas y guitarras de 6 y 7.
 
 #### Scenario: Las notas se acercan a la línea
 - **GIVEN** una guitarra elegida con una nota en el segundo 2,000
@@ -15,7 +15,7 @@ Al elegir una pista de guitarra o bajo, la app SHALL mostrar sus notas en una au
 - **THEN** la nota está más cerca de la línea que antes, sin haber llegado
 
 #### Scenario: Número de cuerdas
-- **WHEN** el usuario elige un bajo de 4 cuerdas, uno de 5, una guitarra de 6 o una de 7
+- **WHEN** el usuario elige un bajo de 4 cuerdas, uno de 5, una guitarra de 6 o una de 7 y pulsa «Tocar»
 - **THEN** la autopista tiene 4, 5, 6 o 7 cuerdas
 - **AND** cada nota aparece en la cuerda que indica la partitura
 - **AND** el resultado se comprueba por separado para los cuatro instrumentos
@@ -164,13 +164,13 @@ La app SHALL permitir decidir si la cuerda más grave va abajo o arriba. Al prin
 - **AND** con la guitarra lo ve otra vez, y la cuerda más grave sigue arriba
 
 ### Requirement: Aviso si no se puede dibujar en 3D
-Si el navegador no puede dibujar en 3D, la app SHALL avisarlo con claridad en el lugar de la autopista.
+Si no se puede dibujar en 3D, la app SHALL avisarlo con claridad en el lugar de la autopista.
 
 #### Scenario: Navegador sin 3D
 - **GIVEN** un navegador que no puede dibujar en 3D
-- **WHEN** el usuario elige una pista de guitarra
-- **THEN** ve un aviso de que la autopista no se puede mostrar en ese navegador
-- **AND** sigue viendo la partitura, sus pistas y los datos de la elegida
+- **WHEN** el usuario elige una pista de guitarra y pulsa «Tocar»
+- **THEN** ve un aviso de que la autopista no se puede mostrar en ese navegador, y sigue viendo el panel de pistas
+- **AND** al volver a la preparación ve la partitura, sus pistas y los datos de la elegida
 
 ### Requirement: Moverse con el minimapa
 Al pulsar un bloque del minimapa, la canción SHALL saltar al principio de ese compás. Al arrastrar, SHALL marcarse para repetir el trozo que va del bloque donde se empieza al bloque donde se suelta, en cualquiera de los dos sentidos. Mover el puntero 5 píxeles o más es arrastrar; menos es pulsar.
@@ -200,7 +200,7 @@ El minimapa SHALL ser un control deslizante accesible que dice en qué compás e
 - **THEN** la canción pasa por los segundos 10,000, 8,000 y 6,000
 
 ### Requirement: Ver los golpes de la pista de batería
-Al elegir una pista de batería, la app SHALL mostrar sus golpes en una autopista con el mismo fondo, las mismas rayas de compás y la misma línea que la de guitarra. Cada golpe SHALL llegar a la línea en el instante que marca la partitura, con un error máximo de 1 ms en el instante calculado. Funciona con los cinco formatos de Guitar Pro.
+Al pasar al juego con una pista de batería, la app SHALL mostrar sus golpes en una autopista con el mismo fondo, las mismas rayas de compás y la misma línea que la de guitarra. Cada golpe SHALL llegar a la línea en el instante que marca la partitura, con un error máximo de 1 ms en el instante calculado. Funciona con los cinco formatos de Guitar Pro.
 
 #### Scenario: Ritmo de charles, caja y bombo
 - **GIVEN** un compás en 4/4 a 120 pulsos por minuto con el charles cerrado en las ocho corcheas, el bombo en las negras 1 y 3 y la caja en la 2 y la 4
@@ -219,7 +219,7 @@ Al elegir una pista de batería, la app SHALL mostrar sus golpes en una autopist
 
 #### Scenario: Los cinco formatos
 - **GIVEN** el mismo ritmo de batería guardado en `.gp3`, `.gp4`, `.gp5`, `.gpx` y `.gp`
-- **WHEN** el usuario abre cada archivo y elige la batería
+- **WHEN** el usuario abre cada archivo, elige la batería y pulsa «Tocar»
 - **THEN** en los cinco ve los mismos golpes, en los mismos carriles y en los mismos instantes
 
 ### Requirement: Carriles de la batería
@@ -264,37 +264,37 @@ La autopista de batería SHALL mostrar brillantes los carriles que se tocan en e
 - **THEN** el carril de la caja brilla y los otros seis se ven casi transparentes
 
 ### Requirement: Aviso de los sonidos que faltan
-Los sonidos de la pista que no son de una batería normal SHALL quedar sin dibujar, y un aviso SHALL decir cuáles son, sin repetirlos. El aviso no tapa ni sustituye la autopista, y se quita al elegir una pista a la que no le falta ninguno.
+Los sonidos de la pista que no son de una batería normal SHALL quedar sin dibujar, y un aviso en el juego SHALL decir cuáles son, sin repetirlos. El aviso no tapa ni sustituye la autopista, y no aparece con una pista a la que no le falta ninguno.
 
 #### Scenario: Cencerro y congas
 - **GIVEN** una batería con caja, dos golpes de cencerro y uno de conga grave
-- **WHEN** el usuario la elige
+- **WHEN** el usuario la elige y pulsa «Tocar»
 - **THEN** ve la autopista solo con los golpes de caja
 - **AND** el aviso nombra una vez el cencerro y una vez la conga grave
 
 #### Scenario: Pista solo de congas
-- **WHEN** el usuario elige una pista que solo tiene congas
+- **WHEN** el usuario elige una pista que solo tiene congas y pulsa «Tocar»
 - **THEN** ve la autopista con sus siete carriles y sin golpes, y el aviso nombra las congas que faltan
 
 #### Scenario: Pista sin sonidos que falten
 - **GIVEN** el aviso a la vista
-- **WHEN** el usuario elige una guitarra o una batería a la que no le falta ningún sonido
-- **THEN** el aviso desaparece
+- **WHEN** el usuario vuelve a la preparación, elige una guitarra o una batería a la que no le falta ningún sonido y pulsa «Tocar»
+- **THEN** el aviso no se ve
 
 ### Requirement: Leyenda de los símbolos
 Debajo de la autopista, la app SHALL mostrar una leyenda que explique con un dibujo y un texto cada símbolo de la pista elegida: una para batería y otra para guitarra y bajo. Al principio está desplegada y se puede plegar.
 
 #### Scenario: Leyenda de batería
-- **WHEN** el usuario elige la batería
+- **WHEN** el usuario pasa al juego con la batería
 - **THEN** la leyenda explica el bombo, la caja y los toms, los platos, las tres formas del charles, la línea donde se golpea y el principio de compás
 
 #### Scenario: Leyenda de guitarra y bajo
-- **WHEN** el usuario elige una guitarra o un bajo
+- **WHEN** el usuario pasa al juego con una guitarra o un bajo
 - **THEN** la leyenda explica el traste, la cuerda al aire, la nota muerta, la estela, el marco de los acordes, el hueco, los trastes de la mano y el principio de compás
 
 #### Scenario: Plegar la leyenda
 - **GIVEN** la leyenda plegada
-- **WHEN** el usuario elige otra pista o abre otro archivo
+- **WHEN** el usuario vuelve a la preparación, elige otra pista o abre otro archivo y pasa al juego
 - **THEN** la leyenda sigue plegada
 
 #### Scenario: Navegador sin 3D
