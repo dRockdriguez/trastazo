@@ -61,7 +61,7 @@ El tiempo tocado de una canción SHALL sumar el tiempo real durante el que está
 
 #### Scenario: Cuenta atrás y repetición
 - **GIVEN** un trozo de 6 segundos y una cuenta atrás de 2 segundos
-- **WHEN** se cuenta, suenan dos vueltas completas con su cuenta y se pausa
+- **WHEN** se cuenta, suenan dos vueltas completas seguidas y se pausa
 - **THEN** el tiempo tocado aumenta 12 s
 
 ### Requirement: Contar las veces tocada

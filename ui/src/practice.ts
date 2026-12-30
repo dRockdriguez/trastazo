@@ -44,14 +44,11 @@ function travelOf(transport: Transport, duration: number, time: number): Travel 
   if (songTime < firstPass) {
     return { seconds: songTime / speed, stretches: [{ from: seconds, to: seconds + songTime }], reachedEnd: false };
   }
-  const length = loop.to - loop.from;
-  const passDuration = durationOf(loop.countIn) + length;
+  // Las demás vueltas empiezan al acabar la anterior, sin cuenta.
   const afterFirst = songTime - firstPass;
-  const fullPasses = Math.floor(afterFirst / passDuration);
-  const lastPass = Math.max((afterFirst % passDuration) - durationOf(loop.countIn), 0);
-  const repeated = fullPasses > 0 ? length : lastPass;
+  const repeated = Math.min(afterFirst, loop.to - loop.from);
   return {
-    seconds: (firstPass + fullPasses * length + lastPass) / speed,
+    seconds: songTime / speed,
     stretches: [
       { from: seconds, to: loop.to },
       { from: loop.from, to: loop.from + repeated },

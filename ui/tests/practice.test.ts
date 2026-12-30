@@ -41,13 +41,11 @@ describe('Contar el tiempo tocado', () => {
     expect(practice.seconds()).toBeCloseTo(30);
   });
 
-  it('Cuenta atrás y repetición: dos vueltas de un trozo de 6 s con cuenta de 2 s son 12 s', () => {
+  it('Cuenta atrás y repetición: una cuenta de 2 s y dos vueltas de un trozo de 6 s son 12 s', () => {
     player.setCountInEnabled(true);
     player.setLoop(0, 6);
     player.play();
-    elapse(2 + 6 + 2 + 6);
-    // La pausa llega durante la cuenta de la tercera vuelta.
-    elapse(1);
+    elapse(2 + 6 + 6);
     player.pause();
 
     expect(practice.seconds()).toBeCloseTo(12);
