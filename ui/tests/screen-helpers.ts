@@ -1,6 +1,6 @@
 import { expect, vi } from 'vitest';
 import type { DrumsView, Highway, StringsView, View } from '../src/highway';
-import type { VideoEnvironment } from '../src/playback-panel';
+import type { LibraryEnvironment, VideoEnvironment } from '../src/playback-panel';
 import { createScreen } from '../src/screen';
 import type { SoundBridge, SoundCommand, SoundState } from '../src/sound-bridge';
 import { isVisible } from './fake-dialog';
@@ -65,11 +65,13 @@ export function startAppInBrowser(): void {
 /**
  * `sound` es el puente con la app de escritorio. Sin él, la página está en el navegador.
  * `video`, lo que hace falta para grabar, que en el navegador tampoco está.
+ * `library`, lo que hace falta para la biblioteca. Sin ella, la primera pantalla es la preparación.
  */
 export function startApp(
   createHighway: (container: HTMLElement) => Highway = createFakeHighway,
   sound: SoundBridge | null = null,
   video: VideoEnvironment | null = null,
+  library: LibraryEnvironment | null = null,
 ): void {
   prepareRoot();
   createScreen(root, {
@@ -80,6 +82,7 @@ export function startApp(
     createHighway,
     sound,
     video,
+    library,
   });
 }
 

@@ -1,6 +1,7 @@
 import { createDrumScene } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
 import { createButton, createPercentageSlider, createToggle, type PercentageSlider } from './elements';
+import type { LibraryBridge } from './library-bridge';
 import { createScene, visibleBoundaries } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
@@ -28,6 +29,15 @@ export interface Environment {
   sound: SoundBridge | null;
   /** null en el navegador. */
   video: VideoEnvironment | null;
+  /** null en el navegador, donde la primera pantalla es la preparación. */
+  library: LibraryEnvironment | null;
+}
+
+/** Lo que hace falta para la biblioteca. */
+export interface LibraryEnvironment {
+  bridge: LibraryBridge;
+  /** Llama a `tick` cada segundo, también sin fotogramas. */
+  onEverySecond(tick: () => void): void;
 }
 
 /** Lo que hace falta para grabar vídeo. */

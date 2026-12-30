@@ -1,6 +1,7 @@
 import { createButton, createPercentageSlider } from './elements';
 import { createFrameReport } from './frame-report';
 import { createHighway } from './highway';
+import { createLibrary } from './library';
 import { createPlaybackPanel, type Environment } from './playback-panel';
 import { createPreparation } from './preparation';
 import { createRecording } from './recording';
@@ -37,6 +38,8 @@ const browserEnvironment: Environment = {
     canRecord: () => Boolean(navigator.mediaDevices) && canRecord(),
     prepare: () => prepare(),
   },
+  // Se conecta cuando se pueda abrir una canción desde la biblioteca.
+  library: null,
 };
 
 interface OpenScore {
@@ -45,7 +48,7 @@ interface OpenScore {
   selection: TrackSelection;
 }
 
-/** Las dos pantallas, preparación y juego, y el paso de una a otra. */
+/** Las pantallas (biblioteca, solo en la app, preparación y juego) y el paso de una a otra. */
 export function createScreen(root: HTMLElement, environment: Environment = browserEnvironment): void {
   const { sound: bridge, video } = environment;
   let current: OpenScore | null = null;
@@ -114,7 +117,10 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
 
   if (recording) preparation.prepend(recording.preparationNotice);
 
-  const stages = [preparation, game];
+  const library = environment.library && createLibrary(environment.library.bridge);
+  if (library) preparation.hidden = true;
+
+  const stages = [...(library ? [library] : []), preparation, game];
   // Para que puedan recibir el foco al mostrarlas, sin entrar en el orden del tabulador.
   for (const stage of stages) stage.tabIndex = -1;
   root.replaceChildren(...stages, ...(recording ? [recording.closingNotice, recording.recordedVideo] : []));
