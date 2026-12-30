@@ -53,14 +53,6 @@ describe('Leyenda de los símbolos', () => {
     expect(entries()).toEqual(STRING_ENTRIES);
   });
 
-  it('Leyenda de guitarra y bajo: el hueco se dibuja con su número', async () => {
-    await openQuintet();
-    select('Bajo');
-
-    const slot = [...legend().querySelectorAll('li')].find((entry) => textOf(entry).includes('Hueco'));
-    expect(slot?.querySelector('svg text')?.textContent).toBe('5');
-  });
-
   it('Plegar la leyenda: sigue plegada al cambiar de pista y de archivo', async () => {
     await openQuintet();
     select('Batería');

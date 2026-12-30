@@ -7,7 +7,7 @@ export const VISIBLE_SECONDS = 3;
 const MAX_DURATION_WITHOUT_TAIL = 0.3 + 1e-6;
 
 export interface VisibleNote {
-  /** Segundos hasta la línea: 0 es la línea, y es negativo mientras pasa la estela. */
+  /** Segundos hasta la línea: 0 es la línea, y es negativo mientras suena. */
   timeLeft: number;
   /** Segundos de estela que quedan por pasar, o 0 si la nota no lleva. */
   tail: number;
@@ -33,11 +33,12 @@ export interface HighwayScene {
 export function createScene(events: NoteEvent[], stringCount: number): HighwayScene {
   let latestEnd = -Infinity;
   const notes = events.map(({ start, duration, string, fret, dead }) => {
-    const end = duration > MAX_DURATION_WITHOUT_TAIL ? start + duration : start;
+    const end = start + duration;
     latestEnd = Math.max(latestEnd, end);
     return {
       start,
       end,
+      hasTail: duration > MAX_DURATION_WITHOUT_TAIL,
       /** El fin más tardío hasta esta nota. Nunca baja, así que permite buscar aunque haya notas largas. */
       latestEnd,
       string,
@@ -59,12 +60,12 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
     at(seconds, lowOnTop) {
       const visibleNotes: VisibleNote[] = [];
       for (let i = firstIndexWhere(notes, (note) => note.latestEnd >= seconds); i < notes.length; i++) {
-        const { start, end, string, color, fret, text, open, group } = notes[i]!;
+        const { start, end, hasTail, string, color, fret, text, open, group } = notes[i]!;
         if (start > seconds + VISIBLE_SECONDS) break;
         if (end < seconds) continue;
         visibleNotes.push({
           timeLeft: start - seconds,
-          tail: end - Math.max(start, seconds),
+          tail: hasTail ? end - Math.max(start, seconds) : 0,
           string,
           level: stringLevel(string, stringCount, lowOnTop),
           color,
@@ -90,47 +91,6 @@ export const LEAD_TIME = 1.5;
 /** Las cuerdas que suenan o que se tocan enseguida. */
 export function stringsInUse(notes: VisibleNote[]): Set<number> {
   return new Set(notes.filter(({ timeLeft }) => timeLeft <= LEAD_TIME).map(({ string }) => string));
-}
-
-/** Con cuánta antelación se marca en la cuerda el hueco donde caerá una nota. */
-const SLOT_LEAD_TIME = 1;
-/** Desde aquí la nota ya se ve encima de su hueco. */
-const SLOT_OVERLAP_TIME = 0.1;
-/** Al saltar a un compás, el redondeo puede dejar la nota un pelo antes de la línea. */
-const hasArrived = (timeLeft: number) => timeLeft <= 1e-6;
-
-/** El sitio de la cuerda donde va a caer una nota. */
-export interface Slot {
-  string: number;
-  level: number;
-  color: string;
-  fret: number;
-  text: string;
-  /** De 0 a 1: crece según se acerca la nota. */
-  intensity: number;
-}
-
-/**
- * Los huecos que se ven. Si van a caer varias notas en el mismo sitio, manda la primera.
- * Donde aún suena una nota no hay hueco: ya está ella, con su número.
- */
-export function slotsIn(notes: VisibleNote[]): Slot[] {
-  const slots = new Map<string, Slot>();
-  const placeOf = ({ string, fret }: VisibleNote) => `${string} ${fret}`;
-  const taken = new Set(notes.filter(({ timeLeft }) => hasArrived(timeLeft)).map(placeOf));
-  for (const note of notes) {
-    const { timeLeft, string, level, color, fret, text, open } = note;
-    if (open || hasArrived(timeLeft) || timeLeft >= SLOT_LEAD_TIME) continue;
-    const place = placeOf(note);
-    if (taken.has(place) || slots.has(place)) continue;
-    slots.set(place, { string, level, color, fret, text, intensity: 1 - timeLeft / SLOT_LEAD_TIME });
-  }
-  return [...slots.values()];
-}
-
-/** Mientras cae en su hueco, la nota no pinta su número: ya lo lleva el hueco, y se vería doble. */
-export function showsOwnText({ timeLeft, open }: VisibleNote): boolean {
-  return open || hasArrived(timeLeft) || timeLeft >= SLOT_OVERLAP_TIME;
 }
 
 /** Los trastes de una guitarra. */

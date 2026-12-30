@@ -75,36 +75,18 @@ Cada cuerda SHALL tener un color distinto del de las demás, y cada nota SHALL l
 - **WHEN** pasa una nota muerta, que Guitar Pro escribe con una X
 - **THEN** muestra una X en lugar del número de traste
 
-### Requirement: Hueco de la próxima nota
-Durante el segundo anterior a cada nota pisada, la autopista SHALL marcar en su cuerda el hueco donde caerá, con el número del traste o una X si es una nota muerta. El hueco y su número SHALL ganar intensidad según se acerca la nota. Las notas al aire no tienen hueco.
+### Requirement: Número de lo que toca ahora
+Sobre las cuerdas SHALL verse solo el número de las notas que se tocan en ese momento. Cada nota SHALL quedarse en su cuerda, con su número, mientras suena, dure lo que dure. El hueco que avisa de dónde caerá la próxima nota SHALL ir sin número.
 
 #### Scenario: Nota corta y nota larga
-- **WHEN** faltan 0,5 segundos para una nota en el traste 7, dure lo que dure
-- **THEN** su cuerda muestra un hueco en el traste 7 con un 7
+- **GIVEN** una nota de 0,25 segundos o de 1 segundo en el traste 7
+- **WHEN** llega a su cuerda
+- **THEN** se queda en ella con un 7 mientras suena, y después desaparece
 
-#### Scenario: Huecos de un acorde
-- **WHEN** faltan 0,5 segundos para un acorde con el traste 3 en una cuerda y el 5 en otra
-- **THEN** cada cuerda muestra su hueco, uno con un 3 y el otro con un 5
-
-#### Scenario: Hueco de una nota muerta
-- **WHEN** faltan 0,5 segundos para una nota muerta pisada
-- **THEN** su hueco muestra una X
-
-#### Scenario: Notas seguidas en el mismo sitio
-- **WHEN** van a caer dos notas en la misma cuerda y el mismo traste en menos de un segundo
-- **THEN** se ve un solo hueco, con el texto de la primera
-
-#### Scenario: Cuerda al aire que aún suena
-- **WHEN** suena una nota al aire y faltan 0,5 segundos para una nota pisada en la misma cuerda
-- **THEN** el hueco y su número se ven por delante de la cuerda que suena
-
-#### Scenario: Nota que aún suena en el mismo sitio
-- **WHEN** suena una nota larga y la siguiente va en la misma cuerda y el mismo traste
-- **THEN** no hay hueco mientras suena la primera, que ya muestra su número
-
-#### Scenario: La nota cae en su hueco
-- **WHEN** la nota se superpone a su hueco
-- **THEN** se lee un solo número
+#### Scenario: Acorde que viene detrás
+- **WHEN** suena un acorde y falta medio segundo para el siguiente
+- **THEN** sobre las cuerdas se ven los números del que suena
+- **AND** los huecos del siguiente están vacíos
 
 ### Requirement: Estela de las notas largas
 Las notas largas SHALL dejar una estela que dure lo mismo que la nota. Una nota ligada a la anterior alarga la estela y no aparece como nota nueva.
