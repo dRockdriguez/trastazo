@@ -15,7 +15,8 @@ import {
 import { LANES, lanesInUse, type HitShape, type VisibleHit } from './drum-scene';
 import { BAR_LINE_ORDER, FLOOR_ORDER, opacityAt } from './fade';
 import { createPool } from './pool';
-import { VISIBLE_SECONDS } from './scene';
+import type { DrumsView } from './highway';
+import { distanceTo, ROAD_LENGTH, visibleSeconds } from './spacing';
 import { createCanvas, createGlow, createLabel, createTexture } from './stage';
 
 const LANE_WIDTH = 1.3;
@@ -27,15 +28,14 @@ const WHITE = new Color(0xffffff);
 export interface DrumStage {
   object: Group;
   /** `progress` va de 0 a 1: cuánto se acercan las luces a su destino en este fotograma. */
-  draw(hits: VisibleHit[], barBoundaries: number[], progress: number): void;
+  draw(view: DrumsView, progress: number): void;
   placeCamera(camera: PerspectiveCamera): void;
   destroy(): void;
 }
 
 /** La carretera de la batería: siete carriles y los golpes que se acercan tumbados sobre ella. */
-export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture): DrumStage {
+export function createDrumStage(noteGlow: CanvasTexture): DrumStage {
   const object = new Group();
-  const length = VISIBLE_SECONDS * unitsPerSecond;
   const box = new BoxGeometry(1, 1, 1);
   const plane = new PlaneGeometry(1, 1);
   const disc = new CylinderGeometry(0.5, 0.5, 0.14, 32);
@@ -47,8 +47,8 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
     const floor = new Mesh(plane, new MeshBasicMaterial({ color, transparent: true, depthWrite: false }));
     floor.renderOrder = FLOOR_ORDER;
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(x, -0.02, -length / 2);
-    floor.scale.set(LANE_WIDTH, length, 1);
+    floor.position.set(x, -0.02, -ROAD_LENGTH / 2);
+    floor.scale.set(LANE_WIDTH, ROAD_LENGTH, 1);
 
     const isCymbal = piece === 'hiHat' || piece === 'crash' || piece === 'ride';
     const target = new Mesh(
@@ -72,8 +72,8 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
   for (let divider = 0; divider <= LANES.length; divider++) {
     const line = new Mesh(box, dividerMaterial);
     line.renderOrder = FLOOR_ORDER;
-    line.position.set(divider * LANE_WIDTH - ROAD_WIDTH / 2, 0, -length / 2);
-    line.scale.set(0.035, 0.01, length);
+    line.position.set(divider * LANE_WIDTH - ROAD_WIDTH / 2, 0, -ROAD_LENGTH / 2);
+    line.scale.set(0.035, 0.01, ROAD_LENGTH);
     object.add(line);
   }
   const strikeLine = new Mesh(box, new MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.8, fog: false }));
@@ -111,14 +111,15 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
     });
   }
 
-  function drawHit({ timeLeft, lane, color, shape }: VisibleHit): void {
+  function drawHit({ timeLeft, lane, color, shape }: VisibleHit, separation: number): void {
+    const visible = visibleSeconds(separation);
     const x = lane === null ? 0 : laneX(lane);
-    const z = -Math.max(timeLeft, 0) * unitsPerSecond;
-    const proximity = 1 - Math.max(timeLeft, 0) / VISIBLE_SECONDS;
+    const z = -distanceTo(Math.max(timeLeft, 0), separation);
+    const proximity = 1 - Math.max(timeLeft, 0) / visible;
 
     const body = poolFor[shape].nextItem();
     body.material.color.set(color);
-    body.material.opacity = opacityAt(timeLeft);
+    body.material.opacity = opacityAt(timeLeft, visible);
     body.renderOrder = z;
     // El bombo va por debajo, para que se vean los golpes que caen a la vez.
     body.position.set(x, shape === 'bar' ? 0.05 : 0.17, z);
@@ -133,7 +134,7 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
 
     if (shape === 'pedal') {
       const mark = pedalMarks.nextItem();
-      mark.material.opacity = opacityAt(timeLeft);
+      mark.material.opacity = opacityAt(timeLeft, visible);
       mark.renderOrder = z + 0.001;
       mark.rotation.x = -Math.PI / 2;
       mark.position.set(x, 0.26, z);
@@ -143,18 +144,18 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
 
   return {
     object,
-    draw(hits, barBoundaries, progress) {
+    draw({ hits, barBoundaries, separation }, progress) {
       lightLanes(hits, progress);
       barLines.begin();
       for (const timeLeft of barBoundaries) {
         const barLine = barLines.nextItem();
         barLine.renderOrder = BAR_LINE_ORDER;
-        barLine.position.set(0, 0.01, -timeLeft * unitsPerSecond);
+        barLine.position.set(0, 0.01, -distanceTo(timeLeft, separation));
         barLine.scale.set(ROAD_WIDTH, 0.02, 0.3);
       }
       barLines.finish();
       for (const pool of hitPools) pool.begin();
-      hits.forEach(drawHit);
+      for (const hit of hits) drawHit(hit, separation);
       for (const pool of hitPools) pool.finish();
     },
     placeCamera(camera) {

@@ -8,6 +8,7 @@ import { createLegend } from './legend';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
 import type { SoundBridge, SoundCommand } from './sound-bridge';
+import { HAND_SECONDS, visibleSeconds } from './spacing';
 
 /** Lo que la pantalla necesita del navegador. Los tests ponen el suyo. */
 export interface Environment {
@@ -112,6 +113,8 @@ export function createPlaybackPanel(
   element.append(minimap.element, view, missingSoundsNotice, controls);
 
   let lowOnTop = false;
+  /** Cuánto se separan las notas en la autopista: 1 es el 100 %. */
+  const separation = 1.5;
   let countInEnabled = true;
   let song: Song | null = null;
   let viewAt: ViewAt | null = null;
@@ -181,20 +184,28 @@ export function createPlaybackPanel(
       const scene = createDrumScene(events);
       return (seconds) => ({
         kind: 'drums',
-        hits: scene.at(seconds),
-        barBoundaries: visibleBoundaries(barBoundaries, seconds),
+        hits: scene.at(seconds, visibleSeconds(separation)),
+        barBoundaries: visibleBoundaries(barBoundaries, seconds, visibleSeconds(separation)),
+        separation,
       });
     }
     const events = timeline.events(trackIndex);
     minimap.show(barBoundaries, events);
     const scene = createScene(events, strings.length);
-    return (seconds) => ({
-      kind: 'strings',
-      notes: scene.at(seconds, lowOnTop),
-      barBoundaries: visibleBoundaries(barBoundaries, seconds),
-      stringCount: strings.length,
-      lowOnTop,
-    });
+    return (seconds) => {
+      const visible = visibleSeconds(separation);
+      const notes = scene.at(seconds, lowOnTop, Math.max(visible, HAND_SECONDS));
+      const within = (limit: number) => notes.filter(({ timeLeft }) => timeLeft <= limit);
+      return {
+        kind: 'strings',
+        notes: within(visible),
+        upcoming: within(HAND_SECONDS),
+        barBoundaries: visibleBoundaries(barBoundaries, seconds, visible),
+        separation,
+        stringCount: strings.length,
+        lowOnTop,
+      };
+    };
   }
 
   /** Pone el aviso en lugar de la autopista o, sin texto, deja la autopista a la vista. */

@@ -208,7 +208,7 @@ describe('4.4 Velocidad', () => {
     expect(state()).toEqual(at(4, true));
   });
 
-  it('Notas a la vista: al 50 % se ven las de los 3 segundos de canción siguientes', async () => {
+  it('Notas a la vista: al 50 % se ven las de los 2,667 segundos de canción siguientes', async () => {
     await openRepeats();
     select('Guitarra');
     disableCountIn();
@@ -217,9 +217,9 @@ describe('4.4 Velocidad', () => {
     elapse(2.25);
     expect(state()).toEqual(at(1.125, true));
 
-    // Hay una nota cada medio segundo: se ve la del 4,000 y todavía no la del 4,500.
+    // Hay una nota cada medio segundo: se ve la del 3,500 y todavía no la del 4,000.
     const last = Math.max(...view().notes.map(({ timeLeft }) => timeLeft));
-    expect(last).toBeCloseTo(2.875, 3);
+    expect(last).toBeCloseTo(2.375, 3);
   });
 
   it('Otra pista y otro archivo: la velocidad sigue al 70 % en los dos casos', async () => {

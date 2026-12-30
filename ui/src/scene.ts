@@ -1,8 +1,5 @@
 import type { NoteEvent } from './timeline';
 
-/** Con cuánta antelación aparece una nota al fondo de la autopista. */
-export const VISIBLE_SECONDS = 3;
-
 /** Las notas que duran más de 0,3 segundos llevan estela. El margen absorbe los errores de redondeo. */
 const MAX_DURATION_WITHOUT_TAIL = 0.3 + 1e-6;
 
@@ -28,8 +25,8 @@ export interface VisibleNote {
 }
 
 export interface HighwayScene {
-  /** Notas que se ven en ese segundo de la canción. */
-  at(seconds: number, lowOnTop: boolean): VisibleNote[];
+  /** Notas que suenan en ese segundo de la canción o que llegan en los `visibleSeconds` siguientes. */
+  at(seconds: number, lowOnTop: boolean, visibleSeconds: number): VisibleNote[];
 }
 
 /** Los eventos van ordenados por su inicio. */
@@ -60,11 +57,11 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
   });
 
   return {
-    at(seconds, lowOnTop) {
+    at(seconds, lowOnTop, visibleSeconds) {
       const visibleNotes: VisibleNote[] = [];
       for (let i = firstIndexWhere(notes, (note) => note.latestEnd >= seconds); i < notes.length; i++) {
         const { start, end, hasTail, string, color, fret, text, open, group } = notes[i]!;
-        if (start > seconds + VISIBLE_SECONDS) break;
+        if (start > seconds + visibleSeconds) break;
         // La que acaba justo cuando empieza otra ya no se ve: solo cuenta lo que toca ahora.
         if (start < seconds && end <= seconds + TIME_MARGIN) continue;
         visibleNotes.push({
@@ -85,8 +82,8 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
 }
 
 /** Los segundos que faltan para cada límite de compás a la vista. */
-export function visibleBoundaries(boundaries: number[], seconds: number): number[] {
-  return boundaries.map((limit) => limit - seconds).filter((timeLeft) => timeLeft >= 0 && timeLeft <= VISIBLE_SECONDS);
+export function visibleBoundaries(boundaries: number[], seconds: number, visibleSeconds: number): number[] {
+  return boundaries.map((limit) => limit - seconds).filter((timeLeft) => timeLeft >= 0 && timeLeft <= visibleSeconds);
 }
 
 /** Con cuánta antelación se enciende una cuerda, o un carril de la batería, antes de tocarlos. */

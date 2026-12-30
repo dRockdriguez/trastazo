@@ -6,8 +6,8 @@ Solo el grupo 7 exige que David pruebe con el instrumento.
 
 ## 1. Separación y antelación
 
-- [ ] 1.1 Separación en guitarra, bajo, batería, estelas y rayas (criterios 1, 2 y 3): al 200 %, el doble de distancia que al 100 %, y al 100 %, 15 unidades por segundo; en la línea en su instante, con 1 ms de error máximo, al 100, 150 y 200 %; notas, golpes y rayas aparecen 4, 2,667 y 2 s antes. `highway.ts` y `drum-stage.ts` usan las funciones probadas, y el suelo y la niebla llegan a las 60 unidades. Hasta la 3.1, la separación es fija, al 150 %.
-- [ ] 1.2 Luces a la antelación de ahora con las tres separaciones (criterio 11): cuerdas y carriles, 1,5 s; huecos, 1 s; zona de la mano y cámara, con las notas de los próximos 3 s, aunque se vean 2 o 4.
+- [x] 1.1 Separación en guitarra, bajo, batería, estelas y rayas (criterios 1, 2 y 3): al 200 %, el doble de distancia que al 100 %, y al 100 %, 15 unidades por segundo; en la línea en su instante, con 1 ms de error máximo, al 100, 150 y 200 %; notas, golpes y rayas aparecen 4, 2,667 y 2 s antes. `highway.ts` y `drum-stage.ts` usan las funciones probadas, y el suelo y la niebla llegan a las 60 unidades. Hasta la 3.1, la separación es fija, al 150 %.
+- [x] 1.2 Luces a la antelación de ahora con las tres separaciones (criterio 11): cuerdas y carriles, 1,5 s; huecos, 1 s; zona de la mano y cámara, con las notas de los próximos 3 s, aunque se vean 2 o 4.
 
 ## 2. Siguiente nota y su intensidad
 

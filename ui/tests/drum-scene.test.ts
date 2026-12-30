@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDrumScene, KICK_COLOR, LANES, lanesInUse, type VisibleHit } from '../src/drum-scene';
 import type { DrumPiece, HiHatStroke } from '../src/drums';
-import { VISIBLE_SECONDS } from '../src/scene';
 import type { DrumEvent } from '../src/timeline';
 
 /** Un golpe; el charles va cerrado, salvo lo que diga el test. Tiempos en segundos. */
@@ -11,7 +10,8 @@ const hit = (start: number, piece: DrumPiece, hiHatStroke: HiHatStroke = 'closed
   hiHatStroke: piece === 'hiHat' ? hiHatStroke : null,
 });
 
-const view = (events: DrumEvent[], seconds: number) => createDrumScene(events).at(seconds);
+/** Los golpes que se ven, con 3 segundos de antelación. */
+const view = (events: DrumEvent[], seconds: number) => createDrumScene(events).at(seconds, 3);
 
 /** Cómo se ve un golpe suelto al llegar a la línea. */
 const onLine = (piece: DrumPiece, hiHatStroke?: HiHatStroke): VisibleHit => {
@@ -99,14 +99,6 @@ describe('Los golpes se acercan a la línea', () => {
   it('sigue en la línea en su instante aunque el redondeo lo deje un pelo por detrás', () => {
     // 0,1 + 0,2 da 0,30000000000000004.
     expect(view([hit(0.3, 'snare')], 0.1 + 0.2).map(({ timeLeft }) => timeLeft)).toEqual([near(0)]);
-  });
-
-  it('solo se ve cuando le faltan 3 segundos o menos', () => {
-    const events = [hit(13, 'snare')];
-
-    expect(VISIBLE_SECONDS).toBe(3);
-    expect(view(events, 9.99)).toEqual([]);
-    expect(view(events, 10.01)).toHaveLength(1);
   });
 
   it.each([
