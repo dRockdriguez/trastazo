@@ -272,7 +272,31 @@ import { registerAacEncoder } from '@mediabunny/aac-encoder';
     setInterval(() => boton('Reproducir')?.click(), 300);
   }
 
+  /** ¿Deja la ventana web ver el vídeo servido por la app, y saltar por él? */
+  async function ver(url) {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.src = url;
+    document.body.append(video);
+    const pasa = (nombre) =>
+      new Promise((bien, mal) => {
+        video.addEventListener(nombre, bien, { once: true });
+        video.addEventListener('error', () => mal(new Error(`${video.error?.code} ${video.error?.message}`)), { once: true });
+        setTimeout(() => mal(new Error(`sin ${nombre}, red ${video.networkState}, listo ${video.readyState}`)), 15000);
+      });
+    await pasa('loadeddata');
+    const salto = pasa('seeked');
+    video.currentTime = video.duration - 1;
+    await salto;
+    return `se ve desde ${location.origin}, ${video.videoWidth}x${video.videoHeight}, ${video.duration.toFixed(1)} s, salta a ${video.currentTime.toFixed(1)}`;
+  }
+
   window.prueba = {
+    ver: (url) =>
+      void ver(url).then(
+        (texto) => emitir('visto', { texto }),
+        (error) => emitir('visto', { texto: `NO SE VE: ${error}` }),
+      ),
     encenderCamara(simular) {
       encenderCamara(simular).then(
         (descripcion) => emitir('camara', { descripcion }),

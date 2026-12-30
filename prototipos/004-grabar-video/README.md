@@ -45,4 +45,25 @@ Una vez en el Mac y otra en el PC con Windows.
 
 ## Resultado
 
-Pendiente de la prueba de David.
+**En Mac cumple, con la guitarra apagada. En Windows queda pendiente**, porque David no tiene ahora un PC (30 de diciembre de 2026).
+
+Equipo: MacBook Pro con M1 Pro, macOS 27.2.1, altavoces del portátil y cámara a 1280x720 y 30 imágenes por segundo.
+
+| Medida | Límite | Sin grabar (60 s) | Grabando (300 s) |
+| --- | --- | --- | --- |
+| Imágenes por segundo | ≥ 59 | 118,8 | 117,4 |
+| Imágenes de más de 25 ms | ≤ 1 % | 0,03 % | 0,10 % |
+| Cortes de audio | 0 | 0 | 0 |
+| Imágenes por segundo en el vídeo | ≥ 55 | | 58,4 |
+
+El vídeo salió a 1920x914 y ocupó 360,9 MB. David lo vio «perfecto». No se midió con ToneGrid ni con su interfaz: esa medida se hace con la app de verdad y es un criterio de la issue.
+
+En la máquina virtual con Windows de David no cumplió, pero ya iba a 11,4 imágenes por segundo sin grabar, así que no cuenta.
+
+## Decisión
+
+Seguir: la página graba y el motor le pasa el sonido.
+
+## Para la spec
+
+1920 píxeles de lado mayor, hasta 60 imágenes por segundo y 10 Mbit/s en H.264.

@@ -8,7 +8,7 @@ David prueba en la 1.1, la 4.3 y la 4.4.
 
 ## 1. Antes de empezar
 
-- [ ] 1.1 **Prueba de David, con el instrumento:** el prototipo 004 en su Mac, 5 minutos con ToneGrid: 59 imágenes por segundo o más, 1 % o menos de más de 25 ms, 0 cortes y 55 o más dentro del vídeo. Se cierra su `README.md` con el resultado, la decisión y Windows como pendiente. Si no cumple, se para y se pregunta a David. Los grupos 2 y 3 pueden avanzar mientras tanto, pero no se fusiona sin esta medida.
+- [x] 1.1 **Prueba de David en su Mac:** el prototipo 004 cumple durante 5 minutos: 117,4 imágenes por segundo, 0,10 % de más de 25 ms, 0 cortes y 58,4 dentro del vídeo. Fue con la guitarra apagada, así que la medida con ToneGrid queda en la 4.3, y la de Windows, en la 4.4.
 - [x] 1.2 Mensajes del vídeo: los ejemplos `video-commands.json` y `video-events.json` los entienden `VideoProtocol` y `video-bridge.ts`; uno mal formado o desconocido se ignora; sin la app no hay puente; al cargarse, la página manda `reset`.
 
 ## 2. Página

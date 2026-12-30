@@ -9,6 +9,7 @@
 #include "SoundBank.h"
 #include "SoundController.h"
 #include "SoundData.h"
+#include "VideoServer.h"
 
 #include <juce_gui_extra/juce_gui_extra.h>
 
@@ -103,6 +104,11 @@ public:
                    .withEventListener ("grabacionEmpezada", [this] (const var& v) { grabacionEmpezada (v); })
                    .withEventListener ("grabacionFallida", [this] (const var& v) { fallar (v["error"].toString()); })
                    .withEventListener ("trozo", [this] (const var& v) { guardarTrozo ((int64) v["posicion"], v["datos"].toString()); })
+                   .withEventListener ("visto", [this] (const var& v)
+                   {
+                       servidor.stop();
+                       acabar (resultado + "\nVer:        " + v["texto"].toString(), 0);
+                   })
                    .withEventListener ("grabacionTerminada", [this] (const var& v) { terminada (v["codificadas"], v["detalle"].toString()); }))
     {
         control.onState = [this] (const SoundState& s) { web.emitEventIfBrowserIsVisible ("soundState", toVar (s)); };
@@ -318,7 +324,12 @@ private:
         l.add ("Interfaz:   " + (estado.output.selected ? estado.output.selected->name : String ("ninguna")) + ", plugin "
                + estado.plugin.selected.value_or ("ninguno"));
         l.add ("Sistema:    " + SystemStats::getOperatingSystemName() + ", " + SystemStats::getCpuModel() + (sinLimite ? "" : u (", con el límite de imágenes")));
-        acabar (l.joinIntoString ("\n"), 0);
+        resultado = l.joinIntoString ("\n");
+        const auto direccion = solo ? servidor.serve (carpeta.getChildFile ("video.mp4")) : std::nullopt;
+        if (direccion.has_value())
+            web.evaluateJavascript ("window.prueba.ver('" + *direccion + "'); 0;");
+        else
+            acabar (resultado, 0);
     }
 
     void fallar (const String& motivo)
@@ -364,6 +375,7 @@ private:
     String camara, formato, copia, resultado;
     File carpeta;
     std::unique_ptr<FileOutputStream> video;
+    VideoServer servidor;
     int64 inventadas = 0, tamano = 0;
 
     TextButton empezar { "Empezar la prueba" }, copiar { "Copiar resultado" }, abrir { "Abrir la carpeta" };
