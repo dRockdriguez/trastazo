@@ -26,6 +26,18 @@ import {
   visible,
 } from './screen-helpers';
 
+// Con este contenido, la lectura falla por algo que no es un archivo ilegible.
+vi.mock('../src/score-reader', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/score-reader')>();
+  return {
+    ...real,
+    parseScore: (bytes: Uint8Array) => {
+      if (new TextDecoder().decode(bytes) === 'fallo inesperado') throw new TypeError('fallo inesperado');
+      return real.parseScore(bytes);
+    },
+  };
+});
+
 vi.mock('../src/highway', async () => ({ createHighway: (await import('./screen-helpers')).createFakeHighway }));
 
 const SONG: LibrarySong = {
@@ -944,5 +956,44 @@ describe('Biblioteca rápida', () => {
 
     expect(root.querySelectorAll('[aria-label="Canciones"] li')).toHaveLength(500);
     expect(milliseconds).toBeLessThan(1000);
+  });
+});
+
+describe('Avisos de la biblioteca', () => {
+  it('el contenido que llega tarde de una canción pedida antes se ignora', async () => {
+    const app = startWithSongs(QUINTET, REPEATS);
+    click('Ejercicio de prueba');
+    click('Con repeticiones');
+
+    app.send({ type: 'songContent', id: QUINTET.id, data: songData(QUINTET.fileName) });
+    app.send({ type: 'songUnavailable', id: QUINTET.id });
+
+    expect(isShown('Biblioteca')).toBe(true);
+    expect(isShown('Preparación')).toBe(false);
+    expect(libraryNotice()).toBe('');
+    app.send({ type: 'songContent', id: REPEATS.id, data: songData(REPEATS.fileName) });
+    await vi.waitFor(() => expect(isShown('Preparación')).toBe(true));
+    expect(preparation().querySelector('h1')?.textContent).toBe(REPEATS.title);
+  });
+
+  it('un aviso que se repite no se acumula', () => {
+    const app = startWithSongs(SONG);
+
+    app.send({ type: 'writeFailed' });
+    app.send({ type: 'writeFailed' });
+    app.send({ type: 'writeFailed' });
+
+    expect(root.querySelectorAll('section[aria-label="Biblioteca"] [role="alert"] p')).toHaveLength(1);
+  });
+
+  it('cualquier fallo al leer un archivo lo nombra, y los demás se añaden', async () => {
+    const app = startWithEmptyLibrary();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    chooseFiles(new File(['fallo inesperado'], 'raro.gp'), scoreFile('repeats.gp'));
+
+    await vi.waitFor(() => expect(addCommands(app)).toHaveLength(1));
+    expect(addCommands(app)[0]!.fileName).toBe('repeats.gp');
+    expect(libraryNotice()).toContain('raro.gp');
   });
 });

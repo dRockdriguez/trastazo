@@ -26,10 +26,14 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
   label.className = 'add-songs';
   label.append(selector);
 
-  /** Un párrafo por cada archivo que no se ha podido añadir. */
+  /** Un párrafo por cada aviso. */
   const notice = document.createElement('div');
   notice.setAttribute('role', 'alert');
-  const report = (text: string) => notice.append(createElementWithText('p', text));
+
+  function report(text: string): void {
+    if ([...notice.children].some((paragraph) => paragraph.textContent === text)) return;
+    notice.append(createElementWithText('p', text));
+  }
 
   selector.addEventListener('change', async () => {
     const files = [...(selector.files ?? [])];
@@ -39,7 +43,11 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
     notice.replaceChildren();
 
     for (const file of files) {
-      const command = await addCommand(file);
+      // Falle lo que falle con un archivo, se nombra y se sigue con los demás.
+      const command = await addCommand(file).catch((error: unknown) => {
+        console.error(error);
+        return null;
+      });
       if (command) bridge.send(command);
       else report(unreadableText(file.name));
     }
