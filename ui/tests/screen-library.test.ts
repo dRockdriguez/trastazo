@@ -907,3 +907,27 @@ describe('Carpetas', () => {
     expect(folderCommands(app)).toEqual([{ type: 'moveSongs', ids: ['uno'], folderId: 'directo' }]);
   });
 });
+
+describe('Biblioteca rápida', () => {
+  it('500 canciones: la lista se ve en menos de 1 segundo desde que llega', () => {
+    const songs = Array.from({ length: 500 }, (_, index) => ({
+      ...SONG,
+      id: `cancion-${index}`,
+      title: `Canción número ${(index * 37) % 500}`,
+      artist: `Artista ${index % 40}`,
+      instruments: ['guitar', 'bass', 'drums'] as LibrarySong['instruments'],
+      folderId: index % 3 === 0 ? 'rock' : null,
+      timesPlayed: index % 7,
+      secondsPlayed: index * 11,
+      lastPlayedAt: index % 4 === 0 ? null : new Date(2026, 0, 1).getTime() + index * 3_600_000,
+    }));
+    const app = startDesktopApp();
+
+    const start = performance.now();
+    app.send({ type: 'library', folders: [{ id: 'rock', name: 'Rock' }], songs });
+    const milliseconds = performance.now() - start;
+
+    expect(root.querySelectorAll('[aria-label="Canciones"] li')).toHaveLength(500);
+    expect(milliseconds).toBeLessThan(1000);
+  });
+});
