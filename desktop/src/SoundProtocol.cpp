@@ -240,12 +240,13 @@ std::optional<ExpectedNote> readExpectedNote (const juce::var& value)
 std::optional<SoundCommand> readSetCheckedNotes (const juce::var& message)
 {
     const auto target = readCount (message["target"]);
+    const auto since = readNumber (message["since"]);
     auto strings = readList<int> (message["strings"], readMidiValue);
     auto notes = readList<ExpectedNote> (message["notes"], readExpectedNote);
-    if (! (target.has_value() && strings.has_value() && notes.has_value()))
+    if (! (target.has_value() && since.has_value() && strings.has_value() && notes.has_value()))
         return std::nullopt;
 
-    return SetCheckedNotes { *target, std::move (*strings), std::move (*notes) };
+    return SetCheckedNotes { *target, std::move (*strings), std::move (*notes), *since };
 }
 }
 

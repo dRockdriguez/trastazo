@@ -198,7 +198,7 @@ bool SoundController::apply (const SetNoteSpacing& command)
 
 bool SoundController::apply (const SetCheckedNotes& command)
 {
-    notes.setNotes (command.target, command.strings, command.notes);
+    notes.setNotes (command.target, command.strings, command.notes, command.since);
     return false;
 }
 

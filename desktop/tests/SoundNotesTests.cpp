@@ -36,6 +36,26 @@ public:
             }
         }
 
+        beginTest (utf8 ("Se borra: con `since` al empezar la canción, su primera pasada se comprueba"));
+        {
+            FakeMac mac (*this);
+            start (mac, true);
+            mac.send (song);
+            playNote (mac, 0.0);
+            expect (mac.messages.arrived.wait (5000));
+            mac.messages.deliver();
+            expect (mac.marks.size() == 1 && mac.marks[0].target == 3);
+        }
+
+        beginTest (utf8 ("Se borra: lo que suena antes del `since` de setCheckedNotes no se comprueba"));
+        {
+            FakeMac mac (*this);
+            start (mac, true);
+            mac.send (song);
+            playNote (mac, 2.0); // la nota suena 1 s después de empezar
+            expect (! mac.messages.arrived.wait (100));
+        }
+
         beginTest (utf8 ("loadSong vacía las notas que había que comprobar"));
         {
             FakeMac mac (*this);
@@ -78,13 +98,16 @@ private:
         mac.send (SetGuitarOn { guitarOn });
     }
 
-    /** Reproduce la canción y toca un La2 en su segundo 1. */
-    static void playNote (FakeMac& mac)
+    /** Reproduce la canción y toca un La2 en su segundo 1. Con `since`, antes pide comprobar esa nota
+        desde `since` segundos después de que empiece la canción. */
+    static void playNote (FakeMac& mac, std::optional<double> since = std::nullopt)
     {
         constexpr auto rate = 44100.0; // la de la interfaz falsa
         const auto block = static_cast<std::size_t> (mac.devices.block);
         mac.playBlock ({ 0.0f }); // para saber por dónde va el reloj
         const auto heard = mac.engine->clockState().seconds;
+        if (since)
+            mac.send (SetCheckedNotes { 3, standard, { { 1.0, { 45 } } }, heard + 0.5 + *since });
         mac.send (SetTransport { heard + 0.5, true, 0.0, {}, std::nullopt, 1.0 });
 
         auto signal = signals::silence (2.5, rate);

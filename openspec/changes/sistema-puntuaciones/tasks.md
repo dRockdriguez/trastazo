@@ -11,7 +11,7 @@ Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código 
 
 - [x] 1.1 `NoteJudge`: al dar la vuelta a un trozo, una nota a 0,05 s del final se decide (acierto y fallo, guitarra y acorde) y la primera de la vuelta siguiente no comparte ataque; al saltar atrás, las ya alcanzadas se deciden; una justo en el final del trozo no cuenta. Sustituye los tests que esperaban descartarlas (criterios 11 y 12). Prueba: C++.
 - [x] 1.2 `NoteJudge` con `since`: descarta las pendientes y los trozos anteriores; con las mismas cuerdas, la primera nota tras empezar de cero se juzga (criterio 10). Prueba: C++.
-- [ ] 1.3 `since` en `setCheckedNotes`: `SoundProtocol`, `SoundController`, `NoteChecker` y `desktop/protocol/checked-notes.json` (criterio 10). Prueba: C++.
+- [x] 1.3 `since` en `setCheckedNotes`: `SoundProtocol`, `SoundController`, `NoteChecker` y `desktop/protocol/checked-notes.json` (criterio 10). Prueba: C++.
 
 ## 2. Cuenta en la página
 
@@ -27,7 +27,7 @@ Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código 
 
 ## 4. Comprobación final
 
-- [ ] 4.1 Corregir el `Purpose` de `openspec/specs/reconocimiento-notas/spec.md` para que diga destello y porcentajes en vez de marcas.
+- [x] 4.1 Corregir el `Purpose` de `openspec/specs/reconocimiento-notas/spec.md` para que diga destello y porcentajes en vez de marcas.
 - [ ] 4.2 Todo en verde: la orden C++, `cd ui && npm test && npm run lint && npm run build` y `npx -y @fission-ai/openspec@2.4.2 validate sistema-puntuaciones --strict`. Confirmar que los tests de plazos del juez siguen pasando (criterio 4). Revisión con `revisor`, `revisor-audio` y `evaluador-deteccion`.
 - [ ] 4.3 Generar la app con `scripts/build-mac.command` para la prueba de David (o lanzar el workflow si se toca algo propio de una plataforma).
 

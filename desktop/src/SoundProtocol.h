@@ -149,8 +149,9 @@ struct SetMetronomeOn { bool on; };
 struct SetTrackVolume { int track; int volume; };
 struct SetTrackEnabled { int track; bool on; };
 struct SetNoteSpacing { int spacing; };
-/** Lo que hay que comprobar al tocar. Sin notas, nada. `strings` son las cuerdas al aire. */
-struct SetCheckedNotes { int target; std::vector<int> strings; std::vector<ExpectedNote> notes; };
+/** Lo que hay que comprobar al tocar. Sin notas, nada. `strings` son las cuerdas al aire. Lo que suena
+    antes de la hora `since` no se comprueba. */
+struct SetCheckedNotes { int target; std::vector<int> strings; std::vector<ExpectedNote> notes; double since; };
 
 using SoundCommand = std::variant<Ready, SetInput, SetOutput, SetGuitarOn, SetVolume, SelectPlugin,
                                   OpenPluginWindow, SetTracksPanelOpen, ReportFrames, LoadSong, SetTransport,
