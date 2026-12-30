@@ -33,4 +33,4 @@ Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código 
 
 ## 5. Prueba de David
 
-- [ ] 5.1 **David, con el instrumento:** tocando una canción, el destello se ve bien sin distraer y los porcentajes cuadran con lo tocado (criterio 14; de paso, criterios 2 y 4).
+- [x] 5.1 **David, con el instrumento:** tocando una canción, el destello se ve bien sin distraer y los porcentajes cuadran con lo tocado (criterio 14; de paso, criterios 2 y 4).
