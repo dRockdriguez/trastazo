@@ -85,7 +85,12 @@ function createFakeLibrary(system: { h264?: boolean; aac?: boolean } = {}) {
   /** Con `true`, el codificador no acaba con lo que recibe hasta llamar a `finishOldest`. */
   const slow = { images: false, sounds: false };
   const waiting: (() => void)[] = [];
-  const encode = (isSlow: boolean) => (isSlow ? new Promise<void>((resolve) => waiting.push(resolve)) : Promise.resolve());
+  /** Con un error, el codificador falla con todo lo que recibe y con lo que tenía en espera. */
+  const broken: { error: Error | null } = { error: null };
+  const encode = async (isSlow: boolean) => {
+    if (isSlow) await new Promise<void>((resolve) => waiting.push(resolve));
+    if (broken.error) throw broken.error;
+  };
 
   class FakeSource {
     output: FakeOutput | null = null;
@@ -152,7 +157,7 @@ function createFakeLibrary(system: { h264?: boolean; aac?: boolean } = {}) {
   }
 
   class FakeOutput {
-    state: 'pending' | 'started' | 'finalizing' | 'finalized' = 'pending';
+    state: 'pending' | 'started' | 'canceled' | 'finalizing' | 'finalized' = 'pending';
     readonly format: Mp4OutputFormat;
     readonly target: StreamTarget;
     readonly codecs: string[] = [];
@@ -184,6 +189,9 @@ function createFakeLibrary(system: { h264?: boolean; aac?: boolean } = {}) {
       await this.writer!.close();
       this.state = 'finalized';
     }
+    async cancel() {
+      this.state = 'canceled';
+    }
     private addTrack(source: FakeSource) {
       source.output = this;
       this.codecs.push(source.codec);
@@ -200,7 +208,7 @@ function createFakeLibrary(system: { h264?: boolean; aac?: boolean } = {}) {
     canEncodeVideo: async (codec: string) => codec === 'avc' && h264,
     canEncodeAudio: async (codec: string) => codec === 'aac' && aac,
   };
-  return { library, images, sounds, outputs, slow, finishOldest: () => waiting.shift()?.() };
+  return { library, images, sounds, outputs, slow, broken, finishOldest: () => waiting.shift()?.() };
 }
 
 /** Prepara la codificación con un Mediabunny falso. */
@@ -233,12 +241,14 @@ async function startRecording() {
   const encoder = await setup.prepare();
   const highway = createHighway(2000, 1000);
   const chunks: { position: number; data: number[] }[] = [];
+  const errors: unknown[] = [];
   const recording = encoder.start({
     highway,
     sampleRate: 48000,
     onChunk: (position, data) => void chunks.push({ position, data: [...data] }),
+    onError: (error) => void errors.push(error),
   });
-  return { ...setup, highway, chunks, recording, output: setup.outputs[0]! };
+  return { ...setup, highway, chunks, errors, recording, output: setup.outputs[0]! };
 }
 
 /** Deja que acaben las promesas pendientes. No espera ningún tiempo. */
@@ -523,6 +533,51 @@ describe('Trozos del archivo', () => {
     await finishing;
 
     expect(chunks.map(({ position }) => position)).toEqual(positions(6));
+  });
+});
+
+describe('Fallo del codificador a mitad', () => {
+  it.each(['la imagen', 'el sonido'])('si falla con %s, avisa una sola vez, deja de grabar y suelta el codificador', async (kind) => {
+    const { recording, highway, images, sounds, broken, errors, output } = await startRecording();
+    const add = (seconds: number) => {
+      if (kind === 'la imagen') recording.addImage(seconds, highway, null);
+      else recording.addSound(seconds, new Float32Array(2));
+    };
+    add(0);
+    await settle();
+    expect(errors).toEqual([]);
+
+    broken.error = new Error('El codificador se ha cerrado');
+    add(1);
+    add(2);
+    await settle();
+    expect(errors).toEqual([broken.error]);
+    expect(output.state).toBe('canceled');
+
+    const received = images.length + sounds.length;
+    recording.addImage(3, highway, null);
+    recording.addSound(3, new Float32Array(2));
+    await recording.finish(4);
+    expect(images.length + sounds.length).toBe(received);
+    expect(errors).toHaveLength(1);
+  });
+
+  it('terminar no se queda esperando si el fallo llega mientras se cierra, con trozos sin respuesta', async () => {
+    const { recording, highway, slow, broken, errors, output, chunks, finishOldest } = await startRecording();
+    slow.images = true;
+    recording.addImage(0, highway, null);
+    output.closing = fileChunks(6);
+    const finishing = recording.finish(2);
+    await settle();
+    expect(output.state).toBe('finalizing');
+
+    broken.error = new Error('El codificador se ha cerrado');
+    finishOldest();
+    await finishing;
+    await settle();
+
+    expect(errors).toEqual([broken.error]);
+    expect(chunks).toHaveLength(4);
   });
 });
 

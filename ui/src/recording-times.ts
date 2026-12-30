@@ -1,6 +1,6 @@
 /** Todas las horas van en segundos. `from` es la hora en la que se pulsó «Reproducir»: el cero del vídeo. */
 
-const FRAME_PERIOD = 1 / 60;
+export const FRAME_PERIOD = 1 / 60;
 /** Lo que puede adelantarse una imagen a su turno, porque la pantalla no pinta a intervalos exactos. */
 const EARLY_MARGIN = FRAME_PERIOD / 4;
 /** Lo que se guarda la autopista, como mucho, para esperar a la cámara. */
