@@ -45,10 +45,10 @@ Lo que se sabe: el prototipo `prototipos/001-deteccion-notas` cumple los límite
 | ID | Tarea | Specs | Ruta | Estado | Evidencia |
 | --- | --- | --- | --- | --- | --- |
 | T0 | Plan en OpenSpec | S1-S12 | delegada | hecha | `validate --strict` válido |
-| T1 | Grupo 0: cmake y dependencias | | en línea | pendiente | |
-| T2 | Grupos 1-4: detector, medida, juez y motor | S1-S4, S6, S7, S9 | delegada (C++, en paralelo con T3) | pendiente | |
-| T3 | Grupos 5.2, 6 y 7: puente, qué se comprueba y marcas | S1, S5, S6, S8, S10 | delegada (UI, en paralelo con T2) | pendiente | |
-| T4 | Tarea 5.1: protocolo en el motor | S8 | delegada | pendiente | |
+| T1 | Grupo 0: cmake y dependencias | | en línea | hecha | tests C++ en verde antes de tocar código |
+| T2 | Grupos 1-4: detector, medida, juez y motor | S1-S4, S6, S7, S9 | delegada (C++, en paralelo con T3) | hecha | `ae407ad`; 97,1 % notas, 90,9 % acordes |
+| T3 | Grupos 5.2, 6 y 7: puente, qué se comprueba y marcas | S1, S5, S6, S8, S10 | delegada (UI, en paralelo con T2) | hecha | `12c0073`; 798 tests en verde |
+| T4 | Tarea 5.1: protocolo en el motor | S8 | delegada | en curso | |
 | T5 | Grupo 8: comprobación, revisiones y pull request | S1-S10 | en línea | pendiente | |
 | T6 | Grupo 9: pruebas de David | S11, S12 | David | pendiente | |
 
@@ -60,3 +60,5 @@ El detalle de cada grupo está en `openspec/changes/reconocer-notas/tasks.md`.
 - **L2** (2026-12-30) «pues crea el documento de ODD SI»
 - Issue en `en progreso`, rama creada desde `main` al día. No había cambios de OpenSpec por archivar.
 - Ruta: T2 y T3 se delegan en paralelo (unidades grandes, sin archivos compartidos). En cada una el mismo agente hace rojo y verde, porque `tester` e `implementador` no existen en este entorno.
+- Entrega: un solo pull request (una issue, un tema), aunque pasa de 400 líneas.
+- Riesgo: ítem 4 (hilo de análisis y callback de audio). Revisan `revisor`, `revisor-audio` y `evaluador-deteccion`.

@@ -61,6 +61,7 @@ La página manda las cuerdas al aire. Bajo si la más aguda es ≤ 50 (MIDI); si
 
 ### 11. Cómo ha quedado al implementarlo
 - `NoteFeed.h` es la interfaz por la que `AudioEngine` entrega la entrada y los trozos de `SongPlayer`. `Main.cpp` crea el `NoteChecker` y se lo pasa al motor; con la guitarra apagada no recibe nada.
+- `SoundController` recibe el `NoteChecker`: le pasa `setCheckedNotes`, lo vacía con `loadSong` y solo reenvía las marcas si la guitarra sigue encendida.
 - Los acordes y las notas se puntúan con `NoteDetector::share`, la misma en el juez y en la alineación de la medida.
 - Con más de 96 kHz la entrada se diezma a la mitad más de una vez, hasta los 48 kHz.
 - Una nota cuyo margen empieza antes de que se oiga la entrada, o con un hueco en ella, queda sin marca.

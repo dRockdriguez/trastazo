@@ -38,7 +38,7 @@ Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código 
 
 ## 5. Protocolo
 
-- [ ] 5.1 `setCheckedNotes` y `noteMarks` en `SoundProtocol`, `SoundController` y `Bridge` (criterio 8), con ejemplos en `desktop/protocol/`: se ignora si está mal formado; `loadSong` lo vacía; nada con la guitarra apagada. Prueba: C++.
+- [x] 5.1 `setCheckedNotes` y `noteMarks` en `SoundProtocol`, `SoundController` y `Bridge` (criterio 8), con ejemplos en `desktop/protocol/`: se ignora si está mal formado; `loadSong` lo vacía; nada con la guitarra apagada. Prueba: C++.
 - [ ] 5.2 Lo mismo en `sound-bridge.ts`. Prueba: UI(sound-bridge.test.ts).
 
 ## 6. Qué se comprueba

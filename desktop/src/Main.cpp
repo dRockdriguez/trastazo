@@ -119,7 +119,7 @@ struct Trastazo
     JucePluginHost plugins;
     SystemPermission permission;
     SettingsStore settings { settingsFile() };
-    SoundController controller { { devices, plugins, permission, settings, engine,
+    SoundController controller { { devices, plugins, permission, settings, engine, notes,
                                    [] { return juce::Time::getMillisecondCounterHiRes() / 1000.0; } } };
     Menu menu { controller };
     MainWindow window { controller, menu };

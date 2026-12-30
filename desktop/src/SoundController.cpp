@@ -17,7 +17,7 @@ juce::String nameOf (const DeviceChoice& choice)
 }
 
 SoundController::SoundController (Dependencies dependencies)
-    : store (dependencies.settings), engine (dependencies.engine), secondsNow (std::move (dependencies.secondsNow)),
+    : store (dependencies.settings), engine (dependencies.engine), notes (dependencies.notes), secondsNow (std::move (dependencies.secondsNow)),
       settings (store.load()),
       measurements (dependencies.devices, engine),
       devices (dependencies.devices, dependencies.permission, settings,
@@ -25,6 +25,12 @@ SoundController::SoundController (Dependencies dependencies)
       plugins (dependencies.plugins, engine, settings,
                { [this] { save(); }, [this] { publish(); }, [this] { measurements.reset(); } })
 {
+    notes.onResults ([this] (int target, const std::vector<Verdict>& marks)
+    {
+        // Lo que se decidiera justo antes de apagar la guitarra ya no se enseña.
+        if (engine.isListening() && onNoteMarks)
+            onNoteMarks ({ target, marks });
+    });
 }
 
 SoundController::~SoundController()
@@ -32,6 +38,9 @@ SoundController::~SoundController()
     onState = nullptr;
     onInputLevel = nullptr;
     onAudioClock = nullptr;
+    onNoteMarks = nullptr;
+    notes.onResults (nullptr);
+    forgetCheckedNotes();
     setGuitarOn (false);
     plugins.shutDown();
     devices.shutDown();
@@ -138,6 +147,8 @@ bool SoundController::apply (const ReportFrames& command)
 
 bool SoundController::apply (const LoadSong& command)
 {
+    // Las de la canción anterior no valen para esta.
+    forgetCheckedNotes();
     engine.song().load (command);
     return false;
 }
@@ -183,6 +194,18 @@ bool SoundController::apply (const SetNoteSpacing& command)
     settings.noteSpacing = juce::jlimit (100, 200, command.spacing);
     sliderChangedAt = secondsNow();
     return false;
+}
+
+bool SoundController::apply (const SetCheckedNotes& command)
+{
+    notes.setNotes (command.target, command.strings, command.notes);
+    return false;
+}
+
+void SoundController::forgetCheckedNotes()
+{
+    // La página no usa números negativos: nada pendiente coincide con este.
+    notes.setNotes (-1, {}, {});
 }
 
 void SoundController::tick()
