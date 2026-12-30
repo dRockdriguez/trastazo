@@ -3,6 +3,7 @@ import { createFrameReport } from './frame-report';
 import { createHighway } from './highway';
 import { createLibrary } from './library';
 import { createLibraryBridge } from './library-bridge';
+import { createMarks } from './marks';
 import { createPlaybackPanel, type Environment } from './playback-panel';
 import { createPracticeReport } from './practice-report';
 import { createPreparation } from './preparation';
@@ -72,9 +73,18 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     { text: 'Separación', accessibleName: 'Separación entre notas', min: 100, max: 200, step: 10, value: 150 },
     (spacing) => bridge?.send({ type: 'setNoteSpacing', spacing }),
   );
-  const sound = bridge && createSound(bridge, tracksPanel, noteSpacing);
+  const marks = createMarks();
+  bridge?.onNoteMarks(marks.receive);
+  const sound = bridge && createSound(bridge, tracksPanel, noteSpacing, marks.setListening);
   const recording = sound && video && createRecording({ ...environment, video }, sound.system);
-  const playback = createPlaybackPanel(environment, tracksPanel.element, noteSpacing, sound?.metronome ?? null, recording);
+  const playback = createPlaybackPanel(
+    environment,
+    tracksPanel.element,
+    noteSpacing,
+    sound?.metronome ?? null,
+    marks,
+    recording,
+  );
   if (bridge) {
     const reportFrame = createFrameReport(environment.frameNow, bridge.send);
     environment.onEachFrame(() => reportFrame(playback.isSongMoving()));

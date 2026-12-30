@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 import type { DrumsView, Highway, StringsView, View } from '../src/highway';
 import type { LibraryEnvironment, VideoEnvironment } from '../src/playback-panel';
 import { createScreen } from '../src/screen';
-import type { SoundBridge, SoundCommand, SoundState } from '../src/sound-bridge';
+import type { NoteMarks, SoundBridge, SoundCommand, SoundState } from '../src/sound-bridge';
 import { isVisible } from './fake-dialog';
 import { readTestScore } from './helpers';
 
@@ -91,33 +91,45 @@ export type SongCommand = Extract<SoundCommand, { type: 'loadSong' | 'setTranspo
 const isSongCommand = (command: SoundCommand): command is SongCommand =>
   command.type === 'loadSong' || command.type === 'setTransport';
 
+export type CheckedNotesCommand = Extract<SoundCommand, { type: 'setCheckedNotes' }>;
+
+const isCheckedNotes = (command: SoundCommand): command is CheckedNotesCommand => command.type === 'setCheckedNotes';
+
 /** Lo que haría la app de escritorio al otro lado del puente. */
 export interface FakeDesktopApp {
   bridge: SoundBridge;
-  /** Las órdenes que ha mandado la página, sin las medidas de imágenes ni las de la canción. */
+  /** Las órdenes que ha mandado la página, sin las medidas de imágenes, las de la canción ni las notas a comprobar. */
   commands(): SoundCommand[];
   /** Las que mueven la canción en el motor, en el orden en que han llegado. */
   songCommands(): SongCommand[];
+  /** Las notas a comprobar, en el orden en que han llegado. */
+  checkedNotes(): CheckedNotesCommand[];
   frameReports(): Extract<SoundCommand, { type: 'reportFrames' }>[];
   stateSubscriptions(): number;
   /** Manda el estado completo: el anterior con estos cambios. */
   sendState(changes?: Partial<SoundState>): void;
   sendInputLevel(peak: number): void;
+  /** Manda resultados de las últimas notas que ha pedido comprobar la página. */
+  sendNoteMarks(marks: NoteMarks['marks']): void;
 }
 
 export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
   const stateListeners: ((state: SoundState) => void)[] = [];
   const levelListeners: ((peak: number) => void)[] = [];
   const sent: SoundCommand[] = [];
+  const markListeners: ((marks: NoteMarks) => void)[] = [];
   let current = initialState;
   return {
     bridge: {
       onState: (listener) => void stateListeners.push(listener),
       onInputLevel: (listener) => void levelListeners.push(listener),
       onAudioClock: () => {},
+      onNoteMarks: (listener) => void markListeners.push(listener),
       send: (command) => void sent.push(command),
     },
-    commands: () => sent.filter((command) => command.type !== 'reportFrames' && !isSongCommand(command)),
+    commands: () =>
+      sent.filter((command) => command.type !== 'reportFrames' && !isSongCommand(command) && !isCheckedNotes(command)),
+    checkedNotes: () => sent.filter(isCheckedNotes),
     songCommands: () => sent.filter(isSongCommand),
     frameReports: () => sent.filter((command) => command.type === 'reportFrames'),
     stateSubscriptions: () => stateListeners.length,
@@ -125,6 +137,11 @@ export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
       current = { ...current, ...changes };
       // Cada mensaje llega como un objeto nuevo.
       for (const listener of stateListeners) listener(structuredClone(current));
+      frame();
+    },
+    sendNoteMarks(marks) {
+      const { target } = sent.filter(isCheckedNotes).at(-1)!;
+      for (const listener of markListeners) listener({ target, marks });
       frame();
     },
     sendInputLevel(peak) {

@@ -73,6 +73,8 @@ Bridge::Bridge (SoundController& soundToUse, VideoController& videoToUse, Librar
     sound.onState = [this] (const SoundState& state) { page.emitEventIfBrowserIsVisible ("soundState", toVar (state)); };
     sound.onInputLevel = [this] (float peak) { page.emitEventIfBrowserIsVisible ("inputLevel", levelMessage (peak)); };
     sound.onAudioClock = [this] (const AudioClockState& clock) { page.emitEventIfBrowserIsVisible ("audioClock", toVar (clock)); };
+    // Al momento, sin esperar al siguiente `tick`.
+    sound.onNoteMarks = [this] (const NoteMarks& marks) { page.emitEventIfBrowserIsVisible ("noteMarks", toVar (marks)); };
     video.onEvent = [this] (const VideoEvent& event)
     {
         page.emitEventIfBrowserIsVisible ("videoEvent", std::visit ([] (const auto& known) { return toVar (known); }, event));
@@ -93,6 +95,7 @@ Bridge::~Bridge()
     sound.onState = nullptr;
     sound.onInputLevel = nullptr;
     sound.onAudioClock = nullptr;
+    sound.onNoteMarks = nullptr;
     video.onEvent = nullptr;
     library.onEvent = nullptr;
 }

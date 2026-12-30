@@ -2,10 +2,11 @@ import { createDrumScene } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
 import { createButton, createPercentageSlider, createToggle, type PercentageSlider } from './elements';
 import type { LibraryBridge } from './library-bridge';
-import { createScene, visibleBoundaries } from './scene';
+import { createScene, visibleBoundaries, visibleMarks } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
 import { createLegend } from './legend';
+import { checkedGroups, type Marks } from './marks';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
 import { createPractice, type Practice } from './practice';
@@ -81,6 +82,7 @@ type ViewAt = (seconds: number) => View;
 /**
  * `tracksPanel` se ve encima de la autopista, enfrente de la leyenda.
  * `noteSpacing` dice cuánto se separan las notas y va detrás de la velocidad.
+ * `marks` guarda los aciertos y fallos que se dibujan.
  * `metronome` y `recording` van con los demás controles, y son null en el navegador, sin la app de escritorio.
  */
 export function createPlaybackPanel(
@@ -88,6 +90,7 @@ export function createPlaybackPanel(
   tracksPanel: HTMLElement,
   noteSpacing: PercentageSlider,
   metronome: HTMLElement | null,
+  marks: Marks,
   recording: Recording | null,
 ): PlaybackPanel {
   const minimap = createMinimap({ seek: seekToBar, setLoop });
@@ -109,7 +112,7 @@ export function createPlaybackPanel(
   missingSoundsNotice.setAttribute('role', 'status');
   missingSoundsNotice.hidden = true;
 
-  const legend = createLegend();
+  const legend = createLegend(environment.sound !== null);
   // El recuadro de la cámara, por encima de los paneles, para poder cogerlo siempre con el ratón.
   view.append(
     highwayArea,
@@ -164,6 +167,10 @@ export function createPlaybackPanel(
   let viewAt: ViewAt | null = null;
   let highway: Highway | null = null;
   let pauseListener = () => {};
+  /** La pista cuyas notas tiene la app para comprobar, o null si no tiene las de ninguna. */
+  let checkedTrack: number | null = null;
+  /** Crece con cada envío de notas, para no confundir sus resultados con los de otro. */
+  let target = 0;
 
   playButton.addEventListener('click', () => {
     if (!song) return;
@@ -264,12 +271,27 @@ export function createPlaybackPanel(
         kind: 'strings',
         notes: within(visible),
         upcoming: within(HAND_SECONDS),
+        marks: visibleMarks(marks.at(seconds), strings.length, lowOnTop),
         barBoundaries: visibleBoundaries(barBoundaries, seconds, visible),
         separation,
         stringCount: strings.length,
         lowOnTop,
       };
     };
+  }
+
+  /** Manda a la app de escritorio lo que tiene que comprobar de la pista. */
+  function sendCheckedNotes({ timeline }: Song, trackIndex: number, { kind, strings }: Track): void {
+    if (!environment.sound || trackIndex === checkedTrack) return;
+    checkedTrack = trackIndex;
+    const groups = kind === 'drums' ? [] : checkedGroups(timeline.events(trackIndex));
+    marks.check(++target, groups);
+    environment.sound.send({
+      type: 'setCheckedNotes',
+      target,
+      strings: kind === 'drums' ? [] : strings,
+      notes: groups.map(({ start, notes }) => [start, notes.map(({ key }) => key)]),
+    });
   }
 
   /** Pone el aviso en lugar de la autopista o, sin texto, deja la autopista a la vista. */
@@ -301,6 +323,8 @@ export function createPlaybackPanel(
       player.setSpeed(speed.control.valueAsNumber / 100);
       player.setCountInEnabled(countInEnabled);
       song = { score, timeline, player, practice };
+      checkedTrack = null;
+      marks.clear();
       showLoop();
       viewAt = null;
       highway?.destroy();
@@ -311,6 +335,7 @@ export function createPlaybackPanel(
       const track = song.score.tracks[trackIndex]!;
       orderButton.hidden = track.kind === 'drums';
       viewAt = showTrack(song, trackIndex, track);
+      sendCheckedNotes(song, trackIndex, track);
       showNotice('');
       try {
         highway ??= environment.createHighway(highwayArea);

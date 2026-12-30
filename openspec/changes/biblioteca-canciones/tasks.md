@@ -45,6 +45,6 @@ Cada tarea se hace con TDD. Entre corchetes, los criterios de la issue 44 que cu
 
 - [x] 5.1 `scripts/seed-library.mjs` crea una biblioteca de 500 canciones sin pisar una existente [10]; verificar con `node --test scripts/*.test.mjs`.
 - [x] 5.2 Actualizar `README.md` (biblioteca, dónde se guardan las copias) y verificar que concuerda con la app.
-- [ ] 5.3 En la app de Mac: cerrar y abrir conserva todo [1]; borrar el original [2]; dañar una copia [11]; con 500 canciones aparece en menos de 1 s [10]. Anotar el resultado en el pull request.
-- [ ] 5.4 Pasar todos los comandos de `design.md`, incluida la validación de OpenSpec.
+- [x] 5.3 En la app de Mac: cerrar y abrir conserva todo [1]; borrar el original [2]; dañar una copia [11]; con 500 canciones aparece en menos de 1 s [10]. Anotar el resultado en el pull request.
+- [x] 5.4 Pasar todos los comandos de `design.md`, incluida la validación de OpenSpec.
 - [ ] 5.5 **Prueba de David (con el instrumento):** con sus partituras, en Mac y en Windows, añade, ordena en carpetas y toca, y los datos salen bien [13].

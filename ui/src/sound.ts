@@ -18,7 +18,13 @@ export interface Sound {
 }
 
 /** Todo lo que solo existe dentro de la app de escritorio. Reparte su estado entre las piezas que lo enseñan. */
-export function createSound(bridge: SoundBridge, tracksPanel: TracksPanel, noteSpacing: PercentageSlider): Sound {
+export function createSound(
+  bridge: SoundBridge,
+  tracksPanel: TracksPanel,
+  noteSpacing: PercentageSlider,
+  /** Con cada estado, dice si la guitarra está encendida. */
+  onGuitar: (on: boolean) => void,
+): Sound {
   const guitar = createGuitarControls(bridge.send);
   const masterVolume = createVolume(
     { text: 'Principal', accessibleName: 'Volumen principal', value: 100, places: 2 },
@@ -46,6 +52,7 @@ export function createSound(bridge: SoundBridge, tracksPanel: TracksPanel, noteS
     system = state.system;
     panel.show(state);
     guitar.show(state);
+    onGuitar(state.guitarOn);
     masterVolume.show(state.masterVolume);
     metronomeVolume.show(state.metronomeVolume);
     notices.show(state.notices, state.system);

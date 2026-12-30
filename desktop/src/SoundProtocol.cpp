@@ -223,6 +223,30 @@ std::optional<SoundCommand> readSetTransport (const juce::var& message)
 
     return SetTransport { *startsAt, *playing, *seconds, *countIn, loop, *speed };
 }
+
+std::optional<ExpectedNote> readExpectedNote (const juce::var& value)
+{
+    if (! value.isArray() || value.size() != 2)
+        return std::nullopt;
+
+    const auto start = readMeasure (value[0]);
+    auto keys = readList<int> (value[1], readMidiValue);
+    if (! (start.has_value() && keys.has_value()))
+        return std::nullopt;
+
+    return ExpectedNote { *start, std::move (*keys) };
+}
+
+std::optional<SoundCommand> readSetCheckedNotes (const juce::var& message)
+{
+    const auto target = readCount (message["target"]);
+    auto strings = readList<int> (message["strings"], readMidiValue);
+    auto notes = readList<ExpectedNote> (message["notes"], readExpectedNote);
+    if (! (target.has_value() && strings.has_value() && notes.has_value()))
+        return std::nullopt;
+
+    return SetCheckedNotes { *target, std::move (*strings), std::move (*notes) };
+}
 }
 
 juce::var toVar (const SoundState& state)
@@ -245,6 +269,15 @@ juce::var toVar (const SoundState& state)
 juce::var toVar (const AudioClockState& clock)
 {
     return makeObject ({ { "seconds", clock.seconds }, { "lead", clock.lead }, { "running", clock.running } });
+}
+
+juce::var toVar (const NoteMarks& notes)
+{
+    juce::Array<juce::var> marks;
+    for (const auto& verdict : notes.marks)
+        marks.add (juce::Array<juce::var> { verdict.index, verdict.hit });
+
+    return makeObject ({ { "target", notes.target }, { "marks", marks } });
 }
 
 std::optional<SoundCommand> parseCommand (const juce::var& message)
@@ -301,6 +334,10 @@ std::optional<SoundCommand> parseCommand (const juce::var& message)
 
         if (frames.has_value() && milliseconds.has_value() && slowFrames.has_value())
             return ReportFrames { *frames, *milliseconds, *slowFrames };
+    }
+    else if (*type == "setCheckedNotes")
+    {
+        return readSetCheckedNotes (message);
     }
     else if (*type == "loadSong")
     {

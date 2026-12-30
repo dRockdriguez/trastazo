@@ -228,7 +228,18 @@ function readNote(note: model.Note, bar: number, swingSpans: Map<model.Beat, Spa
     string: note.string,
     fret: note.fret,
     dead: note.isDead,
+    key: withinMidiRange(note.realValue),
+    unpicked: isUnpicked(note),
   };
+}
+
+/** Suena sin volver a picar la cuerda. Las ligadas de duración ni siquiera llegan aquí. */
+function isUnpicked(note: model.Note): boolean {
+  return (
+    note.isHammerPullDestination ||
+    note.isLeftHandTapped ||
+    note.slideOrigin?.slideOutType === model.SlideOutType.Legato
+  );
 }
 
 /** En ticks y en el orden escrito: del inicio de la nota al final de la última de sus ligadas. */

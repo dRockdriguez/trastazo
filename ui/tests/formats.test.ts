@@ -51,8 +51,8 @@ describe.each(['quintet.gp3', 'quintet.gp4', 'quintet.gp5', 'quintet.gpx', 'quin
           [0, 1, 2, 3].map((position) => ({ bar, position, duration: 1, string, fret, dead: false })),
         );
 
-      expect(guitar?.notes).toEqual(quartersOnString(6));
-      expect(bass?.notes).toEqual(quartersOnString(4));
+      expect(guitar?.notes).toMatchObject(quartersOnString(6));
+      expect(bass?.notes).toMatchObject(quartersOnString(4));
     });
   },
 );
