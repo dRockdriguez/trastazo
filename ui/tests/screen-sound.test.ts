@@ -38,6 +38,7 @@ import {
   view,
   visible,
   type FakeDesktopApp,
+  pressSpace,
 } from './screen-helpers';
 
 // El módulo real carga Three.js. La pantalla usa la autopista del entorno.
@@ -985,6 +986,13 @@ describe('Cuándo se pone a cero la cuenta', () => {
     elapse(PAST_THE_END);
 
     expectReset(app, () => click('Reproducir'));
+  });
+
+  it('Se borra: al reproducir con la barra espaciadora la canción acabada', async () => {
+    const app = await playRepeats();
+    elapse(PAST_THE_END);
+
+    expectReset(app, pressSpace);
   });
 
   it('Se conserva: pausar, seguir, cambiar la velocidad, saltar, repetir un trozo y volver a la misma pista no mandan nada', async () => {

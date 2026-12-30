@@ -28,7 +28,7 @@ Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código 
 ## 4. Comprobación final
 
 - [x] 4.1 Corregir el `Purpose` de `openspec/specs/reconocimiento-notas/spec.md` para que diga destello y porcentajes en vez de marcas.
-- [ ] 4.2 Todo en verde: la orden C++, `cd ui && npm test && npm run lint && npm run build` y `npx -y @fission-ai/openspec@2.4.2 validate sistema-puntuaciones --strict`. Confirmar que los tests de plazos del juez siguen pasando (criterio 4). Revisión con `revisor`, `revisor-audio` y `evaluador-deteccion`.
+- [x] 4.2 Todo en verde: la orden C++, `cd ui && npm test && npm run lint && npm run build` y `npx -y @fission-ai/openspec@2.4.2 validate sistema-puntuaciones --strict`. Confirmar que los tests de plazos del juez siguen pasando (criterio 4). Revisión con `revisor`, `revisor-audio` y `evaluador-deteccion`.
 - [ ] 4.3 Generar la app con `scripts/build-mac.command` para la prueba de David (o lanzar el workflow si se toca algo propio de una plataforma).
 
 ## 5. Prueba de David

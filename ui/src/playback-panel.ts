@@ -59,6 +59,8 @@ export interface PlaybackPanel {
   open(score: Score): void;
   /** Muestra la pista sin mover la canción. El panel tiene que estar ya en la página. */
   selectTrack(trackIndex: number): void;
+  /** Lo mismo que el botón «Reproducir» / «Pausar». */
+  togglePlay(): void;
   /** Cancela también la cuenta atrás. */
   pause(): void;
   /** Avisa después de cada pausa, también si ya estaba parada. */
@@ -184,10 +186,7 @@ export function createPlaybackPanel(
   /** La hora de la última orden del reproductor. */
   let transportStartsAt = 0;
 
-  playButton.addEventListener('click', () => {
-    if (song?.player.isPlaying()) pause();
-    else play();
-  });
+  playButton.addEventListener('click', togglePlay);
   recording?.onFinishRequested(pause);
   restartButton.addEventListener('click', restart);
   clearLoopButton.addEventListener('click', () => {
@@ -226,6 +225,11 @@ export function createPlaybackPanel(
     if (!current) return;
     const { correct, incorrect } = current;
     setText(score, `Correctas ${percentageText(correct)} · Incorrectas ${percentageText(incorrect)}`);
+  }
+
+  function togglePlay(): void {
+    if (song?.player.isPlaying()) pause();
+    else play();
   }
 
   function play(): void {
@@ -399,6 +403,7 @@ export function createPlaybackPanel(
       legend.element.hidden = highway === null;
       recording?.enterGame(highway !== null);
     },
+    togglePlay,
     pause,
     onPause(listener) {
       pauseListener = listener;

@@ -10,7 +10,7 @@ El proyecto está empezando. La app tiene tres pantallas; el navegador, solo las
 
 - **Biblioteca:** las canciones guardadas en la app. Es lo primero que se ve.
 - **Preparación:** se elige la pista que se va a tocar. En el navegador, aquí se abre la partitura; en la app, además se eligen la entrada, la salida y el plugin de la guitarra.
-- **Juego:** las notas llegan por una autopista en 3D, con botones para reproducir, pausar y volver al principio. Se puede elegir si la cuerda más grave va abajo o arriba.
+- **Juego:** las notas llegan por una autopista en 3D, con botones para reproducir, pausar y volver al principio. La barra espaciadora también pausa y reanuda. Se puede elegir si la cuerda más grave va abajo o arriba.
 
 Para practicar un trozo:
 
