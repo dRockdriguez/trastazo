@@ -35,7 +35,7 @@ struct TemporaryFolder
 struct Rig
 {
     // Con una biblioteca ya guardada, como al volver a abrir la app.
-    explicit Rig (const Library& initial = {}) : controller (prepare (initial))
+    explicit Rig (const Library& initial = {}) : controller (prepare (initial), [this] { return now; })
     {
         controller.onEvent = [this] (const LibraryEvent& event) { events.push_back (event); };
     }
@@ -67,8 +67,9 @@ struct Rig
     }
 
     const TemporaryFolder temporary;
-    LibraryController controller;
+    juce::int64 now = 1'800'000'000'000; // milisegundos desde 1970; solo avanza cuando lo dice el test
     std::vector<LibraryEvent> events;
+    LibraryController controller;
 };
 
 // Tres canciones en «Sin carpeta», con datos que no son los de recién añadida, y dos carpetas vacías.
@@ -586,6 +587,130 @@ public:
             expectTracks (rig.saved(), { 1, 1, 1 });
         }
 
+        beginTest (utf8 ("Lo practicado suma tiempo y veces y pone la última vez, solo en esa canción y sin mandar la biblioteca"));
+        {
+            Rig rig (playedLibrary());
+
+            rig.controller.handle (RecordPractice { "uno", 1.0, 0, false });
+            rig.now += 1000;
+            rig.controller.handle (RecordPractice { "uno", 0.25, 2, false });
+            expect (rig.all<Library>().empty(), "recordPractice no manda la biblioteca");
+
+            rig.controller.handle (RequestLibrary {});
+            const auto listed = rig.all<Library>();
+            expectEquals (static_cast<int> (listed.size()), 1);
+            if (listed.size() == 1 && listed.front().songs.size() == 3)
+            {
+                expectPractice (listed.front().songs[0], 41.75, 5, rig.now);
+                expectPractice (listed.front().songs[1], 40.5, 3, 1'798'588'800'123);
+            }
+        }
+
+        beginTest (utf8 ("Una vez contada sin segundos nuevos no cambia la última vez"));
+        {
+            Rig rig (playedLibrary());
+
+            rig.controller.handle (RecordPractice { "uno", 0.0, 1, true });
+
+            const auto library = rig.saved();
+            if (library.songs.size() == 3)
+                expectPractice (library.songs[0], 40.5, 4, 1'798'588'800'123);
+        }
+
+        beginTest (utf8 ("Con flush se escribe al momento"));
+        {
+            Rig rig (playedLibrary());
+
+            rig.controller.handle (RecordPractice { "uno", 2.0, 0, false });
+            expectSeconds (rig.saved(), 40.5);
+
+            rig.controller.handle (RecordPractice { "uno", 1.0, 1, true });
+            const auto library = rig.saved();
+            if (library.songs.size() == 3)
+                expectPractice (library.songs[0], 43.5, 4, rig.now);
+            expect (rig.all<Library>().empty(), "recordPractice no manda la biblioteca");
+        }
+
+        beginTest (utf8 ("Sin flush se escribe a los 5 segundos de haber cambios, aunque sigan llegando"));
+        {
+            Rig rig (playedLibrary());
+
+            for (int second = 0; second < 5; ++second)
+            {
+                rig.controller.handle (RecordPractice { "uno", 1.0, 0, false });
+                rig.controller.tick();
+                expectSeconds (rig.saved(), 40.5);
+                rig.now += second < 4 ? 1000 : 999;
+            }
+
+            rig.controller.tick(); // a los 4999 ms
+            expectSeconds (rig.saved(), 40.5);
+            rig.now += 1;
+            rig.controller.tick();
+            expectSeconds (rig.saved(), 45.5);
+
+            // Y otra vez con los siguientes cambios.
+            rig.controller.handle (RecordPractice { "uno", 1.0, 0, false });
+            rig.now += 5000;
+            rig.controller.tick();
+            expectSeconds (rig.saved(), 46.5);
+        }
+
+        beginTest (utf8 ("Al cerrar se escribe lo que faltaba"));
+        {
+            const TemporaryFolder temporary;
+            expect (LibraryStore (temporary.library()).save (playedLibrary()));
+            {
+                LibraryController controller (temporary.library(), [] { return juce::int64 { 1'800'000'000'000 }; });
+                controller.handle (RecordPractice { "uno", 2.0, 1, false });
+            }
+
+            const auto library = LibraryStore (temporary.library()).load();
+            if (library.songs.size() == 3)
+                expectPractice (library.songs[0], 42.5, 4, 1'800'000'000'000);
+        }
+
+        beginTest (utf8 ("Otro cambio posterior conserva y escribe lo practicado"));
+        {
+            Rig rig (playedLibrary());
+            rig.controller.handle (RecordPractice { "uno", 2.0, 1, false });
+
+            rig.controller.handle (CreateFolder { "Ensayo" });
+
+            const auto library = rig.saved();
+            if (library.songs.size() == 3)
+                expectPractice (library.songs[0], 42.5, 4, rig.now);
+            const auto listed = rig.all<Library>();
+            expectEquals (static_cast<int> (listed.size()), 1);
+            if (listed.size() == 1)
+                expectSeconds (listed.front(), 42.5);
+        }
+
+        beginTest (utf8 ("Lo practicado de una canción que no está no cambia nada"));
+        {
+            Rig rig (playedLibrary());
+
+            rig.controller.handle (RecordPractice { "no-existe", 2.0, 1, true });
+
+            expectSeconds (rig.saved(), 40.5);
+            expect (rig.all<WriteFailed>().empty(), "writeFailed");
+        }
+
+        beginTest (utf8 ("Si no se puede escribir lo practicado, da writeFailed y no se pierde"));
+        {
+            Rig rig (playedLibrary());
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            expect (index.deleteFile());
+            expect (index.getChildFile ("ocupado").create().wasOk());
+
+            rig.controller.handle (RecordPractice { "uno", 2.0, 0, true });
+            expectEquals (static_cast<int> (rig.all<WriteFailed>().size()), 1);
+
+            expect (index.deleteRecursively());
+            rig.controller.handle (RecordPractice { "uno", 1.0, 0, true });
+            expectSeconds (rig.saved(), 43.5);
+        }
+
         beginTest (utf8 ("Si no se puede escribir la copia, da failed y no deja entrada"));
         {
             Rig rig;
@@ -626,6 +751,21 @@ private:
         juce::MemoryBlock data;
         expect (file.loadFileAsData (data), "No está " + file.getFullPathName());
         expect (data == expected, "El contenido no es el mismo");
+    }
+
+    void expectPractice (const LibrarySong& song, double seconds, int times, juce::int64 playedAt)
+    {
+        expectEquals (song.secondsPlayed, seconds);
+        expectEquals (song.timesPlayed, times);
+        expect (song.lastPlayedAt == playedAt, "lastPlayedAt");
+    }
+
+    // El tiempo tocado de la primera canción de `playedLibrary`.
+    void expectSeconds (const Library& library, double seconds)
+    {
+        expectEquals (static_cast<int> (library.songs.size()), 3);
+        if (library.songs.size() == 3)
+            expectEquals (library.songs[0].secondsPlayed, seconds);
     }
 
     // La última pista de cada canción, en orden; -1 es ninguna.

@@ -13,13 +13,20 @@ namespace trastazo
 class LibraryController
 {
 public:
-    explicit LibraryController (const juce::File& folderToUse);
+    explicit LibraryController (const juce::File& folderToUse,
+                                // Desde 1970.
+                                std::function<juce::int64()> millisecondsNow = &juce::Time::currentTimeMillis);
+    /** Escribe lo practicado que falte. */
+    ~LibraryController();
 
     std::function<void (const LibraryEvent&)> onEvent;
 
     void handle (const LibraryCommand&);
+    /** Se llama a menudo: escribe lo practicado cuando lleva 5 segundos sin guardar. */
+    void tick();
 
 private:
+    void apply (const RequestLibrary&);
     void apply (const AddSong&);
     void apply (const OpenSong&);
     void apply (const RemoveSong&);
@@ -28,6 +35,9 @@ private:
     void apply (const DeleteFolder&);
     void apply (const MoveSongs&);
     void apply (const SetSongTrack&);
+    void apply (const RecordPractice&);
+    /** Escribe lo que falte, o manda `WriteFailed` y vuelve a intentarlo más tarde. */
+    void flush();
     /** Si no está ya, guarda la copia y después el índice. Si algo falla, no queda ni entrada ni copia. */
     AddOutcome add (const AddSong&);
     /** Escribe el índice y, solo si se ha podido, se queda con él. */
@@ -41,9 +51,11 @@ private:
     juce::File copyOf (const LibrarySong&) const;
     void send (const LibraryEvent&);
 
+    const std::function<juce::int64()> now;
     const juce::File songs;
     const LibraryStore store;
-    Library library; // lo que hay en el índice
+    Library library; // lo del índice, más lo practicado sin escribir
+    std::optional<juce::int64> unsavedSince;
 
     JUCE_DECLARE_NON_COPYABLE (LibraryController)
 };

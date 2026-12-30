@@ -8,6 +8,8 @@ namespace trastazo
 {
 namespace
 {
+constexpr juce::int64 millisecondsBetweenWrites = 5000;
+
 juce::String sha256Of (const juce::MemoryBlock& data)
 {
     return juce::SHA256 (data.getData(), data.getSize()).toHexString();
@@ -31,14 +33,32 @@ juce::String folded (const juce::String& name)
 }
 }
 
-LibraryController::LibraryController (const juce::File& folderToUse)
-    : songs (folderToUse.getChildFile ("songs")), store (folderToUse), library (store.load())
+LibraryController::LibraryController (const juce::File& folderToUse, std::function<juce::int64()> millisecondsNow)
+    : now (std::move (millisecondsNow)), songs (folderToUse.getChildFile ("songs")), store (folderToUse),
+      library (store.load())
 {
+}
+
+LibraryController::~LibraryController()
+{
+    if (unsavedSince.has_value())
+        store.save (library);
+}
+
+void LibraryController::tick()
+{
+    if (unsavedSince.has_value() && now() - *unsavedSince >= millisecondsBetweenWrites)
+        flush();
 }
 
 void LibraryController::handle (const LibraryCommand& command)
 {
     std::visit ([this] (const auto& specific) { apply (specific); }, command);
+}
+
+void LibraryController::apply (const RequestLibrary&)
+{
+    send (library);
 }
 
 void LibraryController::apply (const AddSong& command)
@@ -139,6 +159,37 @@ void LibraryController::apply (const SetSongTrack& command)
     publish (std::move (updated));
 }
 
+void LibraryController::apply (const RecordPractice& command)
+{
+    const auto found = find (command.id);
+    if (found == library.songs.end())
+        return;
+
+    if (command.seconds > 0.0 || command.completed > 0)
+    {
+        auto& song = library.songs[static_cast<size_t> (found - library.songs.begin())];
+        song.secondsPlayed += command.seconds;
+        song.timesPlayed += command.completed;
+        if (command.seconds > 0.0)
+            song.lastPlayedAt = now();
+
+        if (! unsavedSince.has_value())
+            unsavedSince = now();
+    }
+
+    if (command.flush)
+        flush();
+}
+
+void LibraryController::flush()
+{
+    if (! unsavedSince.has_value() || keep (library))
+        return;
+
+    unsavedSince = now();
+    send (WriteFailed {});
+}
+
 bool LibraryController::publish (Library updated)
 {
     if (! keep (std::move (updated)))
@@ -165,6 +216,7 @@ bool LibraryController::keep (Library updated)
         return false;
 
     library = std::move (updated);
+    unsavedSince.reset();
     return true;
 }
 

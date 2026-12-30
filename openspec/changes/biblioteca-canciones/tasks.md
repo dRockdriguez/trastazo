@@ -13,7 +13,7 @@ Cada tarea se hace con TDD. Entre corchetes, los criterios de la issue 44 que cu
 - [x] 1.7 Crear y renombrar carpetas, con los nombres que no valen rechazados sin cambios. Verificar en `ctest`.
 - [x] 1.8 Mover varias canciones y borrar una carpeta, que las deja en «Sin carpeta» con sus datos [7]. Verificar en `ctest`.
 - [x] 1.9 Guardar la última pista [1]. Verificar en `ctest`.
-- [ ] 1.10 `recordPractice` suma tiempo y veces, pone la última vez y escribe con `flush`, cada 5 s y al cerrar [1, 5, 6]. Verificar con hora inyectada en `ctest`.
+- [x] 1.10 `recordPractice` suma tiempo y veces, pone la última vez y escribe con `flush`, cada 5 s y al cerrar [1, 5, 6]. Verificar con hora inyectada en `ctest`.
 
 ## 2. Puente entre la interfaz y C++
 

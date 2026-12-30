@@ -10,6 +10,7 @@
 // Mensajes de la biblioteca entre la app y la página. Los ejemplos están en desktop/protocol.
 namespace trastazo
 {
+struct RequestLibrary {};
 struct AddSong
 {
     juce::String fileName;
@@ -26,9 +27,10 @@ struct RenameFolder { juce::String id; juce::String name; };
 struct DeleteFolder { juce::String id; };
 struct MoveSongs { juce::StringArray ids; std::optional<juce::String> folderId; }; // sin carpeta, «Sin carpeta»
 struct SetSongTrack { juce::String id; int track; };
+struct RecordPractice { juce::String id; double seconds; int completed; bool flush; }; // lo nuevo desde la anterior
 
-using LibraryCommand = std::variant<AddSong, OpenSong, RemoveSong, CreateFolder, RenameFolder, DeleteFolder,
-                                    MoveSongs, SetSongTrack>;
+using LibraryCommand = std::variant<RequestLibrary, AddSong, OpenSong, RemoveSong, CreateFolder, RenameFolder,
+                                    DeleteFolder, MoveSongs, SetSongTrack, RecordPractice>;
 
 enum class AddOutcome { added, duplicate, failed };
 
