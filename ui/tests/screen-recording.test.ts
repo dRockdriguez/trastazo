@@ -21,8 +21,10 @@ import {
   goToPreparation,
   highways,
   isVisible,
+  key,
   openQuintet,
   play,
+  pressSpace,
   preparation,
   root,
   select,
@@ -1586,5 +1588,35 @@ describe('Cerrar la app con un vídeo sin guardar', () => {
     await settle();
     expect(shownVideo()).toBe(lastUrl(context));
     expect(videoApp.sent('finish')).toHaveLength(1);
+  });
+});
+
+describe('Con la barra espaciadora', () => {
+  it('empieza y termina la grabación como el botón', async () => {
+    const { recordings, videoApp, run } = await startReadyToRecord();
+    pressSpace();
+    expect(videoApp.sent('start')).toHaveLength(1);
+    run(5);
+    pressSpace();
+    run(0.1);
+    await settle();
+
+    expect(durations(recordings)).toEqual([expect.closeTo(5.02, 3)]);
+    expect(videoApp.sent('finish')).toHaveLength(1);
+  });
+
+  it('con «Tu vídeo» abierta, no pone en marcha la canción', async () => {
+    const { run } = await startReadyToRecord();
+    pressSpace();
+    run(5);
+    pressSpace();
+    run(0.1);
+    await settle();
+    expect(root.querySelector('dialog')!.open).toBe(true);
+
+    expect(key('keydown').defaultPrevented).toBe(false);
+    expect(key('keyup').defaultPrevented).toBe(false);
+    run(1);
+    expect(findButton('Pausar')).toBeUndefined();
   });
 });

@@ -155,6 +155,21 @@ export function frame(): void {
   frameCallbacks.forEach((draw) => draw());
 }
 
+export const focused = () => document.activeElement ?? document.body;
+
+/** Aprieta o suelta la barra espaciadora donde esté el foco. */
+export function key(type: 'keydown' | 'keyup', init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true, ...init });
+  focused().dispatchEvent(event);
+  frame();
+  return event;
+}
+
+export function pressSpace(): void {
+  key('keydown');
+  key('keyup');
+}
+
 export function elapse(secondCount: number): void {
   clock += secondCount;
   frame();
