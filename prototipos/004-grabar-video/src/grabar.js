@@ -1,3 +1,15 @@
+import {
+  AudioSample,
+  AudioSampleSource,
+  CanvasSource,
+  Mp4OutputFormat,
+  Output,
+  StreamTarget,
+  canEncodeAudio,
+  canEncodeVideo,
+} from 'mediabunny';
+import { registerAacEncoder } from '@mediabunny/aac-encoder';
+
 // Se ejecuta antes que la página. Mide las imágenes y graba la autopista cuando la app lo pide.
 (() => {
   const ANCHO = 1920;
@@ -41,8 +53,14 @@
   });
 
   let camara = null;
-  let grabadora = null;
-  let envio = Promise.resolve();
+  let grabacion = null;
+
+  const aBase64 = (datos) =>
+    new Promise((listo) => {
+      const lector = new FileReader();
+      lector.addEventListener('load', () => listo(lector.result.slice(lector.result.indexOf(',') + 1)));
+      lector.readAsDataURL(new Blob([datos]));
+    });
 
   /** Enseña la cámara en una esquina de la autopista. Con `simular`, si no hay cámara pone una inventada. */
   async function encenderCamara(simular) {
@@ -129,57 +147,103 @@
       .finally(() => emitir('copia', { texto: JSON.stringify(datos) }));
   }
 
-  function empezar() {
+  async function empezar(frecuencia) {
     autopista = document.querySelector('.highway canvas');
     if (!autopista) throw new Error('No hay autopista a la vista');
     const lienzo = document.createElement('canvas');
     lienzo.width = ANCHO;
     lienzo.height = Math.round((ANCHO * autopista.height) / autopista.width / 2) * 2;
-    // Dentro de la página, aunque no se vea: suelto, WebKit puede grabarlo vacío.
-    lienzo.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:1px;opacity:.01;pointer-events:none';
-    document.body.append(lienzo);
     const dibujo = lienzo.getContext('2d', { alpha: false });
-    const tipo = ['video/mp4;codecs=avc1.64002A', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t));
-    if (!tipo) throw new Error('No se puede grabar en MP4');
-    const actual = new MediaRecorder(lienzo.captureStream(), { mimeType: tipo, videoBitsPerSecond: 10_000_000 });
-    grabadora = actual;
+
+    const medidas = { width: lienzo.width, height: lienzo.height };
+    if (!(await canEncodeVideo('avc', medidas))) throw new Error('No se puede codificar en H.264');
+    const aacPropio = await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: frecuencia });
+    if (!aacPropio) registerAacEncoder();
+
+    let codificadas = 0;
+    const imagen = new CanvasSource(lienzo, {
+      codec: 'avc',
+      bitrate: 10_000_000,
+      latencyMode: 'realtime',
+      onEncodedPacket: () => codificadas++,
+    });
+    const sonido = new AudioSampleSource({ codec: 'aac', bitrate: 192_000 });
+    const salida = new Output({
+      format: new Mp4OutputFormat({ fastStart: false }),
+      target: new StreamTarget(
+        new WritableStream({
+          async write({ data, position }) {
+            emitir('trozo', { posicion: position, datos: await aBase64(data) });
+          },
+        }),
+        { chunked: true, chunkSize: 1 << 20 },
+      ),
+    });
+    salida.addVideoTrack(imagen, { frameRate: RITMO });
+    salida.addAudioTrack(sonido);
+    await salida.start();
+
+    let activa = true;
+    let inicio = null;
     let ultima = -Infinity;
     let copiadas = 0;
+    let saltadas = 0;
+    let esperando = 0;
+    const fallar = (error) => {
+      activa = false;
+      emitir('grabacionFallida', { error: String(error) });
+    };
     // Se pide después que la página, así que en cada imagen se ejecuta cuando la autopista ya está pintada.
     requestAnimationFrame(function copiar(ahora) {
-      if (actual.state === 'inactive' && ultima > 0) return;
+      if (!activa) return;
       requestAnimationFrame(copiar);
       if (ahora - ultima < 1000 / RITMO - 2) return;
+      inicio ??= ahora;
       ultima = ahora;
+      if (esperando > 4) {
+        saltadas++;
+        return;
+      }
       dibujo.drawImage(autopista, 0, 0, lienzo.width, lienzo.height);
       copiadas++;
       if (copiadas === 60) diagnosticar(lienzo, dibujo);
-      if (!camara?.videoWidth) return;
-      const ancho = lienzo.width * 0.24;
-      const alto = (ancho * camara.videoHeight) / camara.videoWidth;
-      dibujo.drawImage(camara, lienzo.width - ancho - 20, lienzo.height - alto - 20, ancho, alto);
+      if (camara?.videoWidth) {
+        const ancho = lienzo.width * 0.24;
+        const alto = (ancho * camara.videoHeight) / camara.videoWidth;
+        dibujo.drawImage(camara, lienzo.width - ancho - 20, lienzo.height - alto - 20, ancho, alto);
+      }
+      esperando++;
+      imagen.add((ahora - inicio) / 1000, 1 / RITMO).then(() => esperando--, fallar);
     });
-    actual.addEventListener('start', () => emitir('grabacionEmpezada', { tipo: actual.mimeType, alto: lienzo.height }));
-    actual.addEventListener('error', (e) => emitir('grabacionFallida', { error: String(e.error ?? 'desconocido') }));
-    actual.addEventListener('dataavailable', ({ data }) => {
-      if (data.size === 0) return;
-      envio = envio.then(
-        () =>
-          new Promise((listo) => {
-            const lector = new FileReader();
-            lector.addEventListener('load', () => {
-              emitir('trozo', { datos: lector.result.slice(lector.result.indexOf(',') + 1) });
-              listo();
-            });
-            lector.readAsDataURL(data);
-          }),
-      );
-    });
-    actual.addEventListener('stop', () => {
-      lienzo.remove();
-      envio = envio.then(() => emitir('grabacionTerminada', { copiadas }));
-    });
-    actual.start(250);
+
+    let muestras = 0;
+    let sonidoPendiente = Promise.resolve();
+    grabacion = {
+      sonar(base64) {
+        if (!activa) return;
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const muestra = new AudioSample({
+          data: bytes,
+          format: 'f32',
+          numberOfChannels: 2,
+          sampleRate: frecuencia,
+          timestamp: muestras / frecuencia,
+        });
+        muestras += muestra.numberOfFrames;
+        sonidoPendiente = sonidoPendiente.then(() => sonido.add(muestra)).then(() => muestra.close());
+        sonidoPendiente.catch(fallar);
+      },
+      async parar() {
+        if (!activa) return;
+        activa = false;
+        const espera = performance.now();
+        await sonidoPendiente;
+        await salida.finalize();
+        const cierre = Math.round(performance.now() - espera);
+        emitir('grabacionTerminada', { codificadas, detalle: `${saltadas} saltadas, cerrar ${cierre} ms, sonido ${(muestras / frecuencia).toFixed(1)} s` });
+      },
+    };
+    emitir('grabacionEmpezada', { tipo: `H.264 y AAC ${aacPropio ? 'del sistema' : 'propio'}`, alto: lienzo.height });
   }
 
   async function abrirEjemplo(base64) {
@@ -215,14 +279,9 @@
         (error) => emitir('camara', { error: String(error) }),
       );
     },
-    empezar() {
-      try {
-        empezar();
-      } catch (error) {
-        emitir('grabacionFallida', { error: String(error) });
-      }
-    },
-    parar: () => grabadora?.stop(),
+    empezar: (frecuencia) => empezar(frecuencia).catch((error) => emitir('grabacionFallida', { error: String(error) })),
+    sonar: (base64) => grabacion?.sonar(base64),
+    parar: () => grabacion?.parar().catch((error) => emitir('grabacionFallida', { error: String(error) })),
     abrirEjemplo: (datos) => {
       abrirEjemplo(datos).catch((error) => emitir('grabacionFallida', { error: String(error) }));
     },

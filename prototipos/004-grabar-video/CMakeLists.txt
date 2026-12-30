@@ -49,7 +49,7 @@ target_include_directories(Page INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/page")
 juce_add_binary_data(Sound HEADER_NAME SoundData.h NAMESPACE SoundData
     SOURCES "${repo}/ui/node_modules/@coderline/alphatab/dist/soundfont/default.sf3")
 juce_add_binary_data(Prueba HEADER_NAME PruebaData.h NAMESPACE PruebaData
-    SOURCES src/grabar.js "${repo}/ui/tests/scores/demo.gp")
+    SOURCES dist/grabar.js "${repo}/ui/tests/scores/demo.gp")
 
 # El motor de la app, con una línea más que se lleva lo que sale por los altavoces.
 file(READ "${app}/AudioEngine.cpp" motor)

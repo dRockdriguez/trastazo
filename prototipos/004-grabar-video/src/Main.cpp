@@ -63,54 +63,6 @@ File ajustes()
     return copia;
 }
 
-/** Escribe el sonido desde su propio hilo. */
-class EscritorSonido final : private Thread
-{
-public:
-    explicit EscritorSonido (File destino) : Thread ("Sonido"), archivo (std::move (destino))
-    {
-        prueba::empezarSonido();
-        startThread();
-    }
-    ~EscritorSonido() override
-    {
-        prueba::pararSonido();
-        stopThread (5000);
-    }
-
-private:
-    void run() override
-    {
-        while (! threadShouldExit())
-        {
-            wait (50);
-            escribir();
-        }
-        escribir();
-    }
-    void escribir()
-    {
-        const auto trozo = prueba::recogerSonido();
-        const auto muestras = (int) trozo.muestras.size() / 2;
-        if (muestras == 0)
-            return;
-        if (escritor == nullptr)
-        {
-            std::unique_ptr<OutputStream> salida = archivo.createOutputStream();
-            escritor = WavAudioFormat().createWriterFor (salida, AudioFormatWriterOptions {}.withSampleRate (trozo.frecuencia).withNumChannels (2).withBitsPerSample (24));
-            if (escritor == nullptr)
-                return;
-        }
-        AudioBuffer<float> buffer (2, muestras);
-        for (int i = 0; i < muestras * 2; ++i)
-            buffer.setSample (i % 2, i / 2, trozo.muestras[(size_t) i]);
-        escritor->writeFromAudioSampleBuffer (buffer, 0, muestras);
-    }
-
-    const File archivo;
-    std::unique_ptr<AudioFormatWriter> escritor;
-};
-
 WebBrowserComponent::Options opciones()
 {
     using Options = WebBrowserComponent::Options;
@@ -150,8 +102,8 @@ public:
                    .withEventListener ("camara", [this] (const var& v) { camaraLista (v); })
                    .withEventListener ("grabacionEmpezada", [this] (const var& v) { grabacionEmpezada (v); })
                    .withEventListener ("grabacionFallida", [this] (const var& v) { fallar (v["error"].toString()); })
-                   .withEventListener ("trozo", [this] (const var& v) { guardarTrozo (v["datos"].toString()); })
-                   .withEventListener ("grabacionTerminada", [this] (const var& v) { terminada (v["copiadas"]); }))
+                   .withEventListener ("trozo", [this] (const var& v) { guardarTrozo ((int64) v["posicion"], v["datos"].toString()); })
+                   .withEventListener ("grabacionTerminada", [this] (const var& v) { terminada (v["codificadas"], v["detalle"].toString()); }))
     {
         control.onState = [this] (const SoundState& s) { web.emitEventIfBrowserIsVisible ("soundState", toVar (s)); };
         control.onInputLevel = [this] (float nivel)
@@ -212,6 +164,28 @@ private:
             sinLimite = platform::removeFrameRateLimit (web);
         }
         control.tick();
+        if (solo && fase == Fase::grabando && motor.receivedBlocks() == 0)
+            inventarSonido();
+        if (fase == Fase::grabando || fase == Fase::preparando)
+            mandarSonido();
+    }
+
+    /** En las máquinas de GitHub no hay salida de audio. */
+    void inventarSonido()
+    {
+        const auto hasta = (int64) ((Time::getMillisecondCounterHiRes() - horaEmpezada) * 48);
+        std::vector<float> onda;
+        for (; inventadas < hasta; ++inventadas)
+            onda.push_back (0.2f * std::sin ((float) (inventadas % 48000) * MathConstants<float>::twoPi * 440.0f / 48000.0f));
+        const float* canal = onda.data();
+        prueba::llevarSonido (&canal, 1, (int) onda.size(), 48000);
+    }
+
+    void mandarSonido()
+    {
+        const auto trozo = prueba::recogerSonido();
+        if (! trozo.muestras.empty())
+            web.evaluateJavascript ("window.prueba.sonar('" + Base64::toBase64 (trozo.muestras.data(), trozo.muestras.size() * sizeof (float)) + "'); 0;");
     }
 
     int cortesAhora() const { return aparatos.xRunCount() + motor.lateBlocks(); }
@@ -271,7 +245,8 @@ private:
         {
             fase = Fase::cerrando;
             segundosReales = (Time::getMillisecondCounterHiRes() - horaEmpezada) / 1000;
-            sonido.reset();
+            prueba::pararSonido();
+            mandarSonido();
             web.evaluateJavascript ("window.prueba.parar(); 0;");
         }
     }
@@ -284,11 +259,11 @@ private:
         carpeta.createDirectory();
         const auto archivo = carpeta.getChildFile ("video.mp4");
         archivo.deleteFile();
-        carpeta.getChildFile ("sonido.wav").deleteFile();
         video = std::make_unique<FileOutputStream> (archivo);
         if (video->failedToOpen())
             return fallar ("no se puede escribir en " + carpeta.getFullPathName());
-        web.evaluateJavascript ("window.prueba.empezar(); 0;");
+        const auto frecuencia = motor.clockState().running ? frecuenciaActual() : 48000.0;
+        web.evaluateJavascript ("window.prueba.empezar(" + String (frecuencia) + "); 0;");
     }
 
     void grabacionEmpezada (const var& v)
@@ -297,26 +272,37 @@ private:
             return;
         formato = v["tipo"].toString() + ", 1920x" + v["alto"].toString();
         horaEmpezada = Time::getMillisecondCounterHiRes();
-        sonido = std::make_unique<EscritorSonido> (carpeta.getChildFile ("sonido.wav"));
+        prueba::empezarSonido();
         empezarFase (Fase::grabando);
     }
 
-    void guardarTrozo (const String& base64)
+    /** La que tiene la salida: se mira en un trozo de sonido de verdad. */
+    static double frecuenciaActual()
+    {
+        prueba::empezarSonido();
+        Thread::sleep (100);
+        prueba::pararSonido();
+        return prueba::recogerSonido().frecuencia;
+    }
+
+    void guardarTrozo (int64 posicion, const String& base64)
     {
         if (video == nullptr)
             return;
         const auto inicio = Time::getMillisecondCounterHiRes();
+        video->setPosition (posicion);
         Base64::convertFromBase64 (*video, base64);
+        tamano = jmax (tamano, video->getPosition());
         peorTrozo = jmax (peorTrozo, Time::getMillisecondCounterHiRes() - inicio);
     }
 
-    void terminada (int copiadas)
+    void terminada (int codificadas, const String& detalle)
     {
         if (fase != Fase::cerrando)
             return;
-        const auto megas = (double) video->getPosition() / 1e6;
+        const auto megas = (double) tamano / 1e6;
         video.reset();
-        const auto enVideo = segundosReales > 0 ? copiadas / segundosReales : 0;
+        const auto enVideo = segundosReales > 0 ? codificadas / segundosReales : 0;
         const auto cumple = medida.porSegundo() >= minimoPorSegundo && medida.parteLenta() <= maximoLentas && medida.cortes == 0 && enVideo >= minimoEnVideo;
         const auto conGuitarra = motor.isListening();
         StringArray l;
@@ -324,6 +310,7 @@ private:
         l.add ("Sin grabar: " + antes.texto());
         l.add ("Grabando:   " + medida.texto());
         l.add (u ("Vídeo:      ") + String (enVideo, 1) + u (" imágenes/s, ") + String (megas, 1) + " MB, " + formato);
+        l.add ("Cierre:     " + detalle);
         l.add ("Copia:      " + copia);
         l.add (u ("Cámara:     ") + camara);
         l.add ("Sonido:     " + String (prueba::sonidoPerdido()) + " muestras perdidas; el trozo que más ha tardado, " + String (peorTrozo, 1) + " ms");
@@ -338,7 +325,7 @@ private:
     {
         if (fase == Fase::quieta && ! solo)
             return;
-        sonido.reset();
+        prueba::pararSonido();
         video.reset();
         web.evaluateJavascript ("window.prueba.parar(); 0;");
         acabar ("FALLO en la fase " + String ((int) fase) + ": " + motivo, 1);
@@ -377,7 +364,7 @@ private:
     String camara, formato, copia, resultado;
     File carpeta;
     std::unique_ptr<FileOutputStream> video;
-    std::unique_ptr<EscritorSonido> sonido;
+    int64 inventadas = 0, tamano = 0;
 
     TextButton empezar { "Empezar la prueba" }, copiar { "Copiar resultado" }, abrir { "Abrir la carpeta" };
     Label texto;

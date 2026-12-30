@@ -23,12 +23,17 @@ Medido durante 300 segundos de canción en marcha, grabando. Antes se miden 60 s
 
 Es la app de `desktop/`, con una barra encima para la prueba. Vale para Mac y para Windows, porque casi todo lo hace la página:
 
-- La página pide la cámara, copia en cada imagen la autopista y la cámara a un lienzo de 1920 de ancho, y lo graba en MP4 con `MediaRecorder`. Así no hace falta el permiso para grabar la pantalla.
-- El motor se lleva el sonido que sale por los altavoces y lo guarda en un WAV aparte. En la app definitiva se juntará con la imagen al terminar; aquí el vídeo sale sin sonido.
+- La página pide la cámara, copia en cada imagen la autopista y la cámara a un lienzo de 1920 de ancho, y lo codifica en H.264 con `VideoEncoder`. Así no hace falta el permiso para grabar la pantalla.
+- El motor se lleva el sonido que sale por los altavoces y se lo manda a la página, que lo codifica en AAC.
+- [Mediabunny](https://mediabunny.dev) junta los dos en un MP4, que la app va escribiendo en el disco.
 
 `CMakeLists.txt` compila los archivos de `desktop/src` y añade a una copia de `AudioEngine.cpp` una línea que se lleva el sonido. Usa una copia de los ajustes de la app, así que aparecen la interfaz y el plugin que ya estaban elegidos.
 
+Antes de compilar: `npm ci && npm run build` en `ui/` y en esta carpeta.
+
 GitHub genera la app en cada cambio de esta carpeta (flujo `Prototipo 004`) y hace una prueba corta con una cámara simulada.
+
+La app para Mac es solo para Apple Silicon.
 
 ## Prueba
 
