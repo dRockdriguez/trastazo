@@ -12,6 +12,12 @@ El proyecto está empezando. La app tiene tres pantallas; el navegador, solo las
 - **Preparación:** se elige la pista que se va a tocar. En el navegador, aquí se abre la partitura; en la app, además se eligen la entrada, la salida y el plugin de la guitarra.
 - **Juego:** las notas llegan por una autopista en 3D, con botones para reproducir, pausar y volver al principio. La barra espaciadora también pausa y reanuda. Se puede elegir si la cuerda más grave va abajo o arriba.
 
+La app y la página tienen aspecto de videojuego, con un local de ensayo detrás de la biblioteca y de la preparación.
+
+- En la preparación, las pistas son un menú: la elegida se ve en ámbar, con sus datos debajo.
+- En la app, **Sonido** está arriba a la derecha, con el nivel de entrada siempre a la vista. El botón abre un panel con la entrada, la salida, el plugin y los volúmenes. Los avisos se ven también con el panel cerrado.
+- Con el teclado, las flechas arriba y abajo eligen la pista, Enter toca y Esc cierra el panel Sonido o vuelve a la pantalla anterior. La ventana «Tu vídeo» no se cierra con Esc.
+
 Para practicar un trozo:
 
 - Al pulsar un compás en el minimapa, la canción salta a él. Con el teclado, las flechas izquierda y derecha van al compás anterior y al siguiente.
@@ -56,7 +62,7 @@ Hace falta macOS 12 o posterior, y macOS 13.3 o posterior para grabar vídeo. Si
 
 1. Descarga `Trastazo.dmg` de la [última versión](https://github.com/dRockdriguez/trastazo/releases/latest), ábrelo y arrastra Trastazo a Aplicaciones.
 2. Abre la app. No está firmada con una cuenta de Apple: la primera vez, ve a Ajustes del Sistema, Privacidad y seguridad, y pulsa «Abrir igualmente».
-3. En **Sonido**, elige la entrada, la salida y el plugin. Para oír solo la canción basta con la salida. macOS pedirá permiso para usar el micrófono: es la entrada de la guitarra. Con cada versión nueva puede volver a pedirlo.
+3. Al abrir una canción, pulsa **Sonido** y elige la entrada, la salida y el plugin. Para oír solo la canción basta con la salida. macOS pedirá permiso para usar el micrófono: es la entrada de la guitarra. Con cada versión nueva puede volver a pedirlo.
 4. Pulsa «Escuchar mi guitarra». Empieza apagada cada vez que abres la app.
 
 La primera vez que enciendas «Grabar vídeo», macOS pedirá permiso para usar la cámara. Si dijiste que no, se cambia en Ajustes del Sistema, Privacidad y seguridad, Cámara.
@@ -69,7 +75,7 @@ Hace falta Windows 10 o 11, de 64 bits.
 
 1. Descarga `Trastazo-Setup.exe` de la [última versión](https://github.com/dRockdriguez/trastazo/releases/latest) y ábrelo. No está firmado: si Windows avisa de que ha protegido tu PC, pulsa «Más información» y «Ejecutar de todas formas».
 2. Abre Trastazo desde el menú Inicio.
-3. En **Sonido**, elige la entrada, la salida y el plugin, que tiene que ser VST3. Para oír solo la canción basta con la salida.
+3. Al abrir una canción, pulsa **Sonido** y elige la entrada, la salida y el plugin, que tiene que ser VST3. Para oír solo la canción basta con la salida.
 4. Pulsa «Escuchar mi guitarra». Empieza apagada cada vez que abres la app.
 
 La app usa el modo de Windows con menos retardo en tu interfaz. Si es el exclusivo, mientras Trastazo está abierto los demás programas no suenan por ella.
@@ -128,3 +134,11 @@ Los instrumentos son de [GeneralUser GS](https://www.schristiancollins.com), de 
 ## Vídeo
 
 El vídeo se crea con [Mediabunny](https://mediabunny.dev), con licencia MPL 2.0. Si el sistema no puede codificar el sonido en AAC, se usa su codificador, `@mediabunny/aac-encoder`, que lleva parte de [FFmpeg](https://ffmpeg.org), con licencia LGPL 2.1. Las licencias van dentro de la app.
+
+## Aspecto
+
+La letra es [Jost](https://github.com/indestructible-type/Jost), de The Jost Project Authors, con licencia SIL Open Font License 1.1, del paquete `@fontsource-variable/jost`. Va incluida, con su licencia, y no se pide nada a internet.
+
+El fondo es propio: `ui/src/assets/local-de-ensayo.jpg`, generado a partir de `ui/scripts/local-de-ensayo-escena.js`, una escena de Three.js con las formas y las texturas creadas por código.
+
+Para revisar las pantallas, `npm run build && node scripts/check-visual.mjs --output <carpeta>`, en `ui/`, guarda una captura de cada una a 1440×820 y 1000×700, y avisa de controles fuera de la vista y de textos con poco contraste. Necesita Google Chrome.

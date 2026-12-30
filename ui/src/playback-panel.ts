@@ -132,7 +132,9 @@ export function createPlaybackPanel(
     ...(recording ? [recording.cameraFrame] : []),
   );
 
+  // Se ve como un símbolo, que pone el estilo. El texto sigue siendo su nombre.
   const playButton = createButton('Reproducir');
+  playButton.className = 'play';
   const restartButton = createButton('Volver al principio');
   const orderButton = createToggle('Cuerda grave arriba', false, (pressed) => {
     lowOnTop = pressed;
@@ -203,7 +205,9 @@ export function createPlaybackPanel(
     }
     const { score, timeline, player } = song;
     const seconds = player.seconds();
-    setText(playButton, player.isPlaying() ? 'Pausar' : 'Reproducir');
+    const isPlaying = player.isPlaying();
+    setText(playButton, isPlaying ? 'Pausar' : 'Reproducir');
+    playButton.classList.toggle('playing', isPlaying);
     const barText = `Compás ${timeline.barAt(seconds)} de ${score.bars}`;
     setText(bar, barText);
     showScore();

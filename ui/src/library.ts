@@ -150,7 +150,9 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
   const catalog = document.createElement('div');
   catalog.className = 'catalog';
   catalog.append(folders.mover, emptyExplanation, songList);
-  element.append(toolbar, notice, folders.element, catalog, removal.element);
+  const heading = createElementWithText('p', 'Canciones');
+  heading.className = 'screen-name';
+  element.append(toolbar, notice, folders.element, catalog, heading, removal.element);
 
   bridge.onEvent((event) => {
     if (event.type === 'library') {

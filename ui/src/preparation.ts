@@ -71,7 +71,12 @@ export function createPreparation(
     [['Enter'], 'Tocar'],
     ...(backToLibrary ? [[['Esc'], 'Volver'] as KeyHint] : []),
   ]);
-  start.append(missing, playButton, keys);
+  const heading = createElementWithText('p', 'Elige tu pista');
+  heading.className = 'screen-name';
+  const corner = document.createElement('div');
+  corner.className = 'screen-corner';
+  corner.append(heading, keys);
+  start.append(playButton, missing, corner);
 
   const element = document.createElement('section');
   element.className = 'preparation';
