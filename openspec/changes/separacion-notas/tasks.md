@@ -30,7 +30,7 @@ Solo el grupo 7 exige que David pruebe con el instrumento.
 
 ## 6. Comprobación en la app
 
-- [ ] 6.1 En una ventana de 1440 por 820, con los controles de la app de escritorio a la vista, el control nuevo y los demás se ven sin desplazar la página (criterio 13), también con un trozo marcado. Si no caben, se ajusta el aspecto. Recorrido con guitarra, bajo y batería: mover la separación en marcha, saltar, repetir un trozo y volver al principio, sin errores en la consola.
+- [x] 6.1 En una ventana de 1440 por 820, con los controles de la app de escritorio a la vista, el control nuevo y los demás se ven sin desplazar la página (criterio 13), también con un trozo marcado. Si no caben, se ajusta el aspecto. Recorrido con guitarra, bajo y batería: mover la separación en marcha, saltar, repetir un trozo y volver al principio, sin errores en la consola.
 
 ## 7. Pruebas de David
 

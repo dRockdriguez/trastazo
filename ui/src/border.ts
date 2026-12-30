@@ -1,7 +1,7 @@
 import { ExtrudeGeometry, MeshBasicMaterial, Path, Shape, ShapeGeometry, type BufferGeometry } from 'three';
 
 /** Lo que sobresale de una nota el borde que la resalta. No se toca con el de la cuerda de al lado. */
-const THICKNESS = 0.08;
+const THICKNESS = 0.07;
 /** El de los golpes es un aro con cuerpo: tumbado y plano, de lejos no se vería. */
 const RIM_THICKNESS = 0.1;
 const RIM_HEIGHT = 0.06;
