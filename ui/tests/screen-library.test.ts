@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibrarySong } from '../src/library-bridge';
+import type { SoundCommand, SoundState } from '../src/sound-bridge';
 import { installFakeDialogs, isReachable } from './fake-dialog';
 import { createFakeLibraryApp, type FakeLibraryApp } from './fake-library';
 import { readTestScore } from './helpers';
 import {
   click,
+  createFakeDesktopApp,
   createFakeHighway,
   damagedFile,
   disableCountIn,
@@ -995,5 +997,32 @@ describe('Avisos de la biblioteca', () => {
     await vi.waitFor(() => expect(addCommands(app)).toHaveLength(1));
     expect(addCommands(app)[0]!.fileName).toBe('repeats.gp');
     expect(libraryNotice()).toContain('raro.gp');
+  });
+});
+
+describe('Recordar la última pista elegida, con la app sonando', () => {
+  it('con la pista guardada, «Tocar» manda la canción al motor y después sus notas a comprobar', async () => {
+    const desktop = createFakeDesktopApp({} as SoundState);
+    const sent: SoundCommand[] = [];
+    const send = desktop.bridge.send;
+    desktop.bridge.send = (command) => {
+      sent.push(command);
+      send(command);
+    };
+    const app = createFakeLibraryApp();
+    startApp(createFakeHighway, desktop.bridge, null, app.environment);
+    const quintet = { ...QUINTET, lastTrack: 1 };
+    app.send({ type: 'library', folders: [], songs: [quintet] });
+    await openSong(app, quintet);
+
+    play();
+
+    const types = sent.map(({ type }) => type);
+    expect(types).toContain('loadSong');
+    expect(types.indexOf('setCheckedNotes')).toBeGreaterThan(types.indexOf('loadSong'));
+    const checked = desktop.checkedNotes().at(-1)!;
+    // Las del bajo, la pista guardada, que tiene cuatro cuerdas.
+    expect(checked.strings).toHaveLength(4);
+    expect(checked.notes.length).toBeGreaterThan(0);
   });
 });
