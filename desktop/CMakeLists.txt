@@ -52,6 +52,7 @@ set(core_sources
     src/SoundController.cpp
     src/SoundProtocol.cpp
     src/Transport.cpp
+    src/VideoProtocol.cpp
     src/WindowsRules.cpp)
 
 # La página ya compilada va dentro del ejecutable.
