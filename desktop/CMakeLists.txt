@@ -34,6 +34,7 @@ FetchContent_MakeAvailable(JUCE)
 
 # Lo comparten la app y los tests. Main.cpp y los adaptadores de cada sistema no van aquí.
 set(core_sources
+    src/AtomicWrite.cpp
     src/AudioClock.cpp
     src/AudioEngine.cpp
     src/BankSynth.cpp

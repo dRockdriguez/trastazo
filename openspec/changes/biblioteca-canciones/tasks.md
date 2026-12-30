@@ -4,7 +4,7 @@ Cada tarea se hace con TDD. Entre corchetes, los criterios de la issue 44 que cu
 
 ## 1. Guardar la biblioteca (C++)
 
-- [ ] 1.1 Extraer la escritura atómica de `SettingsStore` a una función común; verificar con `SettingsStoreTests` sin cambios.
+- [x] 1.1 Extraer la escritura atómica de `SettingsStore` a una función común; verificar con `SettingsStoreTests` sin cambios.
 - [ ] 1.2 `LibraryStore` guarda y recupera canciones, carpetas y todos sus datos [1]; un índice que no se entiende se aparta como `.damaged`. Verificar en `ctest`.
 - [ ] 1.3 `LibraryController` añade una canción: copia, datos y SHA-256; el original no se toca y la canción sigue al borrarlo; si no se puede escribir, `failed` sin dejar entrada [2, 3]. Verificar en `ctest`.
 - [ ] 1.4 Un contenido idéntico, con cualquier nombre, da `duplicate` y no añade nada [4]. Verificar en `ctest`.
