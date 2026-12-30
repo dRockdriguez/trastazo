@@ -1,0 +1,174 @@
+// Se ejecuta antes que la página. Mide las imágenes y graba la autopista cuando la app lo pide.
+(() => {
+  const ANCHO = 1920;
+  const RITMO = 60;
+  const LENTA_MS = 25;
+  const emitir = (evento, datos) => window.__JUCE__.backend.emitEvent(evento, datos);
+
+  let autopista = null;
+  const pedirContexto = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (tipo, ...resto) {
+    const contexto = pedirContexto.call(this, tipo, ...resto);
+    if (tipo === 'webgl2' && contexto) autopista = this;
+    return contexto;
+  };
+
+  const boton = (texto) => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === texto);
+  const enMarcha = () => {
+    const cuenta = document.querySelector('.count-in');
+    return Boolean(document.querySelector('.game:not([hidden])') && boton('Pausar') && cuenta?.hidden);
+  };
+
+  let anterior = null;
+  let imagenes = 0;
+  let lentas = 0;
+  let milisegundos = 0;
+  let sigue = false;
+  // Buscar los botones en cada imagen falsearía la medida.
+  setInterval(() => {
+    sigue = enMarcha();
+  }, 200);
+  requestAnimationFrame(function medir(ahora) {
+    requestAnimationFrame(medir);
+    if (!sigue) {
+      anterior = null;
+      return;
+    }
+    if (anterior !== null) {
+      const intervalo = ahora - anterior;
+      imagenes++;
+      if (intervalo > LENTA_MS) lentas++;
+      milisegundos += intervalo;
+    }
+    anterior = ahora;
+    if (milisegundos < 500) return;
+    emitir('medida', { imagenes, lentas, milisegundos });
+    imagenes = lentas = milisegundos = 0;
+  });
+
+  let camara = null;
+  let grabadora = null;
+  let envio = Promise.resolve();
+
+  /** Enseña la cámara en una esquina de la autopista. Con `simular`, si no hay cámara pone una inventada. */
+  async function encenderCamara(simular) {
+    if (camara) return 'ya encendida';
+    let imagen;
+    let descripcion;
+    try {
+      if (!navigator.mediaDevices) throw new Error(`sin mediaDevices, contexto seguro: ${window.isSecureContext}`);
+      imagen = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+      });
+      const { width, height, frameRate } = imagen.getVideoTracks()[0].getSettings();
+      descripcion = `${width}x${height} a ${Math.round(frameRate)}`;
+    } catch (error) {
+      if (!simular) throw error;
+      descripcion = `simulada (${error})`;
+      const inventada = document.createElement('canvas');
+      inventada.width = 1280;
+      inventada.height = 720;
+      const dibujo = inventada.getContext('2d');
+      setInterval(() => {
+        dibujo.fillStyle = `hsl(${(performance.now() / 10) % 360} 80% 50%)`;
+        dibujo.fillRect(0, 0, 1280, 720);
+      }, 33);
+      imagen = inventada.captureStream();
+    }
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = imagen;
+    video.style.cssText = 'position:absolute;right:1rem;bottom:1rem;width:24%;border-radius:.5rem;z-index:5';
+    document.querySelector('.view').append(video);
+    await video.play();
+    camara = video;
+    return descripcion;
+  }
+
+  function empezar() {
+    if (!autopista?.isConnected) throw new Error('No hay autopista a la vista');
+    const lienzo = document.createElement('canvas');
+    lienzo.width = ANCHO;
+    lienzo.height = Math.round((ANCHO * autopista.height) / autopista.width / 2) * 2;
+    const dibujo = lienzo.getContext('2d', { alpha: false });
+    const tipo = ['video/mp4;codecs=avc1.64002A', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t));
+    if (!tipo) throw new Error('No se puede grabar en MP4');
+    const actual = new MediaRecorder(lienzo.captureStream(), { mimeType: tipo, videoBitsPerSecond: 10_000_000 });
+    grabadora = actual;
+    let ultima = -Infinity;
+    let copiadas = 0;
+    // Se pide después que la página, así que en cada imagen se ejecuta cuando la autopista ya está pintada.
+    requestAnimationFrame(function copiar(ahora) {
+      if (actual.state === 'inactive' && ultima > 0) return;
+      requestAnimationFrame(copiar);
+      if (ahora - ultima < 1000 / RITMO - 2) return;
+      ultima = ahora;
+      dibujo.drawImage(autopista, 0, 0, lienzo.width, lienzo.height);
+      copiadas++;
+      if (!camara?.videoWidth) return;
+      const ancho = lienzo.width * 0.24;
+      const alto = (ancho * camara.videoHeight) / camara.videoWidth;
+      dibujo.drawImage(camara, lienzo.width - ancho - 20, lienzo.height - alto - 20, ancho, alto);
+    });
+    actual.addEventListener('start', () => emitir('grabacionEmpezada', { tipo: actual.mimeType, alto: lienzo.height }));
+    actual.addEventListener('error', (e) => emitir('grabacionFallida', { error: String(e.error ?? 'desconocido') }));
+    actual.addEventListener('dataavailable', ({ data }) => {
+      if (data.size === 0) return;
+      envio = envio.then(
+        () =>
+          new Promise((listo) => {
+            const lector = new FileReader();
+            lector.addEventListener('load', () => {
+              emitir('trozo', { datos: lector.result.slice(lector.result.indexOf(',') + 1) });
+              listo();
+            });
+            lector.readAsDataURL(data);
+          }),
+      );
+    });
+    actual.addEventListener('stop', () => {
+      envio = envio.then(() => emitir('grabacionTerminada', { copiadas }));
+    });
+    actual.start(250);
+  }
+
+  async function abrirEjemplo(base64) {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const lista = new DataTransfer();
+    lista.items.add(new File([bytes], 'demo.gp'));
+    const selector = document.querySelector('input[type=file]');
+    selector.files = lista.files;
+    selector.dispatchEvent(new Event('change'));
+    const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
+    await esperar(3000);
+    document.querySelector('input[name=played-track]:not(:disabled)').click();
+    await esperar(300);
+    boton('Tocar').click();
+    await esperar(1000);
+    boton('Reproducir').click();
+    // La canción de ejemplo es corta.
+    setInterval(() => boton('Reproducir')?.click(), 300);
+  }
+
+  window.prueba = {
+    encenderCamara(simular) {
+      encenderCamara(simular).then(
+        (descripcion) => emitir('camara', { descripcion }),
+        (error) => emitir('camara', { error: String(error) }),
+      );
+    },
+    empezar() {
+      try {
+        empezar();
+      } catch (error) {
+        emitir('grabacionFallida', { error: String(error) });
+      }
+    },
+    parar: () => grabadora?.stop(),
+    abrirEjemplo: (datos) => {
+      abrirEjemplo(datos).catch((error) => emitir('grabacionFallida', { error: String(error) }));
+    },
+  };
+})();
