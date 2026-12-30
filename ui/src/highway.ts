@@ -77,6 +77,8 @@ const VISIBLE_FRETS = 12;
 const NOTE_WIDTH = 0.86;
 const NOTE_HEIGHT = 0.46;
 const TEXT_SIZE = 0.5;
+/** Por delante de las notas que están en la línea: una cuerda al aire que aún suena taparía el hueco. */
+const SLOT_Z = 0.11;
 /** Más ancho que la ventana: una cuerda al aire se toca sin pisar ningún traste. */
 const OPEN_STRING_WIDTH = 40;
 const WHITE = new Color(0xffffff);
@@ -337,9 +339,9 @@ export function createHighway(container: HTMLElement): Highway {
       const y = sceneY(level);
       const marker = slots.nextItem();
       marker.material.color.set(color).multiplyScalar(intensity);
-      marker.position.set(x, y, 0.05);
+      marker.position.set(x, y, SLOT_Z);
       marker.scale.set(NOTE_WIDTH, NOTE_HEIGHT, 1);
-      drawText(text, toStep(intensity), x, y, 0.06, TEXT_ORDER);
+      drawText(text, toStep(intensity), x, y, SLOT_Z + 0.01, TEXT_ORDER);
     }
     for (const bounds of chords.values()) {
       const { bottom, top, z, opacity } = bounds;

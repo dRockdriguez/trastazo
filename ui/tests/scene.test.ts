@@ -316,4 +316,18 @@ describe('Hueco de la próxima nota', () => {
     expect(shown(5, 2)).toEqual([true]);
     expect(shown(0, 1.95)).toEqual([true]);
   });
+
+  it('en la línea, un error de redondeo no deja a la nota sin número ni con el hueco', () => {
+    const [arriving] = view([note({ start: 2 })], 2);
+    const almost = { ...arriving!, timeLeft: 1e-9 };
+
+    expect(showsOwnText(almost)).toBe(true);
+    expect(slotsIn([almost])).toEqual([]);
+  });
+
+  it('mientras suena una nota en el mismo sitio no hay hueco: su número ya está ahí', () => {
+    const events = [note({ start: 1, duration: 1 }), note({ start: 2 })];
+
+    expect(slots(events, 1.5)).toEqual([]);
+  });
 });

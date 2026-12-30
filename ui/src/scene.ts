@@ -96,6 +96,8 @@ export function stringsInUse(notes: VisibleNote[]): Set<number> {
 const SLOT_LEAD_TIME = 1;
 /** Desde aquí la nota ya se ve encima de su hueco. */
 const SLOT_OVERLAP_TIME = 0.1;
+/** Al saltar a un compás, el redondeo puede dejar la nota un pelo antes de la línea. */
+const hasArrived = (timeLeft: number) => timeLeft <= 1e-6;
 
 /** El sitio de la cuerda donde va a caer una nota. */
 export interface Slot {
@@ -108,13 +110,19 @@ export interface Slot {
   intensity: number;
 }
 
-/** Los huecos que se ven. Si van a caer varias notas en el mismo sitio, manda la primera. */
+/**
+ * Los huecos que se ven. Si van a caer varias notas en el mismo sitio, manda la primera.
+ * Donde aún suena una nota no hay hueco: ya está ella, con su número.
+ */
 export function slotsIn(notes: VisibleNote[]): Slot[] {
   const slots = new Map<string, Slot>();
-  for (const { timeLeft, string, level, color, fret, text, open } of notes) {
-    if (open || timeLeft <= 0 || timeLeft >= SLOT_LEAD_TIME) continue;
-    const place = `${string} ${fret}`;
-    if (slots.has(place)) continue;
+  const placeOf = ({ string, fret }: VisibleNote) => `${string} ${fret}`;
+  const taken = new Set(notes.filter(({ timeLeft }) => hasArrived(timeLeft)).map(placeOf));
+  for (const note of notes) {
+    const { timeLeft, string, level, color, fret, text, open } = note;
+    if (open || hasArrived(timeLeft) || timeLeft >= SLOT_LEAD_TIME) continue;
+    const place = placeOf(note);
+    if (taken.has(place) || slots.has(place)) continue;
     slots.set(place, { string, level, color, fret, text, intensity: 1 - timeLeft / SLOT_LEAD_TIME });
   }
   return [...slots.values()];
@@ -122,7 +130,7 @@ export function slotsIn(notes: VisibleNote[]): Slot[] {
 
 /** Mientras cae en su hueco, la nota no pinta su número: ya lo lleva el hueco, y se vería doble. */
 export function showsOwnText({ timeLeft, open }: VisibleNote): boolean {
-  return open || timeLeft <= 0 || timeLeft >= SLOT_OVERLAP_TIME;
+  return open || hasArrived(timeLeft) || timeLeft >= SLOT_OVERLAP_TIME;
 }
 
 /** Los trastes de una guitarra. */

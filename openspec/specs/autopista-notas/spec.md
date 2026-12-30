@@ -94,6 +94,14 @@ Durante el segundo anterior a cada nota pisada, la autopista SHALL marcar en su 
 - **WHEN** van a caer dos notas en la misma cuerda y el mismo traste en menos de un segundo
 - **THEN** se ve un solo hueco, con el texto de la primera
 
+#### Scenario: Cuerda al aire que aún suena
+- **WHEN** suena una nota al aire y faltan 0,5 segundos para una nota pisada en la misma cuerda
+- **THEN** el hueco y su número se ven por delante de la cuerda que suena
+
+#### Scenario: Nota que aún suena en el mismo sitio
+- **WHEN** suena una nota larga y la siguiente va en la misma cuerda y el mismo traste
+- **THEN** no hay hueco mientras suena la primera, que ya muestra su número
+
 #### Scenario: La nota cae en su hueco
 - **WHEN** la nota se superpone a su hueco
 - **THEN** se lee un solo número
