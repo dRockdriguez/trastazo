@@ -1,6 +1,7 @@
 import { createDrumScene } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
 import { createButton, createPercentageSlider, createToggle, type PercentageSlider } from './elements';
+import type { LibraryBridge } from './library-bridge';
 import { createScene, visibleBoundaries, visibleMarks } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
@@ -8,6 +9,8 @@ import { createLegend } from './legend';
 import { checkedGroups, type Marks } from './marks';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
+import { createPractice, type Practice } from './practice';
+import type { Progress } from './practice-report';
 import type { Recording } from './recording';
 import type { SoundBridge, SoundCommand } from './sound-bridge';
 import { HAND_SECONDS, visibleSeconds } from './spacing';
@@ -29,6 +32,15 @@ export interface Environment {
   sound: SoundBridge | null;
   /** null en el navegador. */
   video: VideoEnvironment | null;
+  /** null en el navegador, donde la primera pantalla es la preparación. */
+  library: LibraryEnvironment | null;
+}
+
+/** Lo que hace falta para la biblioteca. */
+export interface LibraryEnvironment {
+  bridge: LibraryBridge;
+  /** Llama a `tick` cada segundo, también sin fotogramas. */
+  onEverySecond(tick: () => void): void;
 }
 
 /** Lo que hace falta para grabar vídeo. */
@@ -49,6 +61,10 @@ export interface PlaybackPanel {
   selectTrack(trackIndex: number): void;
   /** Cancela también la cuenta atrás. */
   pause(): void;
+  /** Avisa después de cada pausa, también si ya estaba parada. */
+  onPause(listener: () => void): void;
+  /** Lo practicado de la canción abierta, que se puede seguir preguntando aunque se abra otra. */
+  progress(): Progress;
   /** Falso en pausa y durante la cuenta atrás. */
   isSongMoving(): boolean;
 }
@@ -57,6 +73,7 @@ interface Song {
   score: Score;
   timeline: Timeline;
   player: Player;
+  practice: Practice;
 }
 
 /** Lo que se ve de una pista en ese segundo de la canción. */
@@ -149,6 +166,7 @@ export function createPlaybackPanel(
   let song: Song | null = null;
   let viewAt: ViewAt | null = null;
   let highway: Highway | null = null;
+  let pauseListener = () => {};
   /** La pista cuyas notas tiene la app para comprobar, o null si no tiene las de ninguna. */
   let checkedTrack: number | null = null;
   /** Crece con cada envío de notas, para no confundir sus resultados con los de otro. */
@@ -193,6 +211,7 @@ export function createPlaybackPanel(
     if (!song) return;
     song.player.pause();
     recording?.stop(song.player.songEnd() ?? environment.now());
+    pauseListener();
   }
 
   function seekToBar(index: number): void {
@@ -293,13 +312,17 @@ export function createPlaybackPanel(
       const timeline = createTimeline(score);
       // Antes que las órdenes del reproductor, que ya manda alguna al prepararlo.
       environment.sound?.send(loadSongCommand(score, timeline));
+      const practice = createPractice(environment.now, timeline.duration);
       const player = createPlayer(environment.now, timeline.duration, timeline.countInAt, {
         lead: environment.lead,
-        onTransport: (transport) => environment.sound?.send({ type: 'setTransport', ...transport }),
+        onTransport: (transport) => {
+          practice.onTransport(transport);
+          environment.sound?.send({ type: 'setTransport', ...transport });
+        },
       });
       player.setSpeed(speed.control.valueAsNumber / 100);
       player.setCountInEnabled(countInEnabled);
-      song = { score, timeline, player };
+      song = { score, timeline, player, practice };
       checkedTrack = null;
       marks.clear();
       showLoop();
@@ -327,6 +350,13 @@ export function createPlaybackPanel(
       recording?.enterGame(highway !== null);
     },
     pause,
+    onPause(listener) {
+      pauseListener = listener;
+    },
+    progress() {
+      const { player, practice } = song!;
+      return { seconds: practice.seconds, completions: practice.completions, isPlaying: player.isPlaying };
+    },
     isSongMoving: () => song !== null && song.player.isPlaying() && song.player.countIn() === null,
   };
 }

@@ -2,7 +2,6 @@
 
 #include "JsonValues.h"
 
-#include <cmath>
 #include <memory>
 #include <utility>
 
@@ -41,30 +40,6 @@ juce::String toString (VideoFailure reason)
 
     jassertfalse;
     return {};
-}
-
-// Un entero que no es negativo, menor que 2^53: desde ahí la página ya no distingue cada uno del siguiente.
-std::optional<juce::int64> readInteger (const juce::var& value)
-{
-    constexpr double limit = 9007199254740992.0;
-    const auto number = readMeasure (value);
-    if (! number.has_value() || *number >= limit || ! juce::exactlyEqual (*number, std::floor (*number)))
-        return std::nullopt;
-
-    return static_cast<juce::int64> (*number);
-}
-
-std::optional<juce::MemoryBlock> readBase64 (const juce::var& value)
-{
-    const auto text = readString (value);
-    if (! text.has_value())
-        return std::nullopt;
-
-    juce::MemoryOutputStream bytes;
-    if (! juce::Base64::convertFromBase64 (bytes, *text))
-        return std::nullopt;
-
-    return bytes.getMemoryBlock();
 }
 }
 

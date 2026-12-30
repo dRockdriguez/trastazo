@@ -1,0 +1,185 @@
+#include "LibraryStore.h"
+
+#include <juce_core/juce_core.h>
+
+namespace
+{
+using namespace trastazo;
+
+juce::String utf8 (const char* text) { return juce::String::fromUTF8 (text); }
+
+// Carpeta propia de cada caso, que se borra al terminar.
+struct TemporaryFolder
+{
+    TemporaryFolder() { folder.createDirectory(); }
+    ~TemporaryFolder() { folder.deleteRecursively(); }
+
+    juce::File library() const { return folder.getChildFile ("library"); }
+    juce::File index() const { return library().getChildFile ("library.json"); }
+    juce::File damaged() const { return library().getChildFile ("library.json.damaged"); }
+
+    const juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                  .getChildFile ("trastazo-tests-" + juce::Uuid().toString());
+};
+
+// Dos carpetas, una de ellas vacía; una canción con todos sus datos y otra recién añadida.
+Library fullLibrary()
+{
+    LibrarySong played;
+    played.id = "3f2a";
+    played.fileName = utf8 ("Canción  del Árbol.GP5");
+    played.extension = "gp5";
+    played.title = utf8 ("Canción del Árbol");
+    played.artist = utf8 ("Íñigo y los Ñandús");
+    played.instruments = { "guitar", "bass", "drums" };
+    played.size = 5'000'000'000; // no cabe en 32 bits
+    played.sha256 = juce::String::repeatedString ("ab", 32);
+    played.folderId = juce::String ("rock");
+    played.timesPlayed = 3;
+    played.secondsPlayed = 40.5;
+    played.lastPlayedAt = 1'798'588'800'123; // milisegundos desde 1970
+    played.lastTrack = 0;                    // la primera pista no es «ninguna»
+
+    LibrarySong added;
+    added.id = "9c1b";
+    added.fileName = "ensayo.gp";
+    added.extension = "gp";
+    added.size = 12;
+    added.sha256 = juce::String::repeatedString ("cd", 32);
+
+    Library library;
+    library.folders = { { "rock", utf8 ("Rock  añejo") }, { "vacia", "Directo" } };
+    library.songs = { played, added };
+    return library;
+}
+
+class LibraryStoreTests final : public juce::UnitTest
+{
+public:
+    LibraryStoreTests() : juce::UnitTest ("LibraryStore", "trastazo") {}
+
+    void runTest() override
+    {
+        beginTest (utf8 ("Volver a abrirla: se conservan las canciones, las carpetas y todos sus datos"));
+        {
+            const TemporaryFolder temporary;
+            expect (LibraryStore (temporary.library()).save (fullLibrary()));
+            expectSame (LibraryStore (temporary.library()).load(), fullLibrary());
+        }
+
+        beginTest (utf8 ("Guardar otra vez sustituye lo anterior, sin dejar archivos temporales"));
+        {
+            const TemporaryFolder temporary;
+            LibraryStore store (temporary.library());
+            expect (store.save (fullLibrary()));
+            expect (store.save (Library()));
+            expectSame (LibraryStore (temporary.library()).load(), Library());
+            expectEquals (temporary.library().getNumberOfChildFiles (juce::File::findFilesAndDirectories), 1,
+                          "Solo debe quedar library.json");
+        }
+
+        beginTest (utf8 ("El índice tiene los campos acordados, con null en lo que aún no hay"));
+        {
+            const TemporaryFolder temporary;
+            expect (LibraryStore (temporary.library()).save (fullLibrary()));
+            const auto json = juce::JSON::parse (temporary.index());
+
+            expectKeys (json, { "version", "folders", "songs" });
+            expectEquals (static_cast<int> (json["version"]), 1);
+            expectKeys (json["folders"][0], { "id", "name" });
+            for (int i = 0; i < 2; ++i)
+                expectKeys (json["songs"][i], { "id", "fileName", "extension", "title", "artist", "instruments",
+                                                "size", "sha256", "folderId", "timesPlayed", "secondsPlayed",
+                                                "lastPlayedAt", "lastTrack" });
+
+            const auto added = json["songs"][1];
+            expect (added["folderId"].isVoid(), "folderId");
+            expect (added["lastPlayedAt"].isVoid(), "lastPlayedAt");
+            expect (added["lastTrack"].isVoid(), "lastTrack");
+        }
+
+        beginTest (utf8 ("Sin índice la biblioteca está vacía y no se aparta nada"));
+        {
+            const TemporaryFolder temporary;
+            expectSame (LibraryStore (temporary.library()).load(), Library());
+            expect (! temporary.damaged().exists());
+        }
+
+        beginTest (utf8 ("Un índice que no se entiende da una biblioteca vacía y se aparta como library.json.damaged antes de escribir otro"));
+        {
+            for (const auto* text : { "", "hola", "[]", "7", "null", R"({"version":1,"songs":[{"id":"3f)" })
+            {
+                logMessage (juce::String ("  ") + juce::String (text).quoted());
+                const TemporaryFolder temporary;
+                temporary.library().createDirectory();
+                expect (temporary.index().replaceWithText (text), "No se ha podido preparar el índice del test");
+
+                LibraryStore store (temporary.library());
+                expectSame (store.load(), Library());
+                expect (store.save (fullLibrary()));
+
+                expect (temporary.damaged().existsAsFile(), "library.json.damaged");
+                expectEquals (temporary.damaged().loadFileAsString(), juce::String (text));
+                expectSame (LibraryStore (temporary.library()).load(), fullLibrary());
+            }
+        }
+
+        beginTest (utf8 ("Si no se puede escribir, save devuelve false"));
+        {
+            const TemporaryFolder temporary;
+            expect (temporary.library().replaceWithText ("contenido"));
+            expect (! LibraryStore (temporary.library()).save (fullLibrary()));
+            expectEquals (temporary.library().loadFileAsString(), juce::String ("contenido"));
+        }
+    }
+
+private:
+    void expectSame (const Library& actual, const Library& expected)
+    {
+        expectEquals (static_cast<int> (actual.folders.size()), static_cast<int> (expected.folders.size()), "folders");
+        if (actual.folders.size() == expected.folders.size())
+            for (size_t i = 0; i < expected.folders.size(); ++i)
+            {
+                expectEquals (actual.folders[i].id, expected.folders[i].id);
+                expectEquals (actual.folders[i].name, expected.folders[i].name);
+            }
+
+        expectEquals (static_cast<int> (actual.songs.size()), static_cast<int> (expected.songs.size()), "songs");
+        if (actual.songs.size() != expected.songs.size())
+            return;
+
+        for (size_t i = 0; i < expected.songs.size(); ++i)
+        {
+            const auto& song = actual.songs[i];
+            const auto& wanted = expected.songs[i];
+            expectEquals (song.id, wanted.id);
+            expectEquals (song.fileName, wanted.fileName);
+            expectEquals (song.extension, wanted.extension);
+            expectEquals (song.title, wanted.title);
+            expectEquals (song.artist, wanted.artist);
+            expectEquals (song.instruments.joinIntoString (","), wanted.instruments.joinIntoString (","));
+            expect (song.size == wanted.size, "size");
+            expectEquals (song.sha256, wanted.sha256);
+            expect (song.folderId == wanted.folderId, "folderId");
+            expectEquals (song.timesPlayed, wanted.timesPlayed);
+            expectEquals (song.secondsPlayed, wanted.secondsPlayed);
+            expect (song.lastPlayedAt == wanted.lastPlayedAt, "lastPlayedAt");
+            expect (song.lastTrack == wanted.lastTrack, "lastTrack");
+        }
+    }
+
+    void expectKeys (const juce::var& value, juce::StringArray expected)
+    {
+        juce::StringArray actual;
+        if (const auto* object = value.getDynamicObject())
+            for (const auto& property : object->getProperties())
+                actual.add (property.name.toString());
+
+        actual.sort (false);
+        expected.sort (false);
+        expectEquals (actual.joinIntoString (", "), expected.joinIntoString (", "));
+    }
+};
+
+LibraryStoreTests libraryStoreTests;
+}
