@@ -397,7 +397,7 @@ private:
         beginTest (utf8 ("Quitar el trozo en marcha no corta nada, y la canción pasa de largo"));
         {
             Player player (irregular);
-            player.transport.send (playLoop (1000.0, 4.0, { 4.0, 6.0, noCountIn }));
+            player.transport.send (playLoop (1000.0, 4.0, { 4.0, 6.0 }));
             player.runUntil (1001.0);
             const auto cutsBefore = player.all (Event::Kind::cut).size();
             player.transport.send (play (1001.5, 5.5));
@@ -517,7 +517,7 @@ private:
         beginTest (utf8 ("Un estado que llega tarde pero continúa lo que sonaba no corta ni repite nada"));
         {
             Player player (irregular);
-            player.transport.send (playLoop (1000.0, 4.0, { 4.0, 9.0, noCountIn }));
+            player.transport.send (playLoop (1000.0, 4.0, { 4.0, 9.0 }));
             player.runUntil (1001.0);
             const auto cutsBefore = player.all (Event::Kind::cut).size();
             player.transport.send (play (1000.980, 4.980));
@@ -657,9 +657,9 @@ private:
             for (const auto& sizes : { regular, irregular })
             {
                 constexpr double from = 4.0, to = 4.7654321, speed = 0.77;
-                const auto pass = (to - from + countIn.beats * countIn.secondsPerBeat) / speed;
+                const auto pass = (to - from) / speed;
                 Player player (sizes, 44100.0);
-                player.transport.send ({ 1000.0, true, from, countIn, Loop { from, to, countIn }, speed });
+                player.transport.send ({ 1000.0, true, from, countIn, Loop { from, to }, speed });
                 player.runUntil (1000.0 + pass * 101.5);
 
                 std::vector<std::int64_t> starts;
@@ -693,16 +693,14 @@ private:
                 expectSound (player);
             }
 
-        beginTest (utf8 ("La vuelta corta lo que sonaba en su muestra, antes de la cuenta"));
-        for (const auto& countIn : { noCountIn, fourBeats })
+        beginTest (utf8 ("La vuelta corta lo que sonaba en su muestra y sigue sin cuenta"));
         {
             Player player (irregular);
-            player.transport.send (playLoop (1000.0, 9.0, { 4.0, 10.0, countIn }));
+            player.transport.send ({ 1000.0, true, 9.0, noCountIn, Loop { 4.0, 10.0 }, 1.0 });
             player.runUntil (1002.0);
             expect (hasCutAt (player, 48000), "La vuelta no corta");
             const auto* stretch = player.stretchAt (48000);
-            expect (stretch != nullptr && juce::exactlyEqual (stretch->from, 4.0)
-                        && (stretch->kind == Event::Kind::countIn) == (countIn.beats > 0.0));
+            expect (stretch != nullptr && juce::exactlyEqual (stretch->from, 4.0) && stretch->kind == Event::Kind::song);
             expectSound (player);
         }
 
@@ -710,7 +708,7 @@ private:
         {
             // 24 muestras por vuelta y bloques de 512.
             Player player ({ 512 });
-            player.transport.send (playLoop (1000.0, 4.0, { 4.0, 4.0005, noCountIn }));
+            player.transport.send (playLoop (1000.0, 4.0, { 4.0, 4.0005 }));
             player.runUntil (1000.1);
             const auto song = player.all (Event::Kind::song);
             expect (! song.empty() && song.back().end() == 4800, "Deja de sonar");
@@ -722,7 +720,7 @@ private:
         for (const auto length : { 1.0e-5, 1.0e-9, 1.0e-13 })
         {
             Player player (irregular);
-            player.transport.send (playLoop (1000.0, 4.0, { 4.0, 4.0 + length, noCountIn }));
+            player.transport.send (playLoop (1000.0, 4.0, { 4.0, 4.0 + length }));
             try
             {
                 player.runUntil (1000.1);

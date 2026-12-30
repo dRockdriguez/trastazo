@@ -15,14 +15,9 @@ constexpr double sameness = 0.001;
 
 double durationOf (const CountIn& countIn) { return countIn.beats * countIn.secondsPerBeat; }
 
-bool isSame (const CountIn& a, const CountIn& b)
-{
-    return juce::exactlyEqual (a.beats, b.beats) && juce::exactlyEqual (a.secondsPerBeat, b.secondsPerBeat);
-}
-
 bool isSame (const Loop& a, const Loop& b)
 {
-    return juce::exactlyEqual (a.from, b.from) && juce::exactlyEqual (a.to, b.to) && isSame (a.countIn, b.countIn);
+    return juce::exactlyEqual (a.from, b.from) && juce::exactlyEqual (a.to, b.to);
 }
 }
 
@@ -32,7 +27,7 @@ Transport::Route::Route (const SetTransport& stateToUse, double duration)
     end = loops ? state.loop->to : duration;
 }
 
-double Transport::Route::passLength() const { return durationOf (state.loop->countIn) + end - state.loop->from; }
+double Transport::Route::passLength() const { return end - state.loop->from; }
 
 double Transport::Route::passStart (double pass) const
 {
@@ -258,9 +253,7 @@ void Transport::follow (int toSample, double toTime, const Block& block)
             if (route.passLength() / route.state.speed * block.sampleRate < 1.0)
                 earliest = cursor + 1;
 
-            currentCountIn = route.countIn (pass);
-            const auto counting = durationOf (currentCountIn) > 0.0;
-            position = { pass, counting, counting ? currentCountIn.beats : route.from (pass) };
+            position = { pass, false, route.from (pass) };
         }
         else
         {
