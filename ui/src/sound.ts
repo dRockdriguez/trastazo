@@ -1,6 +1,6 @@
 import { createToggle, type PercentageSlider } from './elements';
 import { createGuitarControls } from './guitar-controls';
-import type { SoundBridge } from './sound-bridge';
+import type { SoundBridge, SoundState } from './sound-bridge';
 import { createSoundNotices } from './sound-notices';
 import { createSoundPanel } from './sound-panel';
 import type { TracksPanel } from './tracks-panel';
@@ -13,6 +13,8 @@ export interface Sound {
   /** El botón y el volumen, para los controles del juego. */
   metronome: HTMLElement;
   gameNotices: HTMLElement;
+  /** El sistema en el que está abierta la app, según el último estado. */
+  system(): SoundState['system'];
 }
 
 /** Todo lo que solo existe dentro de la app de escritorio. Reparte su estado entre las piezas que lo enseñan. */
@@ -43,8 +45,11 @@ export function createSound(
   const panel = createSoundPanel(bridge.send, preparationNotices, preparationControls);
 
   let isFirstState = true;
+  /** El primer estado llega al abrir la app, antes de que se pueda entrar en el juego. */
+  let system: SoundState['system'] = 'mac';
   bridge.onInputLevel(guitar.showLevel);
   bridge.onState((state) => {
+    system = state.system;
     panel.show(state);
     guitar.show(state);
     onGuitar(state.guitarOn);
@@ -58,7 +63,7 @@ export function createSound(
     isFirstState = false;
   });
 
-  return { panel: panel.element, gameControls, gameNotices, metronome };
+  return { panel: panel.element, gameControls, gameNotices, metronome, system: () => system };
 }
 
 function createGroup(className: string, ...children: HTMLElement[]): HTMLElement {

@@ -47,14 +47,20 @@ set(core_sources
     src/NoteChecker.cpp
     src/NoteDetector.cpp
     src/NoteJudge.cpp
+    src/OutputTap.cpp
     src/PageServer.cpp
     src/PluginSession.cpp
     src/SettingsStore.cpp
     src/SongPlayer.cpp
     src/SoundBank.cpp
     src/SoundController.cpp
+    src/SoundConverter.cpp
     src/SoundProtocol.cpp
     src/Transport.cpp
+    src/VideoController.cpp
+    src/VideoFile.cpp
+    src/VideoProtocol.cpp
+    src/VideoServer.cpp
     src/WindowsRules.cpp)
 
 # La página ya compilada va dentro del ejecutable.
@@ -103,7 +109,11 @@ juce_add_gui_app(Trastazo
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "Para oír tu guitarra o tu bajo desde la interfaz de audio.")
+    MICROPHONE_PERMISSION_TEXT "Para oír tu guitarra o tu bajo desde la interfaz de audio."
+    CAMERA_PERMISSION_ENABLED TRUE
+    CAMERA_PERMISSION_TEXT "Para grabarte en vídeo mientras tocas."
+    # La página ve el vídeo grabado por HTTP, desde este mismo Mac.
+    PLIST_TO_MERGE "<plist><dict><key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict></dict></plist>")
 target_sources(Trastazo PRIVATE ${core_sources}
     src/Bridge.cpp
     src/Main.cpp)

@@ -14,6 +14,7 @@ juce::String mimeTypeFor (const juce::String& path)
     if (path.endsWith (".html")) return "text/html";
     if (path.endsWith (".js"))   return "text/javascript";
     if (path.endsWith (".css"))  return "text/css";
+    if (path.endsWith (".txt"))  return "text/plain";
     return "application/octet-stream";
 }
 }

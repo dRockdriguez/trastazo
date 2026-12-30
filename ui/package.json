@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@coderline/alphatab": "1.10.0",
+    "@mediabunny/aac-encoder": "1.66.8",
+    "mediabunny": "1.66.8",
     "three": "0.188.0"
   },
   "devDependencies": {

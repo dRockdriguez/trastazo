@@ -2,6 +2,7 @@
 
 #include "AudioClock.h"
 #include "NoteFeed.h"
+#include "OutputTap.h"
 #include "SongPlayer.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -37,6 +38,9 @@ public:
 
     SongPlayer& song() { return songPlayer; }
 
+    // Lo que sale por los altavoces, para el vídeo.
+    OutputTap& outputTap() { return tap; }
+
     // Con nullptr se quita. Devuelve false, y sigue el que había, si el plugin no
     // admite la guitarra como entrada.
     bool setPlugin (std::unique_ptr<juce::AudioProcessor> processor);
@@ -67,6 +71,7 @@ private:
     void updateInputPeak (const float* guitar, int numSamples);
     void addInstrument (const float* guitar, int numSamples);
     void writeOutput (float* const* outputs, int numOutputs, int numSamples);
+    void copyOutput (const float* const* outputs, int numOutputs, int numSamples, double blockTime);
 
     const std::function<double()> clock;
     NoteFeed* const noteFeed;
@@ -81,6 +86,7 @@ private:
     std::atomic<juce::uint32> blockCount { 0 };
     std::atomic<int> lateBlockCount { 0 };
     SongPlayer songPlayer;
+    OutputTap tap;
 
     // Protege la mezcla mientras se prepara. No es el del plugin, para que cambiarlo no calle la canción.
     juce::SpinLock mixLock;

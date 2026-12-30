@@ -161,6 +161,7 @@ void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
     const auto rate = device->getCurrentSampleRate();
     const auto block = device->getCurrentBufferSizeSamples();
     prepare (rate, block);
+    tap.prepare (rate);
     audioClock.open (rate, block, device->getOutputLatencyInSamples());
     // Las dos cifras del aparato ya incluyen su bloque.
     inputDelay = (device->getOutputLatencyInSamples() + device->getInputLatencyInSamples()) / rate;
@@ -191,13 +192,17 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
 
     const juce::SpinLock::ScopedTryLockType scoped (mixLock);
     if (! scoped.isLocked() || numSamples > mix.getNumSamples())
+    {
+        copyOutput (outputs, numOutputs, numSamples, blockTime);
         return;
+    }
 
     mix.clear (0, numSamples);
     songPlayer.addTo (mix, numSamples, blockTime, feed);
     if (guitar != nullptr)
         addInstrument (guitar, numSamples);
     writeOutput (outputs, numOutputs, numSamples);
+    copyOutput (outputs, numOutputs, numSamples, blockTime);
 
     if (listening && clock() - start > numSamples / mixRate)
         ++lateBlockCount;
@@ -263,5 +268,12 @@ void AudioEngine::writeOutput (float* const* outputs, int numOutputs, int numSam
             outputs[1][i] = juce::jlimit (-1.0f, 1.0f, right[i] * currentGain);
         }
     }
+}
+
+void AudioEngine::copyOutput (const float* const* outputs, int numOutputs, int numSamples, double blockTime)
+{
+    // Con una sola salida, el vídeo lleva lo mismo por los dos lados.
+    if (numOutputs > 0)
+        tap.push (outputs[0], outputs[numOutputs > 1 ? 1 : 0], numSamples, blockTime);
 }
 }

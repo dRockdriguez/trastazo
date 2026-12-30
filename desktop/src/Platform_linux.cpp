@@ -17,4 +17,6 @@ std::vector<DeviceFamily> createDeviceFamilies()
 
 void requestMicrophone (std::function<void (bool)> done) { done (true); }
 bool removeFrameRateLimit (juce::Component&) { return false; }
+void allowCameraBeforeCreatingWebView() {}
+void allowCamera (juce::Component&) {}
 }

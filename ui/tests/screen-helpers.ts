@@ -1,13 +1,19 @@
 import { expect, vi } from 'vitest';
 import type { DrumsView, Highway, StringsView, View } from '../src/highway';
+import type { VideoEnvironment } from '../src/playback-panel';
 import { createScreen } from '../src/screen';
 import type { NoteMarks, SoundBridge, SoundCommand, SoundState } from '../src/sound-bridge';
+import { isVisible } from './fake-dialog';
 import { readTestScore } from './helpers';
+
+export { isVisible };
 
 // Cada archivo de test simula '../src/highway', porque el módulo real carga Three.js.
 
 interface FakeHighway {
   container: HTMLElement;
+  /** Lleva en `data-paint` cuántas veces se ha pintado. */
+  canvas: HTMLCanvasElement;
   lastView: View | null;
   destroyed: boolean;
 }
@@ -22,13 +28,17 @@ let lead: number;
 let frameCallbacks: (() => void)[];
 export let highways: FakeHighway[];
 
-function createFakeHighway(container: HTMLElement): Highway {
-  const fake: FakeHighway = { container, lastView: null, destroyed: false };
+export function createFakeHighway(container: HTMLElement): Highway {
+  const canvas = document.createElement('canvas');
+  const fake: FakeHighway = { container, canvas, lastView: null, destroyed: false };
   highways.push(fake);
+  let paint = 0;
   return {
+    canvas,
     draw: (view) => {
       if (fake.destroyed) throw new Error('Se ha pintado una autopista ya destruida');
       fake.lastView = view;
+      canvas.dataset.paint = String(++paint);
     },
     destroy: () => {
       fake.destroyed = true;
@@ -52,10 +62,14 @@ export function startAppInBrowser(): void {
   createScreen(root);
 }
 
-/** `sound` es el puente con la app de escritorio. Sin él, la página está en el navegador. */
+/**
+ * `sound` es el puente con la app de escritorio. Sin él, la página está en el navegador.
+ * `video`, lo que hace falta para grabar, que en el navegador tampoco está.
+ */
 export function startApp(
   createHighway: (container: HTMLElement) => Highway = createFakeHighway,
   sound: SoundBridge | null = null,
+  video: VideoEnvironment | null = null,
 ): void {
   prepareRoot();
   createScreen(root, {
@@ -65,6 +79,7 @@ export function startApp(
     onEachFrame: (draw) => frameCallbacks.push(draw),
     createHighway,
     sound,
+    video,
   });
 }
 
@@ -140,6 +155,11 @@ export function frame(): void {
 export function elapse(secondCount: number): void {
   clock += secondCount;
   frame();
+}
+
+/** Pasa el tiempo con la ventana minimizada: no se pinta ningún fotograma. */
+export function elapseMinimized(secondCount: number): void {
+  clock += secondCount;
 }
 
 /** Adelanta el reloj de la canción, como al corregirlo con el del audio, sin que pase el tiempo. */
@@ -240,7 +260,6 @@ export function damagedFile(): File {
   return new File([complete.slice(0, complete.length / 2) as Uint8Array<ArrayBuffer>], 'cortado.gp');
 }
 
-export const isVisible = (element: Element) => element.isConnected && !element.closest('[hidden]');
 export const textOf = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 export function findButton(name: string): HTMLButtonElement | undefined {

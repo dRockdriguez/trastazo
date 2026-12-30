@@ -1,0 +1,11 @@
+[
+  { "type": "reset" },
+  { "type": "arm", "on": true },
+  { "type": "arm", "on": false },
+  { "type": "start", "id": 3, "from": 1234.5 },
+  { "type": "write", "id": 3, "position": 0, "data": "AAEC/f7/EA==" },
+  { "type": "write", "id": 3, "position": 5000000000, "data": "AAEC/f7/EA==" },
+  { "type": "finish", "id": 3 },
+  { "type": "save", "id": 3 },
+  { "type": "discard", "id": 3 }
+]

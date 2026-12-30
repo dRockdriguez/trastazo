@@ -8,6 +8,7 @@
 #include "SoundData.h"
 
 #include <algorithm>
+#include <future>
 
 namespace trastazo
 {
@@ -34,14 +35,27 @@ juce::File settingsFile()
    #endif
 }
 
+/** Solo para el vídeo que se graba: VideoFile la vacía al arrancar. JUCE no abre la app dos veces, así que
+    nunca es la de otra copia en marcha. */
+juce::File videoFolder()
+{
+   #if JUCE_MAC
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Caches/trastazo/video");
+   #elif JUCE_WINDOWS
+    return juce::File::getSpecialLocation (juce::File::windowsLocalAppData).getChildFile ("trastazo/video");
+   #else
+    return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".cache/trastazo/video");
+   #endif
+}
+
 class MainWindow final : public juce::DocumentWindow
 {
 public:
-    MainWindow (SoundController& controller, [[maybe_unused]] juce::MenuBarModel& menu)
+    MainWindow (SoundController& sound, VideoController& video, [[maybe_unused]] juce::MenuBarModel& menu)
         : DocumentWindow ("Trastazo", juce::Colour (0xff0b0e17), DocumentWindow::allButtons)
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (new Bridge (controller), false);
+        setContentOwned (new Bridge (sound, video), false);
        #if ! JUCE_MAC
         // En Mac va en la barra del sistema.
         setMenuBar (&menu);
@@ -62,7 +76,63 @@ public:
 
     void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
 
+    /** Responde sin valor si se cancela. */
+    void chooseVideoDestination (std::function<void (std::optional<juce::File>)> respond)
+    {
+        // Con el nombre ya terminado en .mp4, el diálogo la añade si falta, antes de avisar de que el archivo existe.
+        const auto proposed = juce::File::getSpecialLocation (juce::File::userMoviesDirectory)
+                                  .getChildFile (juce::Time::getCurrentTime().formatted ("Trastazo %Y-%m-%d %H.%M.mp4"));
+       #if JUCE_WINDOWS
+        juce::Component* const owner = this;
+       #else
+        // En Mac no se usa y, en Linux sin zenity, el diálogo quedaría dentro de la ventana, tapado por la página.
+        juce::Component* const owner = nullptr;
+       #endif
+        saveDialog = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Guardar vídeo"), proposed, "*.mp4", true, false, owner);
+
+        using Browser = juce::FileBrowserComponent;
+        saveDialog->launchAsync (Browser::saveMode | Browser::canSelectFiles | Browser::warnAboutOverwriting,
+                                 [respond = std::move (respond)] (const juce::FileChooser& dialog)
+                                 {
+                                     const auto chosen = dialog.getResult();
+                                     respond (chosen != juce::File() ? std::optional (withVideoExtension (chosen)) : std::nullopt);
+                                 });
+    }
+
+    void askBeforeClosing (std::function<void (CloseChoice)> respond)
+    {
+        // En Mac la pregunta sale pegada a la ventana, y minimizada no se vería.
+        if (isMinimised())
+            setMinimised (false);
+        toFront (true);
+
+        // Si la pregunta se cierra sin elegir, responde 0.
+        constexpr int cancel = 0, save = 1, discard = 2;
+        using Button = juce::MessageBoxButtonOptions;
+        using Role = juce::MessageBoxButtonRole;
+        const auto options = juce::MessageBoxOptions()
+                                 .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                 .withTitle (juce::String::fromUTF8 ("Hay un vídeo sin guardar"))
+                                 .withMessage (juce::String::fromUTF8 ("¿Quieres guardar el vídeo antes de cerrar Trastazo? Si lo descartas, se elimina."))
+                                 .withButton (Button ("Guardar", save))
+                                 .withButton (Button ("Descartar", discard).withRole (Role::destroy))
+                                 .withButton (Button ("Cancelar", cancel).withRole (Role::cancel))
+                                 .withAssociatedComponent (this);
+        closeQuestion = juce::NativeMessageBox::showScopedAsync (options, [respond = std::move (respond)] (int answer)
+        {
+            respond (answer == save ? CloseChoice::save : answer == discard ? CloseChoice::discard : CloseChoice::cancel);
+        });
+    }
+
 private:
+    /** Por si el diálogo no la ha puesto. Con el nombre cambiado ya no se ha avisado, así que no se pisa ningún archivo. */
+    static juce::File withVideoExtension (const juce::File& chosen)
+    {
+        if (chosen.hasFileExtension ("mp4"))
+            return chosen;
+        return chosen.getSiblingFile (chosen.getFileName() + ".mp4").getNonexistentSibling();
+    }
+
    #if ! JUCE_MAC
     /** En una pantalla pequeña la hace menor, para que no queden fuera la barra de título ni el menú. macOS ya lo hace solo. */
     void centreInScreen (int width, int height)
@@ -73,6 +143,9 @@ private:
         setBounds (screen.withSizeKeepingCentre (std::min (width, screen.getWidth() - frame), std::min (height, screen.getHeight() - frame)));
     }
    #endif
+
+    std::unique_ptr<juce::FileChooser> saveDialog;
+    juce::ScopedMessageBox closeQuestion;
 };
 
 class Menu final : public juce::MenuBarModel
@@ -107,6 +180,8 @@ private:
     SoundController& controller;
 };
 
+double secondsNow() { return juce::Time::getMillisecondCounterHiRes() / 1000.0; }
+
 /** Las piezas de la app, en el orden en que dependen unas de otras. */
 struct Trastazo
 {
@@ -119,10 +194,22 @@ struct Trastazo
     JucePluginHost plugins;
     SystemPermission permission;
     SettingsStore settings { settingsFile() };
-    SoundController controller { { devices, plugins, permission, settings, engine, notes,
-                                   [] { return juce::Time::getMillisecondCounterHiRes() / 1000.0; } } };
+    SoundController controller { { devices, plugins, permission, settings, engine, notes, secondsNow } };
+
+    DiskStorage disk;
+    VideoFile videoFile { videoFolder(), disk };
+    VideoServer videoServer;
+    /** La copia del vídeo a otra unidad. Al destruirse espera a que acabe, y el archivo tiene que seguir ahí. */
+    std::future<void> copying;
+    VideoController video { { engine.outputTap(), videoFile, videoServer,
+                              [this] (auto respond) { window.chooseVideoDestination (std::move (respond)); },
+                              [this] (auto work) { copying = std::async (std::launch::async, std::move (work)); },
+                              [this] (auto respond) { window.askBeforeClosing (std::move (respond)); },
+                              [] { juce::JUCEApplicationBase::quit(); },
+                              secondsNow } };
+
     Menu menu { controller };
-    MainWindow window { controller, menu };
+    MainWindow window { controller, video, menu };
 };
 
 class Application final : public juce::JUCEApplication
@@ -132,8 +219,22 @@ public:
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
     bool moreThanOneInstanceAllowed() override { return false; }
 
-    void initialise (const juce::String&) override { app = std::make_unique<Trastazo>(); }
+    void initialise (const juce::String&) override
+    {
+        platform::allowCameraBeforeCreatingWebView();
+        app = std::make_unique<Trastazo>();
+    }
+
     void shutdown() override { app.reset(); }
+
+    /** Llega al cerrar la ventana, con Cmd+Q y al cerrar la sesión. Si hay un vídeo sin guardar, la app no se cierra aún. */
+    void systemRequestedQuit() override
+    {
+        if (app != nullptr)
+            app->video.requestClose();
+        else
+            quit();
+    }
 
 private:
     std::unique_ptr<Trastazo> app;
