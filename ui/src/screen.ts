@@ -129,6 +129,32 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   for (const stage of stages) stage.tabIndex = -1;
   root.replaceChildren(...stages, ...(recording ? [recording.closingNotice, recording.recordedVideo] : []));
 
+  /** La pulsación de espacio es del juego hasta que se suelta. */
+  let isSpaceOurs = false;
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return;
+      // La app solo tiene una pantalla. En los tests quedan las de antes, ya fuera de la página.
+      // Una repetición no cambia de quién es. Con un diálogo abierto, la tecla es del diálogo.
+      if (!event.repeat) isSpaceOurs = game.isConnected && !game.hidden && !document.querySelector('dialog[open]');
+      if (!isSpaceOurs) return;
+      event.preventDefault();
+      if (!event.repeat) playback.togglePlay();
+    },
+    true,
+  );
+  document.addEventListener(
+    'keyup',
+    (event) => {
+      if (event.code !== 'Space' || !isSpaceOurs) return;
+      // Los botones y las casillas se accionan al soltar.
+      event.preventDefault();
+      isSpaceOurs = false;
+    },
+    true,
+  );
+
   function showStage(shown: HTMLElement): void {
     for (const stage of stages) stage.hidden = stage !== shown;
     shown.focus();

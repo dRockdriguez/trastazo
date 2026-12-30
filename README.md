@@ -9,7 +9,7 @@ Aplicación para practicar guitarra, bajo y batería con partituras de Guitar Pr
 El proyecto está empezando. Tiene dos pantallas:
 
 - **Preparación:** se abre la partitura y se elige la pista que se va a tocar. En la app, también la entrada, la salida y el plugin de la guitarra.
-- **Juego:** las notas llegan por una autopista en 3D, con botones para reproducir, pausar y volver al principio. Se puede elegir si la cuerda más grave va abajo o arriba.
+- **Juego:** las notas llegan por una autopista en 3D, con botones para reproducir, pausar y volver al principio. La barra espaciadora también pausa y reanuda. Se puede elegir si la cuerda más grave va abajo o arriba.
 
 Para practicar un trozo:
 

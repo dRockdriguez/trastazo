@@ -47,6 +47,8 @@ export interface PlaybackPanel {
   open(score: Score): void;
   /** Muestra la pista sin mover la canción. El panel tiene que estar ya en la página. */
   selectTrack(trackIndex: number): void;
+  /** Lo mismo que el botón «Reproducir» / «Pausar». */
+  togglePlay(): void;
   /** Cancela también la cuenta atrás. */
   pause(): void;
   /** Falso en pausa y durante la cuenta atrás. */
@@ -154,16 +156,7 @@ export function createPlaybackPanel(
   /** Crece con cada envío de notas, para no confundir sus resultados con los de otro. */
   let target = 0;
 
-  playButton.addEventListener('click', () => {
-    if (!song) return;
-    const { player } = song;
-    if (player.isPlaying()) {
-      pause();
-      return;
-    }
-    player.play();
-    if (highway) recording?.start(highway.canvas, player.songEnd);
-  });
+  playButton.addEventListener('click', togglePlay);
   recording?.onFinishRequested(pause);
   restartButton.addEventListener('click', () => song?.player.restart());
   clearLoopButton.addEventListener('click', () => {
@@ -188,6 +181,17 @@ export function createPlaybackPanel(
     highway.draw(viewAt(seconds));
     recording?.addImage(highway.canvas);
   });
+
+  function togglePlay(): void {
+    if (!song) return;
+    const { player } = song;
+    if (player.isPlaying()) {
+      pause();
+      return;
+    }
+    player.play();
+    if (highway) recording?.start(highway.canvas, player.songEnd);
+  }
 
   function pause(): void {
     if (!song) return;
@@ -326,6 +330,7 @@ export function createPlaybackPanel(
       legend.element.hidden = highway === null;
       recording?.enterGame(highway !== null);
     },
+    togglePlay,
     pause,
     isSongMoving: () => song !== null && song.player.isPlaying() && song.player.countIn() === null,
   };
