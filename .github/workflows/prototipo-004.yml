@@ -40,7 +40,7 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - name: Compilar la interfaz
         working-directory: ui
-        run: npm ci && npm run build && cd ../prototipos/004-grabar-video && npm ci && npm run build
+        run: npm ci && npx vite build && cd ../prototipos/004-grabar-video && npm ci && npm run build
       - name: Compilar la prueba
         run: |
           cmake -S prototipos/004-grabar-video -B build ${{ matrix.opciones }}
