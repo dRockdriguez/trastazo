@@ -53,6 +53,7 @@ set(core_sources
     src/SoundController.cpp
     src/SoundProtocol.cpp
     src/Transport.cpp
+    src/VideoFile.cpp
     src/VideoProtocol.cpp
     src/WindowsRules.cpp)
 

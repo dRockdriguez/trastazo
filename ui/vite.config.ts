@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 const LICENSES = {
   'mediabunny.txt': 'mediabunny/LICENSE',
   'mediabunny-aac-encoder.txt': '@mediabunny/aac-encoder/LICENSE',
-  'ffmpeg.md': '@mediabunny/aac-encoder/licenses/ffmpeg/LICENSE.md',
+  'ffmpeg.txt': '@mediabunny/aac-encoder/licenses/ffmpeg/LICENSE.md',
   'ffmpeg-lgpl-2.1.txt': '@mediabunny/aac-encoder/licenses/ffmpeg/COPYING.LGPLv2.1',
 };
 
