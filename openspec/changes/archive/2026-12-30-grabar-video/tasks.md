@@ -46,3 +46,5 @@ David prueba en la 1.1, la 4.3 y la 4.4.
   - Tras grabar 5 minutos con ToneGrid, «Copiar medidas» da 59 imágenes por segundo o más y 0 cortes (criterio 9, Mac).
   - Las notas, sus manos y el sonido van a la vez, al principio y al final de ese vídeo.
 - [ ] 4.4 **Prueba de David, con el instrumento,** pendiente de que tenga un PC con Windows: grabar 5 minutos con ToneGrid, con el mismo límite (criterio 9, Windows), y el aviso del permiso de la cámara.
+
+La 4.3 y la 4.4 se quedan sin marcar: David cerró la issue el 30 de diciembre de 2026 sin que conste su resultado.
