@@ -27,7 +27,9 @@ struct Verdict
 class NoteJudge
 {
 public:
-    void setNotes (const std::vector<int>& strings, std::vector<ExpectedNote> newNotes);
+    /** Empieza de cero: descarta las pendientes y no admite trozos de canción anteriores a la hora
+        `since`. Con las mismas cuerdas, la detección de ataques sigue. */
+    void setNotes (const std::vector<int>& newStrings, std::vector<ExpectedNote> newNotes, double since = 0.0);
     /** La canción va de `from` a `to` desde la hora `time`. */
     void song (double time, double from, double to, double speed);
     /** Entrada limpia. `time` es la hora de la primera muestra. */
@@ -64,6 +66,8 @@ private:
     std::vector<int> byStart; // índices de `notes`, por orden
     std::vector<Pending> pending;
     std::optional<double> songEnd; // hasta dónde llegó el último trozo
+    double songSince = 0.0;        // hora antes de la cual los trozos son de antes de empezar de cero
+    std::vector<int> strings;
     DetectorSettings settings;
     NoteDetector detector;
 

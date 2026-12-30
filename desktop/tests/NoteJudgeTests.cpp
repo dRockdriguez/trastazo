@@ -30,6 +30,13 @@ struct Pluck
     double until = 100.0; // cuando se apaga la cuerda
 };
 
+/** Empezar de cero sin cuenta atrás: en `at` se vuelven a pedir las notas, y la canción antigua
+    sigue sonando hasta `startsAt`, donde vuelve a empezar desde 0, a velocidad 1. */
+struct Restart
+{
+    double at = 0.0, startsAt = 0.0; // desde que empezó a sonar
+};
+
 struct Decision
 {
     bool hit = false;
@@ -52,6 +59,7 @@ struct Run
     std::function<std::optional<double> (double elapsed)> position;
     double loopEnd = 0.0;  // si no es 0, el trozo de 0 a `loopEnd` se repite, a velocidad 1
     double pauseAt = 100.0; // cuando se pausa el trozo, desde que empezó a sonar
+    std::optional<Restart> restart;
 
     std::vector<float> signal() const
     {
@@ -72,6 +80,7 @@ struct Run
         judge.setNotes (strings, notes);
         std::map<int, Decision> decisions;
         std::vector<Verdict> verdicts;
+        bool restarted = false;
         for (std::size_t first = 0; first + block <= signal.size(); first += block)
         {
             const auto time = audioStart + static_cast<double> (first) / rate;
@@ -82,7 +91,25 @@ struct Run
             };
             // Como `Transport`, el primer trozo empieza justo donde empieza la canción.
             const auto starts = std::max (time, songStart);
-            if (loopEnd > 0.0)
+            if (restart)
+            {
+                if (! restarted && starts - songStart >= restart->at)
+                {
+                    judge.setNotes (strings, notes, songStart + restart->startsAt);
+                    restarted = true;
+                }
+                // El bloque que cruza `startsAt` se parte en dos trozos.
+                const auto elapsed = starts - songStart;
+                const auto last = end - songStart;
+                const auto cut = std::clamp (restart->startsAt, elapsed, std::max (elapsed, last));
+                if (cut > elapsed)
+                    judge.song (starts, elapsed, cut, 1.0);
+                if (last > cut)
+                    judge.song (songStart + cut,
+                                cut >= restart->startsAt ? cut - restart->startsAt : cut,
+                                cut >= restart->startsAt ? last - restart->startsAt : last, 1.0);
+            }
+            else if (loopEnd > 0.0)
             {
                 // Como `Transport`, el bloque que cruza el final se parte en dos trozos.
                 const auto last = std::min (end - songStart, pauseAt);
@@ -286,6 +313,49 @@ public:
 
         beginTest (utf8 ("Nota justo en el final del trozo: es del compás siguiente y no cuenta"));
         expectSequences (looping ({ { 0.9998, { 45 } }, { 1.0, { 45 } } }, { { 1.0, 45 } }), "- -", "en el final");
+
+        const auto restarting = [] (double noteStart, Restart restart, std::vector<Pluck> plucks)
+        {
+            Run run { { { noteStart, { 45 } } }, std::move (plucks) };
+            run.restart = restart;
+            return run;
+        };
+
+        beginTest (utf8 ("Se borra: al empezar de cero, la nota pendiente de antes no se decide"));
+        // La nota del segundo 1 ya ha pasado, pero en 1,05 aún no está decidida.
+        expectSequences (restarting (1.0, { 1.05, 1.07 }, { { 2.07, 45 } }), "✓", "solo la nueva pasada");
+
+        beginTest (utf8 ("Se borra: lo que suena de la canción antigua antes de `since` no cuenta"));
+        expectSequences (restarting (1.06, { 1.02, 1.2 }, { { 2.26, 45 } }), "✓", "solo la nueva pasada");
+
+        beginTest (utf8 ("Se borra: la primera nota de la nueva pasada cuenta, también sin cuenta atrás"));
+        expectSequences (restarting (0.0, { 1.0, 1.02 }, { { 0.0, 45 }, { 1.02, 45 } }), "✓✓", "se toca");
+        expectSequences (restarting (0.0, { 1.0, 1.02 }, { { 0.0, 45 } }), "✓✗", "no se toca");
+
+        beginTest (utf8 ("Se borra: un trozo admite 1 ms de redondeo respecto a `since`"));
+        {
+            // Cuántas veces se decide una nota en el segundo 0 si `since` cae `late` s después del primer trozo.
+            const auto decided = [] (double late)
+            {
+                NoteJudge judge;
+                judge.setNotes (standard, { { 0.0, { 45 } } }, songStart + late);
+                const std::vector<float> quiet (block, 0.0f);
+                std::vector<Verdict> verdicts;
+                for (int i = 0; audioStart + i * block / rate < songStart + 1.0; ++i)
+                {
+                    const auto time = audioStart + i * block / rate;
+                    // Los trozos empiezan justo en `songStart`.
+                    const auto elapsed = time - audioStart - std::ceil ((songStart - audioStart) * rate / block) * block / rate;
+                    if (elapsed >= 0.0)
+                        judge.song (songStart + elapsed, elapsed, elapsed + block / rate, 1.0);
+                    judge.audio (time, rate, quiet.data(), block);
+                    judge.takeVerdicts (verdicts);
+                }
+                return static_cast<int> (verdicts.size());
+            };
+            expectEquals (decided (0.0005), 1, "0,5 ms");
+            expectEquals (decided (0.002), 0, "2 ms");
+        }
 
         beginTest (utf8 ("Ataque temprano, antes de que empiece la canción tras la cuenta atrás"));
         expectMarks ({ { { 0.0, { 45 } } }, { { -0.06, 45 } } }, "✓", "60 ms antes");
