@@ -6,13 +6,15 @@ const LONGEST_SIDE = 1920;
 const VIDEO_BITRATE = 10_000_000;
 const AUDIO_BITRATE = 192_000;
 const CHANNELS = 2;
-/** Las únicas frecuencias, en hercios, con las que manda sonido el motor. */
-const SAMPLE_RATES = [44100, 48000];
+/** La frecuencia del sonido, en hercios. El motor lo manda siempre así, sea cual sea la de la salida. */
+export const SAMPLE_RATE = 48000;
 /** Con más imágenes que estas sin codificar, se salta la siguiente. */
 const MAX_WAITING_IMAGES = 4;
 /** Los trozos del archivo que pueden estar sin respuesta de la app. */
 const MAX_UNANSWERED_CHUNKS = 4;
 const CHUNK_SIZE = 1 << 20;
+/** Lo que se separan dos imágenes como mínimo, en segundos. Más juntas, podrían acabar con la misma hora. */
+const MIN_IMAGE_GAP = FRAME_PERIOD / 2;
 
 export interface Size {
   width: number;
@@ -34,7 +36,6 @@ export interface CameraImage {
 export interface RecordingOptions {
   /** Su tamaño al empezar decide el del vídeo. */
   highway: HTMLCanvasElement;
-  sampleRate: number;
   /** Recibe cada trozo del archivo. A cada uno se responde con `written`. */
   onChunk(position: number, data: Uint8Array): void;
   /** El codificador ha fallado: ya no se graba nada más y el archivo queda a medias. Avisa una sola vez. */
@@ -47,7 +48,7 @@ export interface RecordingOptions {
 export interface VideoRecording extends Size {
   /** Hay que llamarla justo después de pintar la autopista: WebGL no conserva el dibujo. */
   addImage(seconds: number, highway: HTMLCanvasElement, camera: CameraImage | null): void;
-  /** `samples`, en estéreo intercalado. */
+  /** `samples`, en estéreo intercalado y a `SAMPLE_RATE`. */
   addSound(seconds: number, samples: Float32Array): void;
   /** La app ya ha escrito el trozo de esa posición. */
   written(position: number): void;
@@ -88,19 +89,15 @@ export async function prepare(loaders: EncoderLoaders = defaultLoaders): Promise
   if (!(await library.canEncodeVideo('avc', { width: LONGEST_SIDE, height: 1080, bitrate: VIDEO_BITRATE }))) {
     throw new Error('El sistema no puede codificar vídeo en H.264');
   }
-  const systemAac = await Promise.all(
-    SAMPLE_RATES.map((sampleRate) =>
-      library.canEncodeAudio('aac', { numberOfChannels: CHANNELS, sampleRate, bitrate: AUDIO_BITRATE }),
-    ),
-  );
-  if (systemAac.includes(false)) (await loaders.aacEncoder()).registerAacEncoder();
+  const audio = { numberOfChannels: CHANNELS, sampleRate: SAMPLE_RATE, bitrate: AUDIO_BITRATE };
+  if (!(await library.canEncodeAudio('aac', audio))) (await loaders.aacEncoder()).registerAacEncoder();
 
   return { start: (options) => startRecording(library, options) };
 }
 
 function startRecording(
   library: typeof import('mediabunny'),
-  { highway: initialHighway, sampleRate, onChunk, onError, signal }: RecordingOptions,
+  { highway: initialHighway, onChunk, onError, signal }: RecordingOptions,
 ): VideoRecording {
   const size = videoSize(initialHighway.width, initialHighway.height);
   const canvas = document.createElement('canvas');
@@ -134,7 +131,8 @@ function startRecording(
     format: new library.Mp4OutputFormat({ fastStart: false }),
     target: new library.StreamTarget(writable, { chunked: true, chunkSize: CHUNK_SIZE }),
   });
-  output.addVideoTrack(images, { frameRate: 1 / FRAME_PERIOD });
+  // Sin `frameRate`, que cambia las horas para llevarlas a un ritmo fijo y deja dos imágenes en la misma.
+  output.addVideoTrack(images);
   output.addAudioTrack(sound);
 
   function cancel(): void {
@@ -189,9 +187,10 @@ function startRecording(
   return {
     ...size,
     addImage(seconds, highway, camera) {
-      if (!open || waitingImages > MAX_WAITING_IMAGES) return;
+      if (!open || waitingImages > MAX_WAITING_IMAGES || seconds < lastImage + MIN_IMAGE_GAP) return;
       paint(highway, camera);
-      encodeCanvas(seconds);
+      // La primera dura desde el principio, para que el vídeo no empiece en negro.
+      encodeCanvas(lastImage === -Infinity ? 0 : seconds);
     },
     addSound(seconds, samples) {
       if (!open) return;
@@ -199,7 +198,7 @@ function startRecording(
         data: samples,
         format: 'f32',
         numberOfChannels: CHANNELS,
-        sampleRate,
+        sampleRate: SAMPLE_RATE,
         timestamp: seconds,
       });
       soundQueue = soundQueue.then(() => attempt(() => sound.add(sample))).then(() => sample.close());
@@ -216,7 +215,7 @@ function startRecording(
         encodeCanvas(0);
       }
       // Se repite la última, que sigue en el lienzo, para que la imagen dure tanto como el sonido.
-      if (end - FRAME_PERIOD > lastImage) encodeCanvas(end - FRAME_PERIOD);
+      if (end - FRAME_PERIOD > lastImage + MIN_IMAGE_GAP) encodeCanvas(end - FRAME_PERIOD);
       await Promise.race([soundQueue.then(() => attempt(() => output.finalize())), release]);
     },
   };

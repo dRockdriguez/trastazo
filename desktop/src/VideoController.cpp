@@ -12,17 +12,8 @@ namespace trastazo
 namespace
 {
 constexpr double recentSeconds = 0.5;
-constexpr double defaultSampleRate = 48000.0;
 constexpr double longestSoundSeconds = 0.1;
 constexpr double finishTimeoutSeconds = 10.0;
-
-/** La del aparato, si es de las habituales en un vídeo. */
-double videoSampleRate (const std::vector<VideoSound>& recentSound)
-{
-    if (! recentSound.empty() && juce::exactlyEqual (recentSound.back().sampleRate, 44100.0))
-        return 44100.0;
-    return defaultSampleRate;
-}
 
 double secondsOf (const VideoSound& sound)
 {
@@ -48,6 +39,9 @@ void VideoController::tick()
 {
     collectSound();
     finishMoving();
+    // Mientras se mueve, el archivo es del otro hilo.
+    if (! moving.valid())
+        dependencies.file.deleteDiscarded();
     giveUpFinishing();
 }
 
@@ -63,7 +57,7 @@ void VideoController::requestClose()
     }
     if (! video.has_value())
     {
-        dependencies.quit();
+        quit();
         return;
     }
 
@@ -91,6 +85,8 @@ void VideoController::apply (const StartVideo& command)
     if (video.has_value())
         return;
 
+    // Reservar el sitio puede tardar: antes se vacía la cola, para que quepa lo que suene mientras tanto.
+    keepSound();
     // Tras recargar la página puede quedar un vídeo moviéndose, y solo hay sitio para uno.
     const auto failure = moving.valid() ? VideoFailure::writeFailed : dependencies.file.start();
     if (failure.has_value())
@@ -99,10 +95,10 @@ void VideoController::apply (const StartVideo& command)
         return;
     }
 
-    collectSound();
-    video.emplace (Video { command.id, SoundConverter (command.from, videoSampleRate (recentSound)) });
+    video.emplace (Video { command.id, SoundConverter (command.from) });
     updateCopying();
     sendSound (std::exchange (recentSound, {}));
+    collectSound();
 }
 
 void VideoController::apply (const WriteVideo& command)
@@ -122,6 +118,10 @@ void VideoController::apply (const WriteVideo& command)
         current->hasContent = true;
         send (VideoWritten { command.id, command.position });
     }
+    else
+    {
+        current->isMissingData = true;
+    }
 }
 
 void VideoController::apply (const FinishVideo& command)
@@ -132,7 +132,8 @@ void VideoController::apply (const FinishVideo& command)
 
     current->isRecording = false;
     updateCopying();
-    if (const auto url = current->hasContent ? dependencies.server.serve (dependencies.file.file()) : std::nullopt)
+    const auto canBeOpened = current->hasContent && ! current->isMissingData;
+    if (const auto url = canBeOpened ? dependencies.server.serve (dependencies.file.file()) : std::nullopt)
     {
         send (VideoReady { command.id, *url });
         if (closing == Closing::finishing)
@@ -242,7 +243,7 @@ void VideoController::finishMoving()
     }
 
     if (shouldQuit)
-        dependencies.quit();
+        quit();
 }
 
 void VideoController::closeWith (CloseChoice choice)
@@ -274,6 +275,12 @@ void VideoController::closeWith (CloseChoice choice)
     }
 }
 
+void VideoController::quit()
+{
+    dependencies.file.deleteDiscarded();
+    dependencies.quit();
+}
+
 void VideoController::giveUpFinishing()
 {
     if (closing == Closing::finishing && dependencies.secondsNow() >= finishDeadline)
@@ -293,18 +300,31 @@ void VideoController::updateCopying()
     dependencies.tap.setOn (shouldCopy);
 }
 
-void VideoController::collectSound()
+void VideoController::keepSound()
 {
     auto sounds = dependencies.tap.take();
-    if (isRecording())
-    {
-        sendSound (std::move (sounds));
-        return;
-    }
     if (sounds.empty())
         return;
 
+    lastSoundAt = dependencies.secondsNow();
     std::move (sounds.begin(), sounds.end(), std::back_inserter (recentSound));
+}
+
+void VideoController::collectSound()
+{
+    if (isRecording())
+    {
+        sendSound (dependencies.tap.take());
+        return;
+    }
+
+    keepSound();
+    // Sin aparato no llega nada que empuje lo anterior.
+    if (dependencies.secondsNow() - lastSoundAt > recentSeconds)
+        recentSound.clear();
+    if (recentSound.empty())
+        return;
+
     const auto oldest = recentSound.back().seconds - recentSeconds;
     recentSound.erase (recentSound.begin(), std::find_if (recentSound.begin(), recentSound.end(),
                                                           [oldest] (const auto& sound) { return sound.seconds >= oldest; }));

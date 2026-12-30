@@ -10,6 +10,8 @@ namespace trastazo
 {
 namespace
 {
+constexpr double sampleRate = 48000.0;
+
 // Un paso bajo: seno cardinal con ventana de Blackman. Corta algo antes de la mitad de la frecuencia
 // más baja, para que lo que no cabe en ella ya esté unos 70 dB por debajo. Los interpoladores de JUCE
 // no filtran al bajar de frecuencia. Las distancias van en muestras de la frecuencia más baja.
@@ -35,10 +37,7 @@ FilterTable makeFilterTable()
 }
 }
 
-SoundConverter::SoundConverter (double fromToUse, double sampleRateToUse)
-    : from (fromToUse), sampleRate (sampleRateToUse)
-{
-}
+SoundConverter::SoundConverter (double fromToUse) : from (fromToUse) {}
 
 juce::int64 SoundConverter::indexAt (double seconds) const
 {

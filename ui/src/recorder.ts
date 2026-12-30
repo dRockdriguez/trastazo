@@ -8,12 +8,14 @@ import {
   type SoundTimes,
 } from './recording-times';
 import type { VideoBridge, VideoEvent } from './video-bridge';
-import type { CameraImage, VideoEncoding, VideoRecording } from './video-encoder';
+import { fitInside, SAMPLE_RATE, type CameraImage, type VideoEncoding, type VideoRecording } from './video-encoder';
 
 /** Lo que tarda en apagarse el sonido al pausar, en segundos. */
 const FADE_OUT = 0.02;
-/** Lo que se espera, como mucho, al sonido que falta, en segundos. */
-const MAX_SOUND_WAIT = 0.5;
+/** Lo que puede tardar en llegar el sonido, en segundos: la cola del motor guarda 2. */
+const MAX_SOUND_DELAY = 2.5;
+/** Lo que se espera al terminar si ya no llegaba sonido, en segundos. */
+const NO_SOUND_WAIT = 0.5;
 /**
  * El silencio que se añade, como mucho, en cada fotograma, en segundos. Si la página se ha quedado parada, da tiempo a
  * que llegue el sonido atrasado.
@@ -21,8 +23,6 @@ const MAX_SOUND_WAIT = 0.5;
 const MAX_SILENCE_PER_FRAME = 0.2;
 /** Las copias de la autopista que se guardan para esperar a la cámara: a 60 por segundo, algo más de 150 ms. */
 const MAX_COPIES = 11;
-/** La frecuencia del vídeo si no hay salida de audio. */
-const DEFAULT_SAMPLE_RATE = 48000;
 const CHANNELS = 2;
 /** Cuántos bytes se pasan a texto de una vez: con más, se podría llenar la pila. */
 const TEXT_BLOCK = 0x8000;
@@ -75,35 +75,28 @@ export interface Recorder {
   stop(at: number): void;
 }
 
-/** Lo que solo existe desde que se sabe la frecuencia del sonido. */
-interface Output {
-  recording: VideoRecording;
-  sampleRate: number;
-  soundTimes: SoundTimes;
-  /** Muestras ya grabadas. */
-  soundLength: number;
-  /** Hora en el vídeo de la última imagen. */
-  lastImage: number;
-}
-
 interface HighwayCopy {
   /** Hora en el vídeo a la que se pintó. */
   seconds: number;
   canvas: HTMLCanvasElement;
 }
 
-interface Session extends RecordingStart {
+interface Session extends Pick<RecordingStart, 'songEnd'> {
   id: number;
   from: number;
   /** null mientras no se sabe. */
   end: number | null;
+  recording: VideoRecording;
   frameTimes: FrameTimes;
-  /** Copia de la primera imagen, si se pinta antes de que exista `output`. */
-  firstImage: HTMLCanvasElement | null;
+  soundTimes: SoundTimes;
+  /** Muestras ya grabadas. */
+  soundLength: number;
+  /** Cuándo llegó el último sonido o, si no ha llegado ninguno, cuándo se empezó. */
+  lastSound: number;
+  /** Hora en el vídeo de la última imagen, o -Infinity si no hay ninguna. */
+  lastImage: number;
   /** Las últimas, en orden, si la cámara llega con retraso. */
   copies: HighwayCopy[];
-  hasImages: boolean;
-  output: Output | null;
   /** Posiciones de los trozos del archivo que la app aún no ha escrito, en el orden en que contesta. */
   unwritten: number[];
   hasWritten: boolean;
@@ -206,7 +199,7 @@ export function createRecorder({
       if (session.hasWriteFailed) return;
       session.hasWritten = true;
       session.unwritten.shift();
-      session.output?.recording.written(event.position);
+      session.recording.written(event.position);
       finishIfWritten(session);
     }
     if (event.type === 'ready') {
@@ -225,15 +218,14 @@ export function createRecorder({
     current.hasWriteFailed = true;
     stop(now());
     // El codificador no acaba si no se contesta a todos los trozos.
-    for (const position of current.unwritten.splice(0)) current.output?.recording.written(position);
+    for (const position of current.unwritten.splice(0)) current.recording.written(position);
     finishIfWritten(current);
   }
 
-  function openOutput(current: Session, sampleRate: number): Output {
-    const { id, from, encoding, highway, frameTimes, firstImage, cancellation } = current;
+  function openSession(id: number, from: number, { encoding, highway, songEnd }: RecordingStart): Session {
+    const cancellation = new AbortController();
     const recording = encoding.start({
       highway,
-      sampleRate,
       onChunk(position, data) {
         if (session !== current) return;
         bridge.send({ type: 'write', id, position, data: toBase64(data) });
@@ -245,99 +237,130 @@ export function createRecorder({
       },
       signal: cancellation.signal,
     });
-    const output: Output = {
+    const current: Session = {
+      id,
+      from,
+      songEnd,
+      end: null,
       recording,
-      sampleRate,
-      soundTimes: createSoundTimes(from, sampleRate),
+      frameTimes: createFrameTimes(from),
+      soundTimes: createSoundTimes(from, SAMPLE_RATE),
       soundLength: 0,
+      lastSound: from,
       lastImage: -Infinity,
+      copies: [],
+      unwritten: [],
+      hasWritten: false,
+      hasWriteFailed: false,
+      isDelivered: false,
+      isFinished: false,
+      cancellation,
     };
-    current.output = output;
-    current.firstImage = null;
-    if (firstImage) recordImage(output, frameTimes.next(from)!, firstImage);
-    return output;
+    return current;
   }
 
-  function recordImage(output: Output, seconds: number, highway: HTMLCanvasElement): void {
-    output.lastImage = seconds;
-    output.recording.addImage(seconds, highway, cameraImage(output.recording));
+  function recordImage(current: Session, seconds: number, highway: HTMLCanvasElement): void {
+    current.lastImage = seconds;
+    current.recording.addImage(seconds, highway, cameraImage(current.recording, highway));
   }
 
-  /** Graba, de las autopistas guardadas, las que ya van con la imagen de la cámara que se ve. */
-  function recordDelayed({ copies }: Session, output: Output, seconds: number, highway: HTMLCanvasElement): void {
+  /** Guarda la autopista hasta que llegue la imagen de la cámara de su momento. */
+  function recordDelayed(current: Session, seconds: number, highway: HTMLCanvasElement): void {
+    const { copies } = current;
     const canvas = copies.length < MAX_COPIES ? document.createElement('canvas') : copies.shift()!.canvas;
     copyInto(canvas, highway);
     copies.push({ seconds, canvas });
+    recordMatching(current, seconds);
+  }
+
+  /** Graba, de las autopistas guardadas, las que ya van con la imagen de la cámara que se ve. */
+  function recordMatching(current: Session, seconds: number): void {
+    const { copies } = current;
     const times = copies.map((copy) => copy.seconds);
     for (const copy of copies.slice(0, highwayFor(times, seconds, delay) + 1)) {
-      if (copy.seconds > output.lastImage) recordImage(output, copy.seconds, copy.canvas);
+      if (copy.seconds > current.lastImage) recordImage(current, copy.seconds, copy.canvas);
     }
   }
 
-  function cameraImage({ width, height }: VideoRecording): CameraImage | null {
+  function cameraImage(recording: VideoRecording, highway: HTMLCanvasElement): CameraImage | null {
+    // Si ha cambiado la ventana, la autopista no ocupa el vídeo entero.
+    const { x, y, width, height } = fitInside(highway, recording);
     const rectangle = camera.rectangleIn(width, height);
-    return rectangle && { video: camera.video, rectangle };
+    return rectangle && { video: camera.video, rectangle: { ...rectangle, x: x + rectangle.x, y: y + rectangle.y } };
+  }
+
+  /** Al terminar, graba las autopistas que esperaban a la cámara. Devuelve si aún falta alguna. */
+  function recordLastCopies(current: Session, seconds: number): boolean {
+    const last = current.copies.at(-1);
+    // Con la cámara ya apagada se dejan, para que el recuadro no desaparezca justo al final.
+    if (!last || !cameraImage(current.recording, last.canvas)) return false;
+    recordMatching(current, seconds);
+    return last.seconds > current.lastImage;
   }
 
   /** La hora en la que acaba el vídeo, según lo que se sabe hasta ahora. */
   const limitOf = ({ end, songEnd }: Session) => end ?? songEnd() ?? Infinity;
 
   function addSound(current: Session, { seconds, sampleRate, data }: Extract<VideoEvent, { type: 'sound' }>): void {
-    const output = current.output ?? openOutput(current, sampleRate);
-    placeSound(current, output, seconds, toSamples(data));
+    if (sampleRate !== SAMPLE_RATE) return;
+    current.lastSound = now();
+    placeSound(current, seconds, toSamples(data));
     // Con la ventana minimizada no se pinta nada, y la canción también puede acabar.
     advance();
   }
 
-  function placeSound(current: Session, output: Output, seconds: number, samples: Float32Array): void {
-    const { silence, skip, take } = output.soundTimes.place(seconds, samples.length / CHANNELS, limitOf(current));
-    appendSilence(output, silence);
-    append(output, samples.subarray(skip * CHANNELS, (skip + take) * CHANNELS));
+  function placeSound(current: Session, seconds: number, samples: Float32Array): void {
+    const { silence, skip, take } = current.soundTimes.place(seconds, samples.length / CHANNELS, limitOf(current));
+    appendSilence(current, silence);
+    append(current, samples.subarray(skip * CHANNELS, (skip + take) * CHANNELS));
   }
 
   /** Si hace rato que no llega sonido, añade silencio poco a poco: entero al final ocuparía mucha memoria. */
   function fillSilence(): void {
-    if (!session?.output || state !== 'recording') return;
-    const { from, output } = session;
-    const { sampleRate, soundTimes, soundLength } = output;
-    const missing = soundTimes.silenceUntil(now() - MAX_SOUND_WAIT);
-    const count = Math.min(missing, Math.round(MAX_SILENCE_PER_FRAME * sampleRate));
-    placeSound(session, output, from + soundLength / sampleRate, new Float32Array(count * CHANNELS));
+    if (!session || state !== 'recording') return;
+    const { from, soundTimes, soundLength } = session;
+    const missing = soundTimes.silenceUntil(now() - MAX_SOUND_DELAY);
+    const count = Math.min(missing, Math.round(MAX_SILENCE_PER_FRAME * SAMPLE_RATE));
+    placeSound(session, from + soundLength / SAMPLE_RATE, new Float32Array(count * CHANNELS));
   }
 
-  function append(output: Output, samples: Float32Array): void {
+  function append(current: Session, samples: Float32Array): void {
     if (samples.length === 0) return;
-    output.recording.addSound(output.soundLength / output.sampleRate, samples);
-    output.soundLength += samples.length / CHANNELS;
+    current.recording.addSound(current.soundLength / SAMPLE_RATE, samples);
+    current.soundLength += samples.length / CHANNELS;
   }
 
-  const appendSilence = (output: Output, count: number) => append(output, new Float32Array(count * CHANNELS));
+  const appendSilence = (current: Session, count: number) => append(current, new Float32Array(count * CHANNELS));
+
+  /** Hasta cuándo se espera al sonido que falta. Si hace mucho que no llega, es que no hay salida de audio. */
+  function soundDeadline({ lastSound }: Session, end: number): number {
+    return Math.max(end + NO_SOUND_WAIT, Math.min(lastSound, end) + MAX_SOUND_DELAY);
+  }
 
   /** Hace lo que toque por el paso del tiempo. */
   function advance(): void {
     if (!session || state !== 'recording') return;
     const time = now();
-    if (!session.output && time >= session.from + MAX_SOUND_WAIT) openOutput(session, DEFAULT_SAMPLE_RATE);
     const end = limitOf(session);
     if (time < end) return;
     session.end = end;
-    const { output } = session;
-    if (!output) return;
-    const missing = output.soundTimes.silenceUntil(end);
-    if (missing > 0 && time < end + MAX_SOUND_WAIT) return;
-    appendSilence(output, missing);
-    void close(session, output, end);
+    const isMissingImages = recordLastCopies(session, time - session.from);
+    const missing = session.soundTimes.silenceUntil(end);
+    if (missing > 0 && time < soundDeadline(session, end)) return;
+    if (isMissingImages) return;
+    appendSilence(session, missing);
+    void close(session, end);
   }
 
-  async function close(current: Session, { recording }: Output, end: number): Promise<void> {
+  async function close(current: Session, end: number): Promise<void> {
     setState('closing');
     try {
-      await recording.finish(end - current.from);
+      await current.recording.finish(end - current.from);
     } catch (error) {
       if (session === current) fail(error);
     }
     if (session !== current) return;
-    if (!current.hasImages) {
+    if (current.lastImage === -Infinity) {
       discard(current);
       return;
     }
@@ -368,24 +391,15 @@ export function createRecorder({
     start(options) {
       if (state !== 'idle') return;
       const from = now();
-      session = {
-        ...options,
-        id: ++lastId,
-        from,
-        end: null,
-        frameTimes: createFrameTimes(from),
-        firstImage: null,
-        copies: [],
-        hasImages: false,
-        output: null,
-        unwritten: [],
-        hasWritten: false,
-        hasWriteFailed: false,
-        isDelivered: false,
-        isFinished: false,
-        cancellation: new AbortController(),
-      };
-      bridge.send({ type: 'start', id: session.id, from });
+      const id = ++lastId;
+      bridge.send({ type: 'start', id, from });
+      try {
+        session = openSession(id, from, options);
+      } catch (error) {
+        bridge.send({ type: 'discard', id });
+        onError(error);
+        return;
+      }
       setState('recording');
     },
     addImage(highway) {
@@ -393,17 +407,10 @@ export function createRecorder({
         if (!session || state !== 'recording') return;
         const time = now();
         if (time > limitOf(session)) return;
-        const { output, frameTimes } = session;
-        if (!output) {
-          session.firstImage ??= copyInto(document.createElement('canvas'), highway);
-          session.hasImages = true;
-          return;
-        }
-        const seconds = frameTimes.next(time);
+        const seconds = session.frameTimes.next(time);
         if (seconds === null) return;
-        if (delay === 0) recordImage(output, seconds, highway);
-        else recordDelayed(session, output, seconds, highway);
-        session.hasImages = true;
+        if (delay === 0) recordImage(session, seconds, highway);
+        else recordDelayed(session, seconds, highway);
       });
     },
     stop,

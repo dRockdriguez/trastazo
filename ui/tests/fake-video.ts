@@ -85,22 +85,35 @@ export function createFakeEncoding(
   return { encoding, recordings };
 }
 
-/** El sonido del vídeo, en estéreo intercalado. Comprueba que cada trozo empieza donde acabó el anterior. */
-export function soundOf({ options, sounds }: FakeRecording): number[] {
+/** La frecuencia del vídeo, en hercios. */
+const SAMPLE_RATE = 48000;
+/** Para poder contarlas, los tests dan una muestra por milisegundo, que en el vídeo son 48 iguales. */
+const REPEATS = SAMPLE_RATE / 1000;
+
+/**
+ * El sonido del vídeo, en estéreo intercalado, con una muestra por milisegundo. Comprueba que cada trozo empieza donde
+ * acabó el anterior y que no falta ni sobra ninguna de las 48 de cada milisegundo.
+ */
+export function soundOf({ sounds }: FakeRecording): number[] {
   const joined: number[] = [];
   for (const { seconds, samples } of sounds) {
-    expect(seconds * options.sampleRate).toBeCloseTo(joined.length / 2, 2);
+    expect(seconds * SAMPLE_RATE).toBeCloseTo(joined.length / 2, 2);
     for (const sample of samples) joined.push(sample);
   }
-  return joined;
+  const step = REPEATS * 2;
+  const misplaced = joined.findIndex((sample, index) => sample !== joined[index - (index % step) + (index % 2)]);
+  expect(misplaced).toBe(-1);
+  return joined.filter((_, index) => index % step < 2);
 }
 
-export const soundEvent = (seconds: number, samples: number[], sampleRate: number): VideoEvent => ({
-  type: 'sound',
-  seconds,
-  sampleRate,
-  data: Buffer.from(new Float32Array(samples).buffer).toString('base64'),
-});
+/** `samples`, en estéreo intercalado, con una muestra por milisegundo. */
+export function soundEvent(seconds: number, samples: number[], sampleRate = SAMPLE_RATE): VideoEvent {
+  const repeated = new Float32Array(samples.length * REPEATS);
+  for (let index = 0; index < repeated.length; index++) {
+    repeated[index] = samples[Math.floor(index / 2 / REPEATS) * 2 + (index % 2)]!;
+  }
+  return { type: 'sound', seconds, sampleRate, data: Buffer.from(repeated.buffer).toString('base64') };
+}
 
 /** jsdom no dibuja: aquí, copiar un lienzo en otro copia su `data-paint`. Se quita con `vi.restoreAllMocks`. */
 export function fakeCanvasCopies(): void {

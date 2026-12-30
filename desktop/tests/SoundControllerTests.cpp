@@ -488,6 +488,25 @@ private:
             expect (hasNumber (text, "29"), "Se esperaban 29 cortes en: " + text);
         }
 
+        beginTest (utf8 ("Las medidas dicen cuántos bloques de sonido ha perdido la grabación, solo si hay alguno, y vuelven a cero"));
+        {
+            FakeMac mac (*this);
+            measuringApp (mac);
+            const auto lossless = mac.controller->takeMeasurements();
+            expect (! lossless.contains ("perdidos"), lossless);
+
+            // Nadie recoge la copia: los bloques que no caben se pierden.
+            auto& tap = mac.engine->outputTap();
+            tap.setOn (true);
+            while (tap.lostBlocks() < 73)
+                mac.playBlock ({ 0.8f });
+
+            auto text = mac.controller->takeMeasurements();
+            expect (text.contains ("73 bloques de sonido perdidos"), text);
+            text = mac.controller->takeMeasurements();
+            expect (! text.contains ("perdidos"), text);
+        }
+
         beginTest (utf8 ("Cambiar de entrada, de salida o de plugin pone las medidas a cero"));
         {
             const std::vector<std::function<void (FakeMac&)>> changes {

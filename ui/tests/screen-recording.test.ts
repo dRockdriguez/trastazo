@@ -79,6 +79,8 @@ const DENIED_ON_WINDOWS =
 const NO_CAMERA = 'No hay ninguna cámara conectada. Enchufa una y vuelve a pulsar «Grabar vídeo».';
 const CAMERA_BUSY =
   'No se ha podido usar la cámara. Si la tiene abierta otro programa, ciérralo y vuelve a pulsar «Grabar vídeo».';
+const CAMERA_BUSY_ON_WINDOWS =
+  'No se ha podido usar la cámara. Si la tiene abierta otro programa, ciérralo y vuelve a pulsar «Grabar vídeo». Si no, dale permiso en Configuración, en Privacidad y seguridad (en Windows 10, Privacidad), Cámara, también para las aplicaciones de escritorio.';
 const ENCODER_FAILED = 'No se ha podido preparar la grabación. Vuelve a pulsar «Grabar vídeo» para intentarlo otra vez.';
 const OLD_MAC = 'Para grabar vídeo hace falta macOS 13.3 o posterior.';
 const OLD_WINDOWS = 'Para grabar vídeo, actualiza Microsoft Edge WebView2 y vuelve a abrir Trastazo.';
@@ -538,7 +540,8 @@ describe('Cuando no se puede encender', () => {
     ['Denegado en Mac', 'mac', 'NotAllowedError', DENIED_ON_MAC],
     ['Denegado en Windows', 'windows', 'NotAllowedError', DENIED_ON_WINDOWS],
     ['Sin cámara', 'mac', 'NotFoundError', NO_CAMERA],
-    ['Cámara ocupada por otro programa', 'windows', 'NotReadableError', CAMERA_BUSY],
+    ['Cámara ocupada por otro programa, en Mac', 'mac', 'NotReadableError', CAMERA_BUSY],
+    ['Cámara ocupada o sin permiso, en Windows', 'windows', 'NotReadableError', CAMERA_BUSY_ON_WINDOWS],
   ] as const)('%s: dice qué pasa, queda apagado y se puede reproducir', async (_, system, error, text) => {
     const { cameras, videoCommands } = await startInGame({ system });
     cameras.failWith(error);
@@ -609,6 +612,7 @@ describe('Sistema que no puede grabar', () => {
   });
 });
 
+/** Las muestras por segundo que dan y leen los tests. */
 const SAMPLE_RATE = 1000;
 /** Cada cuánto manda sonido la app, en segundos. */
 const SOUND_PERIOD = 0.05;
@@ -629,7 +633,7 @@ async function startReadyToRecord(options: Options = {}) {
       const heardFrom = songClock();
       pass(SOUND_PERIOD);
       const samples = Array.from({ length: SOUND_PERIOD * SAMPLE_RATE * 2 }, () => 0.5);
-      if (isSending()) videoApp.emit(soundEvent(heardFrom, samples, SAMPLE_RATE));
+      if (isSending()) videoApp.emit(soundEvent(heardFrom, samples));
     }
   }
 
@@ -1226,6 +1230,40 @@ describe('Ver el vídeo al terminar', () => {
     expect(videoView()).toBeNull();
   });
 
+  it.each([
+    ['el codificador', RECORDING_FAILED],
+    ['la escritura', /disco/i],
+  ])('si falla %s ya en la preparación, el aviso se ve allí, y al volver a entrar y salir ya no está', async (what, text) => {
+    const context = await startReadyToRecord({ replies: false });
+    press('Reproducir');
+    context.run(1);
+    press('Volver a la preparación');
+    context.run(0.1);
+    await settle();
+
+    if (what === 'el codificador') context.recordings[0]!.options.onError!(new Error('El codificador ha fallado'));
+    else context.videoApp.emit({ type: 'failed', id: lastId(context), reason: 'diskFull' });
+    await settle();
+
+    expect(isVisible(preparation())).toBe(true);
+    expect(statusMessage()).toMatch(text);
+    play();
+    expect(statusMessage()).toBe('');
+    goToPreparation();
+    expect(statusMessage()).toBe('');
+  });
+
+  it('un aviso que ya se ha leído en el juego no sale en la preparación', async () => {
+    const { cameras } = await startInGame();
+    cameras.failWith('NotFoundError');
+    await pressRecord();
+    expect(statusMessage()).toBe(NO_CAMERA);
+
+    goToPreparation();
+
+    expect(statusMessage()).toBe('');
+  });
+
   it('Final de la canción: se abre sin pulsar nada', async () => {
     const context = await startReadyToRecord();
     disableCountIn();
@@ -1456,6 +1494,34 @@ describe('Cerrar la app con un vídeo sin guardar', () => {
       expect(shownVideo()).toBe(lastUrl(context));
     },
   );
+
+  it.each([
+    [['saveFailed'], true],
+    [['saveFailed', 'saveCancelled'], false],
+  ] as const)('llega %j antes de abrir la vista: al abrirla, el aviso sale (%s), y en el vídeo siguiente no', async (types, isShown) => {
+    const context = await startReadyToRecord();
+    press('Reproducir');
+    context.run(1);
+    context.cameras.unplug(FRONT);
+    context.run(1);
+    await settle();
+    expect(videoView()).toBeNull();
+
+    for (const type of types) await reply(context, type);
+    press('Pausar');
+    await settle();
+
+    const notice = videoView()!.querySelector('[role="status"]')!;
+    expect(isVisible(notice)).toBe(isShown);
+    if (isShown) expect(textOf(notice)).toMatch(/no se ha podido guardar/i);
+
+    press('Descartar');
+    await reply(context, 'discarded');
+    await pressRecord();
+    await recordVideo(context);
+    expect(shownVideo()).toBe(lastUrl(context));
+    expect(statusMessage()).toBe('');
+  });
 
   it('Descartar al cerrar mientras graba: deja de grabar, sin vídeo ni aviso de fallo', async () => {
     const context = await startReadyToRecord();

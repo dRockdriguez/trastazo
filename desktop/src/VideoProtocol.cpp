@@ -3,12 +3,34 @@
 #include "JsonValues.h"
 
 #include <cmath>
+#include <memory>
 #include <utility>
 
 namespace trastazo
 {
 namespace
 {
+/** Un objeto cuyos textos no llevan nada que escapar. JUCE lo mira letra a letra, y con el sonido
+    tarda más que todo lo demás junto. */
+class UnescapedObject final : public juce::DynamicObject
+{
+public:
+    void writeAsJSON (juce::OutputStream& out, const juce::JSON::FormatOptions& format) override
+    {
+        const char* separator = "{";
+        for (const auto& property : getProperties())
+        {
+            out << separator << "\"" << property.name.toString() << "\": ";
+            if (property.value.isString())
+                out << "\"" << property.value.toString() << "\"";
+            else
+                juce::JSON::writeToStream (out, property.value, format);
+            separator = ", ";
+        }
+        out << "}";
+    }
+};
+
 juce::String toString (VideoFailure reason)
 {
     switch (reason)
@@ -50,10 +72,12 @@ juce::var toVar (const VideoSound& event)
 {
     // Float de 32 bits, como están en memoria: Mac y Windows usan el orden que espera la página.
     const auto data = juce::Base64::toBase64 (event.samples.data(), event.samples.size() * sizeof (float));
-    return makeObject ({ { "type", "sound" },
-                         { "seconds", event.seconds },
-                         { "sampleRate", event.sampleRate },
-                         { "data", data } });
+    auto message = std::make_unique<UnescapedObject>();
+    message->setProperty ("type", "sound");
+    message->setProperty ("seconds", event.seconds);
+    message->setProperty ("sampleRate", event.sampleRate);
+    message->setProperty ("data", data);
+    return message.release();
 }
 
 juce::var toVar (const VideoWritten& event)

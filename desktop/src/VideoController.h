@@ -48,7 +48,7 @@ public:
     /** Quieren cerrar la app: se cierra ya, más tarde o nunca, según lo que haya pendiente. */
     void requestClose();
     /** Se llama cada 60 ms: vacía la copia de la salida, manda el sonido y mira si ya se ha guardado el vídeo
-        o si la página tarda demasiado en terminarlo. */
+        o si la página tarda demasiado en terminarlo, y borra lo descartado que no se dejó borrar. */
     void tick();
 
 private:
@@ -58,6 +58,7 @@ private:
         SoundConverter sound;
         bool isRecording = true; // si no, está por decidir
         bool hasContent = false;
+        bool isMissingData = false; // le falta algún trozo, y así un MP4 no se puede abrir
         std::optional<VideoFailure> failure = std::nullopt; // el primero, que es del que se avisa
     };
 
@@ -87,10 +88,15 @@ private:
     void finishMoving();
     void closeWith (CloseChoice);
     void giveUpFinishing();
+    /** Cierra la app, tras un último intento de borrar lo descartado. */
+    void quit();
 
     bool isRecording() const { return video.has_value() && video->isRecording; }
     bool isSaving() const { return dialog != nullptr || moving.valid(); }
     void updateCopying();
+    /** Pasa lo copiado a `recentSound`, sin quitar nada. */
+    void keepSound();
+    /** Manda lo copiado si se está grabando; si no, guarda solo lo último. */
     void collectSound();
     /** Junta los trozos seguidos, para no mandar un aviso por cada bloque de audio. */
     void sendSound (std::vector<VideoSound>);
@@ -102,6 +108,8 @@ private:
     bool isCopying = false;
     /** Lo último que ha sonado sin grabar, por si la orden de empezar llega tarde. */
     std::vector<VideoSound> recentSound;
+    /** Cuándo llegó lo último de `recentSound`, según `secondsNow`. */
+    double lastSoundAt = 0.0;
 
     std::optional<Video> video;
     /** Existe mientras se espera la respuesta del diálogo. La de uno anterior ya no lo encuentra. */

@@ -9,12 +9,12 @@
 
 namespace trastazo
 {
-/** Pasa el sonido de un vídeo a una sola frecuencia. Lo que ya va a ella sale tal cual. */
+/** Pasa el sonido de un vídeo a 48000 Hz, sea cual sea el aparato. Lo que ya va a esa frecuencia sale tal cual. */
 class SoundConverter
 {
 public:
     /** `from` es la hora en la que empieza el vídeo. */
-    SoundConverter (double from, double sampleRate);
+    explicit SoundConverter (double from);
 
     /** Los trozos, en orden. Sin valor si son de antes de empezar o si aún falta sonido para convertirlos. */
     std::optional<VideoSound> convert (VideoSound sound);
@@ -35,7 +35,7 @@ private:
     juce::int64 indexAt (double seconds) const;
     bool continues (const VideoSound& sound) const;
 
-    const double from, sampleRate;
+    const double from;
     std::optional<Stretch> stretch;
     juce::int64 next = 0; // la muestra del vídeo que toca convertir
 };

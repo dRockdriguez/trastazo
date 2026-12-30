@@ -94,6 +94,7 @@ function createFakeLibrary(system: { h264?: boolean; aac?: boolean } = {}) {
 
   class FakeSource {
     output: FakeOutput | null = null;
+    frameRate: number | undefined;
     readonly codec: string;
     constructor(config: { codec: string }) {
       this.codec = config.codec;
@@ -112,7 +113,9 @@ function createFakeLibrary(system: { h264?: boolean; aac?: boolean } = {}) {
     async add(seconds: number, duration = 0) {
       this.checkOpen();
       const { width, height } = this.canvas;
-      images.push({ seconds, duration, width, height, paints: [...(painted.get(this.canvas) ?? [])] });
+      // El de verdad, si sabe cuántas van por segundo, lleva cada una a la hora que le tocaría a ese ritmo.
+      const written = this.frameRate ? Math.round(seconds * this.frameRate) / this.frameRate : seconds;
+      images.push({ seconds: written, duration, width, height, paints: [...(painted.get(this.canvas) ?? [])] });
       await encode(slow.images);
     }
   }
@@ -169,7 +172,8 @@ function createFakeLibrary(system: { h264?: boolean; aac?: boolean } = {}) {
       this.target = target;
       outputs.push(this);
     }
-    addVideoTrack(source: FakeSource) {
+    addVideoTrack(source: FakeSource, metadata: { frameRate?: number } = {}) {
+      source.frameRate = metadata.frameRate;
       this.addTrack(source);
     }
     addAudioTrack(source: FakeSource) {
@@ -245,7 +249,6 @@ async function startRecording() {
   const cancellation = new AbortController();
   const recording = encoder.start({
     highway,
-    sampleRate: 48000,
     onChunk: (position, data) => void chunks.push({ position, data: [...data] }),
     onError: (error) => void errors.push(error),
     signal: cancellation.signal,
@@ -385,6 +388,23 @@ describe('Qué se ve en el vídeo', () => {
     expect(seenAt(second, 1500, 700)).toBe(highway);
   });
 
+  it('la primera imagen va en el segundo 0, aunque se pinte un poco después', async () => {
+    const { recording, highway, images } = await startRecording();
+
+    recording.addImage(0.02, highway, null);
+    recording.addImage(0.04, highway, null);
+
+    expect(images.map(({ seconds }) => seconds)).toEqual([0, 0.04]);
+  });
+
+  it('cada imagen conserva su hora, sin llevarla a un ritmo fijo, y no se graba otra con la misma', async () => {
+    const { recording, highway, images } = await startRecording();
+
+    for (const seconds of [0, 0.0245, 0.0373, 0.0373, 0.0373001]) recording.addImage(seconds, highway, null);
+
+    expect(images.map(({ seconds }) => seconds)).toEqual([0, 0.0245, 0.0373]);
+  });
+
   it('sin cámara, solo se ve la autopista', async () => {
     const { recording, highway, images } = await startRecording();
 
@@ -407,23 +427,21 @@ describe('Qué se ve en el vídeo', () => {
     for (const x of [0, 479, 1440, 1919]) expect(seenAt(resized, x, 480)).toBeNull();
   });
 
-  it('el tamaño y la frecuencia son los de cada grabación, aunque solo se prepare una vez', async () => {
-    const { prepare: prepareFake, images, sounds, loads } = setUp();
+  it('el tamaño es el de cada grabación, aunque solo se prepare una vez', async () => {
+    const { prepare: prepareFake, images, loads } = setUp();
     const encoder = await prepareFake();
-    const record = (highway: HTMLCanvasElement, sampleRate: number) => {
-      const recording = encoder.start({ highway, sampleRate, onChunk() {} });
+    const record = (highway: HTMLCanvasElement) => {
+      const recording = encoder.start({ highway, onChunk() {} });
       recording.addImage(0, highway, null);
-      recording.addSound(0, new Float32Array(4));
       return recording.finish(1 / 60);
     };
 
-    await record(createHighway(2000, 1000), 48000);
+    await record(createHighway(2000, 1000));
     const firstImages = images.length;
-    await record(createHighway(1000, 2000), 44100);
+    await record(createHighway(1000, 2000));
 
     expect(images[0]).toMatchObject({ width: 1920, height: 960 });
     expect(images[firstImages]).toMatchObject({ width: 960, height: 1920 });
-    expect(sounds.map(({ sampleRate }) => sampleRate)).toEqual([48000, 44100]);
     expect(loads).toEqual(['mediabunny']);
   });
 });
@@ -480,6 +498,22 @@ describe('Terminar', () => {
     expect(times).toEqual([...new Set(times)].sort((a, b) => a - b));
     expect(output.state).toBe('finalized');
   });
+
+  it.each([0, 1e-7, 0.002, 1 / 60, 1 / 60 + 1e-7, 0.02, 1 / 30])(
+    'si acaba %f segundos después de la última imagen, no quedan dos a la misma hora ni acaba lejos',
+    async (rest) => {
+      const { recording, highway, images } = await startRecording();
+      recording.addImage(0, highway, null);
+      recording.addImage(1, highway, null);
+
+      await recording.finish(1 + rest);
+
+      const times = images.map(({ seconds }) => seconds);
+      expect(Math.min(...times.slice(1).map((time, index) => time - times[index]!))).toBeGreaterThan(0.001);
+      const last = images.at(-1)!;
+      expect(Math.abs(last.seconds + last.duration - 1 - rest)).toBeLessThanOrEqual(1 / 60 + 1e-6);
+    },
+  );
 
   it('no se cierra hasta que se ha codificado el sonido que ya había llegado', async () => {
     const { recording, sounds, slow, finishOldest, output } = await startRecording();

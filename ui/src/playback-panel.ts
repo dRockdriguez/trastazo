@@ -90,14 +90,14 @@ export function createPlaybackPanel(
   missingSoundsNotice.hidden = true;
 
   const legend = createLegend();
-  // El recuadro de la cámara, detrás de los paneles, para que no los tape.
+  // El recuadro de la cámara, por encima de los paneles, para poder cogerlo siempre con el ratón.
   view.append(
     highwayArea,
-    ...(recording ? [recording.cameraFrame] : []),
     notice,
     countInElement,
     tracksPanel,
     legend.element,
+    ...(recording ? [recording.cameraFrame] : []),
   );
 
   const playButton = createButton('Reproducir');

@@ -90,7 +90,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   const backButton = createButton('Volver a la preparación');
   backButton.addEventListener('click', () => {
     playback.pause();
-    recording?.turnOff();
+    recording?.leaveGame();
     showStage(preparation);
   });
   const songTitle = document.createElement('h1');
@@ -107,6 +107,8 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     header.append(sound.gameControls);
     header.after(sound.gameNotices);
   }
+
+  if (recording) preparation.prepend(recording.preparationNotice);
 
   const stages = [preparation, game];
   // Para que puedan recibir el foco al mostrarlas, sin entrar en el orden del tabulador.

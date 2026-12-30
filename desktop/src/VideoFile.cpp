@@ -1,5 +1,7 @@
 #include "VideoFile.h"
 
+#include <utility>
+
 #if JUCE_WINDOWS
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -118,19 +120,24 @@ bool DiskStorage::copy (const juce::File& from, const juce::File& to)
     return from.copyFileTo (to) && to.getSize() == from.getSize();
 }
 
+bool DiskStorage::remove (const juce::File& file) { return file.deleteFile(); }
+
 VideoFile::VideoFile (const juce::File& folderToUse, VideoStorage& storageToUse)
     : storage (storageToUse),
-      folder (folderToUse),
-      recording (folder.getChildFile ("recording.mp4")),
-      reserve (folder.getChildFile ("reserve"))
+      folder (folderToUse)
 {
     folder.deleteRecursively();
 }
 
 std::optional<VideoFailure> VideoFile::start()
 {
-    if (! discard() || folder.createDirectory().failed())
+    discard();
+    if (folder.createDirectory().failed())
         return VideoFailure::writeFailed;
+
+    const auto id = juce::Uuid().toString();
+    recording = folder.getChildFile ("recording-" + id + ".mp4");
+    reserve = folder.getChildFile ("reserve-" + id);
 
     const juce::MemoryBlock space (reserveSize, true);
     const auto failure = storage.write (reserve, 0, space.getData(), space.getSize());
@@ -161,14 +168,21 @@ bool VideoFile::moveTo (const juce::File& destination)
             return false;
     }
 
-    // El vídeo ya está guardado: si queda algo aquí, se borra al empezar otro o al abrir la app.
+    // El vídeo ya está guardado: que no se pueda borrar algo de aquí no es un fallo.
     discard();
     return true;
 }
 
-bool VideoFile::discard()
+void VideoFile::discard()
 {
-    const auto recordingDeleted = recording.deleteFile();
-    return reserve.deleteFile() && recordingDeleted;
+    for (auto* file : { &recording, &reserve })
+        if (*file != juce::File())
+            discarded.push_back (std::exchange (*file, {}));
+    deleteDiscarded();
+}
+
+void VideoFile::deleteDiscarded()
+{
+    std::erase_if (discarded, [this] (const auto& file) { return storage.remove (file); });
 }
 }

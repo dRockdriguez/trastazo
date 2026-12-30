@@ -60,6 +60,7 @@ public:
 
     bool rename (const juce::File& from, const juce::File& to) override { return disk.rename (from, to); }
     bool copy (const juce::File& from, const juce::File& to) override { return disk.copy (from, to); }
+    bool remove (const juce::File& file) override { return disk.remove (file); }
 
     juce::int64 bytesWritten = 0;
 
@@ -89,6 +90,8 @@ public:
         return false;
     }
 
+    bool remove (const juce::File& file) override { return disk.remove (file); }
+
     bool hasSpace = true;
 
 private:
@@ -106,6 +109,7 @@ public:
 
     bool rename (const juce::File& from, const juce::File& to) override { return disk.rename (from, to); }
     bool copy (const juce::File& from, const juce::File& to) override { return disk.copy (from, to); }
+    bool remove (const juce::File& file) override { return disk.remove (file); }
 
     bool broken = false;
 
@@ -330,7 +334,7 @@ private:
             VideoFile video (folders.video, disk);
             record (video);
 
-            expect (video.discard());
+            video.discard();
             expectNothingLeft (folders.video);
 
             expect (! video.start().has_value(), "No ha podido empezar otra vez");

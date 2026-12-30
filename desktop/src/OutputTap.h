@@ -27,6 +27,7 @@ public:
     std::vector<VideoSound> take();
 
     int lostBlocks() const { return lostBlockCount; }
+    void resetLostBlocks() { lostBlockCount = 0; }
 
 private:
     struct Block { double seconds; int numSamples; };

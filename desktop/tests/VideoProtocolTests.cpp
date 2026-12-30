@@ -103,7 +103,12 @@ public:
             expectEquals (expected.size(), static_cast<int> (events.size()));
 
             for (int i = 0; i < expected.size() && i < static_cast<int> (events.size()); ++i)
-                expectSameMessage (events[static_cast<size_t> (i)], expected[i]);
+            {
+                const auto& event = events[static_cast<size_t> (i)];
+                expectSameMessage (event, expected[i]);
+                // Y también ya escritos, que es como llegan a la página.
+                expectSameMessage (juce::JSON::parse (juce::JSON::toString (event, true)), expected[i]);
+            }
         }
 
         beginTest (utf8 ("Una orden de vídeo desconocida se ignora"));

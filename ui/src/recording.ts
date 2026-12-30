@@ -10,17 +10,22 @@ import type { VideoEncoding } from './video-encoder';
 
 type System = SoundState['system'];
 
+const WINDOWS_PERMISSION =
+  'permiso en Configuración, en Privacidad y seguridad (en Windows 10, Privacidad), Cámara, también para las aplicaciones de escritorio.';
+
 const CAMERA_DENIED: Record<System, string> = {
   mac: 'macOS no deja que la app use tu cámara. Dale permiso en Ajustes del Sistema, en Privacidad y seguridad, Cámara.',
-  windows:
-    'Windows no deja que la app use tu cámara. Dale permiso en Configuración, en Privacidad y seguridad (en Windows 10, Privacidad), Cámara, también para las aplicaciones de escritorio.',
+  windows: `Windows no deja que la app use tu cámara. Dale ${WINDOWS_PERMISSION}`,
 };
+
+const CAMERA_BUSY =
+  'No se ha podido usar la cámara. Si la tiene abierta otro programa, ciérralo y vuelve a pulsar «Grabar vídeo».';
 
 const CAMERA_FAILURES: Record<CameraFailure, (system: System) => string> = {
   denied: (system) => CAMERA_DENIED[system],
   missing: () => 'No hay ninguna cámara conectada. Enchufa una y vuelve a pulsar «Grabar vídeo».',
-  busy: () =>
-    'No se ha podido usar la cámara. Si la tiene abierta otro programa, ciérralo y vuelve a pulsar «Grabar vídeo».',
+  // Windows puede dar el mismo error si falta el permiso.
+  busy: (system) => (system === 'windows' ? `${CAMERA_BUSY} Si no, dale ${WINDOWS_PERMISSION}` : CAMERA_BUSY),
 };
 
 const ENCODER_FAILED = 'No se ha podido preparar la grabación. Vuelve a pulsar «Grabar vídeo» para intentarlo otra vez.';
@@ -51,6 +56,8 @@ export interface Recording {
   cameraFrame: HTMLElement;
   /** Por qué no se puede grabar. */
   notice: HTMLElement;
+  /** Lo que falla cuando ya se ha vuelto a la preparación. Va en ella. */
+  preparationNotice: HTMLElement;
   /** El aviso de que el vídeo se está cerrando. Va fuera de las dos pantallas, para que se vea en cualquiera. */
   closingNotice: HTMLElement;
   /** La vista del vídeo por decidir, también fuera de las dos pantallas. */
@@ -63,8 +70,8 @@ export interface Recording {
   start(highway: HTMLCanvasElement, songEnd: () => number | null): void;
   addImage: Recorder['addImage'];
   stop: Recorder['stop'];
-  /** Apaga también la cámara. */
-  turnOff(): void;
+  /** Al volver a la preparación: apaga el botón y la cámara. */
+  leaveGame(): void;
 }
 
 /** El botón «Grabar vídeo», con su cámara. `system` da el sistema en el que está abierta la app. */
@@ -89,7 +96,10 @@ export function createRecording(
     onEachFrame,
     camera: cameraFrame,
     onChange() {
-      if (!recorder.video) recordedVideo.close();
+      if (!recorder.video) {
+        recordedVideo.close();
+        hasSaveFailed = false;
+      }
       updateControls();
       disarmIfUnused();
     },
@@ -116,9 +126,8 @@ export function createRecording(
   const recordedTime = document.createElement('p');
   controls.append(button, cameraLabel, recordedTime);
 
-  const notice = document.createElement('p');
-  notice.className = 'recording-notice';
-  notice.setAttribute('role', 'status');
+  const notice = createNotice();
+  const preparationNotice = createNotice();
 
   const closingNotice = createElementWithText('p', 'Cerrando el vídeo…');
   closingNotice.className = 'closing-notice';
@@ -134,6 +143,8 @@ export function createRecording(
   /** La hora a la que se para la canción que suena, o null si repite un trozo. */
   let currentSongEnd: () => number | null = () => null;
   let finishRequested = () => {};
+  /** No se ha podido guardar el vídeo, y aún no se ha abierto su vista para decirlo. */
+  let hasSaveFailed = false;
 
   button.addEventListener('click', () => {
     if (state === 'on') turnOff();
@@ -149,7 +160,9 @@ export function createRecording(
   /** Tras un fallo la canción sigue, así que el vídeo espera a que se pare. */
   function openRecordedVideo(): void {
     if (!recorder.video || recordedVideo.element.open) return;
-    if (now() >= (currentSongEnd() ?? Infinity)) recordedVideo.open(recorder.video.url);
+    if (now() < (currentSongEnd() ?? Infinity)) return;
+    recordedVideo.open(recorder.video.url);
+    if (hasSaveFailed) recordedVideo.saveFailed();
   }
 
   function sendDecision(type: 'save' | 'discard'): void {
@@ -163,8 +176,9 @@ export function createRecording(
       return;
     }
     if (event.type !== 'saveCancelled' && event.type !== 'saveFailed') return;
-    if (event.id !== recorder.video?.id || !recordedVideo.element.open) return;
-    recordedVideo[event.type]();
+    if (event.id !== recorder.video?.id) return;
+    if (recordedVideo.element.open) recordedVideo[event.type]();
+    else hasSaveFailed = event.type === 'saveFailed';
   }
 
   function setState(newState: typeof state): void {
@@ -197,8 +211,7 @@ export function createRecording(
   }
 
   function showNotice(text: string): void {
-    notice.textContent = text;
-    notice.hidden = text === '';
+    for (const element of [notice, preparationNotice]) setNotice(element, text);
   }
 
   function showCamera(stream: MediaStream | null, cameras: CameraOption[], selected: string): void {
@@ -264,6 +277,7 @@ export function createRecording(
     controls,
     cameraFrame: cameraFrame.element,
     notice,
+    preparationNotice,
     closingNotice,
     recordedVideo: recordedVideo.element,
     onFinishRequested: (listener) => void (finishRequested = listener),
@@ -281,8 +295,24 @@ export function createRecording(
     },
     addImage: recorder.addImage,
     stop: recorder.stop,
-    turnOff,
+    leaveGame() {
+      turnOff();
+      // Lo de antes ya se ha leído en el juego.
+      setNotice(preparationNotice, '');
+    },
   };
+}
+
+function createNotice(): HTMLElement {
+  const notice = document.createElement('p');
+  notice.className = 'recording-notice';
+  notice.setAttribute('role', 'status');
+  return notice;
+}
+
+function setNotice(notice: HTMLElement, text: string): void {
+  notice.textContent = text;
+  notice.hidden = text === '';
 }
 
 function minutesAndSeconds(seconds: number): string {

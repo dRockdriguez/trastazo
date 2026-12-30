@@ -159,6 +159,58 @@ describe('Guardar', () => {
   });
 });
 
+describe('Tras no guardarlo, porque la app ha podido dejar de servir el vídeo', () => {
+  /** jsdom no carga vídeos: `readyState` dice si este lo está. Al cargar se vuelve al principio, como en el navegador. */
+  function play(video: HTMLVideoElement, seconds: number): void {
+    Object.defineProperty(video, 'readyState', { configurable: true, value: HTMLMediaElement.HAVE_ENOUGH_DATA });
+    video.currentTime = seconds;
+  }
+  function reload(video: HTMLVideoElement): void {
+    video.currentTime = 0;
+    video.dispatchEvent(new Event('loadedmetadata'));
+  }
+
+  beforeEach(() => {
+    let current = 0;
+    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'get').mockImplementation(() => current);
+    vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set').mockImplementation((seconds) => void (current = seconds));
+  });
+
+  it.each(['saveCancelled', 'saveFailed'] as const)('`%s`: se vuelve a cargar y sigue en el mismo punto', (answer) => {
+    const { view, press, video } = mount();
+    view.open(URL_1);
+    play(video(), 12.5);
+    press('Guardar');
+    loads = [];
+
+    view[answer]();
+    expect(loads).toEqual([true]);
+    expect(video().src).toBe(URL_1);
+    reload(video());
+
+    expect(video().currentTime).toBe(12.5);
+  });
+
+  it('si se repite antes de que acabe de cargar, sigue en el mismo punto, y el vídeo siguiente empieza en 0', () => {
+    const { view, press, video } = mount();
+    view.open(URL_1);
+    play(video(), 12.5);
+    press('Guardar');
+    view.saveFailed();
+    Object.defineProperty(video(), 'readyState', { configurable: true, value: HTMLMediaElement.HAVE_NOTHING });
+    video().currentTime = 0;
+    press('Guardar');
+    view.saveCancelled();
+    reload(video());
+    expect(video().currentTime).toBe(12.5);
+
+    view.close();
+    view.open(URL_2);
+    reload(video());
+    expect(video().currentTime).toBe(0);
+  });
+});
+
 describe('Descartar', () => {
   it('avisa una sola vez aunque se pulse dos', () => {
     const { view, onSave, onDiscard, button } = mount();

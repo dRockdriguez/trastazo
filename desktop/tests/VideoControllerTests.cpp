@@ -47,7 +47,7 @@ juce::String utf8 (const char* text) { return juce::String::fromUTF8 (text); }
 juce::MemoryBlock text (const juce::String& characters) { return { characters.toRawUTF8(), characters.getNumBytesAsUTF8() }; }
 
 //==============================================================================
-/** El disco de verdad, que falla las veces que se le pida. `beforeRename` corre justo antes de mover el vídeo. */
+/** El disco de verdad, que falla las veces que se le pida. `beforeWrite` y `beforeRename` corren justo antes de escribir y de mover el vídeo. */
 class TestDisk final : public VideoStorage
 {
 public:
@@ -55,6 +55,8 @@ public:
 
     std::optional<VideoFailure> write (const juce::File& file, juce::int64 position, const void* data, std::size_t size) override
     {
+        if (beforeWrite)
+            beforeWrite();
         if (failuresLeft > 0)
         {
             --failuresLeft;
@@ -72,7 +74,11 @@ public:
 
     bool copy (const juce::File& from, const juce::File& to) override { return disk.copy (from, to); }
 
-    std::function<void()> beforeRename;
+    bool remove (const juce::File& file) override { return ! isInUse && disk.remove (file); }
+
+    /** Otro programa tiene abiertos los archivos y no se pueden borrar. */
+    bool isInUse = false;
+    std::function<void()> beforeWrite, beforeRename;
 
 private:
     DiskStorage disk;
@@ -342,7 +348,7 @@ struct Track
                 right.push_back (sound.samples[2 * i + 1]);
             }
         }
-        if (! sounds.empty() && ! juce::exactlyEqual (rate, 44100.0) && ! juce::exactlyEqual (rate, 48000.0))
+        if (! sounds.empty() && ! juce::exactlyEqual (rate, 48000.0))
             problem = "sale a " + juce::String (rate) + " Hz";
     }
 
@@ -395,6 +401,7 @@ public:
     {
         testArming();
         testSoundFromTheStart();
+        testUnplugged();
         testSoundUntilTheEnd();
         testLeftovers();
         testSmallBlocks();
@@ -406,10 +413,12 @@ public:
         testNothingWritten();
         testSaving();
         testDiscarding();
+        testFilesInUse();
         testReset();
         testOutOfOrder();
         testClosing();
         testSavingWhenClosing();
+        testClosingWhileChoosing();
         testClosingWhileMoving();
     }
 
@@ -440,22 +449,37 @@ private:
     void testSoundFromTheStart()
     {
         beginTest (utf8 ("Igual que la salida: las mismas muestras desde `from`, sin perder ninguna, aunque `start` llegue 300 ms tarde"));
-        for (const auto rate : { 44100.0, 48000.0 })
-            for (const auto late : { 0.0, 0.3 })
-            {
-                Rig rig;
-                rig.arm();
-                Device device (rig, rate, noon - 3.0, numbered);
-                device.playUntil (noon + late);
-                rig.start (1);
-                device.playUntil (noon + 2.0);
+        for (const auto late : { 0.0, 0.3 })
+        {
+            Rig rig;
+            rig.arm();
+            Device device (rig, 48000.0, noon - 3.0, numbered);
+            device.playUntil (noon + late);
+            rig.start (1);
+            device.playUntil (noon + 2.0);
 
-                const Track track (rig.all<VideoSound>(), noon);
-                const auto setting = juce::String (rate) + " Hz, " + juce::String (late) + " s tarde";
-                expect (track.problem.isEmpty(), track.problem + ", " + setting);
-                expectEquals (track.rate, rate, setting);
-                expectNumbered (track, juce::roundToInt (3.0 * rate), juce::roundToInt (2.0 * rate), setting);
-            }
+            const Track track (rig.all<VideoSound>(), noon);
+            const auto setting = juce::String (late) + " s tarde";
+            expect (track.problem.isEmpty(), track.problem + ", " + setting);
+            expectNumbered (track, 3 * 48000, 2 * 48000, setting);
+        }
+
+        beginTest (utf8 ("Si reservar el sitio en el disco tarda, no falta nada del sonido desde `from`, ni de antes ni de mientras tanto"));
+        {
+            Rig rig;
+            rig.arm();
+            Device device (rig, 48000.0, noon - 1.0, numbered);
+            device.playUntil (noon);
+            device.playUntil (noon + 1.2, false); // la orden llega tarde y sin ningún tick
+            rig.disk.beforeWrite = [&] { device.playUntil (noon + 2.7, false); };
+            rig.start (1);
+            rig.disk.beforeWrite = nullptr;
+            device.playUntil (noon + 3.0);
+
+            const Track track (rig.all<VideoSound>(), noon);
+            expect (track.problem.isEmpty(), track.problem);
+            expectNumbered (track, 48000, 3 * 48000, "con el disco lento");
+        }
 
         beginTest (utf8 ("Solo guarda unos cientos de milisegundos: si `start` pide sonido más antiguo, no lo hay"));
         {
@@ -473,6 +497,22 @@ private:
                 expect (sounds.front().seconds <= noon + 9.7, "Guarda menos de 300 ms");
                 expect (sounds.front().seconds >= noon + 9.0, utf8 ("Guarda más de un segundo"));
             }
+        }
+    }
+
+    void testUnplugged()
+    {
+        beginTest (utf8 ("Al desenchufar el aparato, lo último que sonó deja de guardarse aunque no llegue nada nuevo"));
+        for (const auto waited : { 0.3, 0.6 })
+        {
+            Rig rig;
+            rig.arm();
+            Device device (rig, 48000.0, noon, numbered);
+            device.playUntil (noon + 0.3);
+            rig.seconds += waited;
+            rig.controller.tick();
+            rig.start (1);
+            expect (rig.all<VideoSound>().empty() == (waited > 0.5), "A los " + juce::String (waited) + " s");
         }
     }
 
@@ -582,7 +622,7 @@ private:
         {
             Rig rig;
             rig.arm();
-            const auto converted = rate > 48000.0;
+            const auto converted = ! juce::exactlyEqual (rate, 48000.0);
             Device device (rig, rate, noon - 1.0, converted ? Signal (tones) : Signal (numbered), smallBlock);
             device.playUntil (noon);
             rig.start (1);
@@ -684,8 +724,8 @@ private:
 
     void testConversion()
     {
-        beginTest (utf8 ("Con otra frecuencia, el sonido sale a 44100 o 48000 Hz, a su hora y sin saltos entre trozos"));
-        for (const auto rate : { 16000.0, 88200.0, 96000.0, 192000.0 })
+        beginTest (utf8 ("Con cualquier otra frecuencia, el sonido sale a 48000 Hz, a su hora y sin saltos entre trozos"));
+        for (const auto rate : { 16000.0, 44100.0, 88200.0, 96000.0, 192000.0 })
         {
             Rig rig;
             rig.arm();
@@ -725,7 +765,7 @@ private:
 
     void testDeviceChanges()
     {
-        beginTest (utf8 ("Al cambiar de aparato a mitad, el vídeo sigue a la frecuencia del principio y a su hora, y al volver son las mismas muestras"));
+        beginTest (utf8 ("Al cambiar de aparato a mitad, el sonido sigue a 48000 Hz y a su hora, y al volver a un aparato de 48000 son las mismas muestras"));
         for (const auto first : { 44100.0, 48000.0 })
             for (const auto second : { 44100.0, 48000.0, 96000.0 })
             {
@@ -737,7 +777,8 @@ private:
                 before.playUntil (noon + 2.0);
                 Device other (rig, second, noon + 2.5, tones);
                 other.playUntil (noon + 5.0);
-                Device back (rig, first, noon + 5.5, numbered);
+                const auto unchanged = juce::exactlyEqual (first, 48000.0);
+                Device back (rig, first, noon + 5.5, unchanged ? Signal (numbered) : Signal (tones));
                 back.playUntil (noon + 7.0);
                 rig.write (1, 0, "video");
                 rig.finish (1);
@@ -745,15 +786,17 @@ private:
                 const auto setting = juce::String (first) + " y " + juce::String (second) + " Hz";
                 const Track track (rig.all<VideoSound>(), noon);
                 expect (track.problem.isEmpty(), track.problem + ", " + setting);
-                expectEquals (track.rate, first, setting);
                 expectEquals (static_cast<int> (track.gaps.size()), 2, "Solo hay silencio entre un aparato y otro, " + setting);
                 expectTones (track, 0.02, 1.95, setting + ", antes");
                 expectTones (track, 2.55, 4.95, setting + utf8 (", después"));
-                const auto returned = static_cast<std::size_t> (juce::roundToInt (5.5 * first));
-                expect (track.left.size() > returned + 1000
-                            && juce::exactlyEqual (track.left[returned], 1.0f)
-                            && juce::exactlyEqual (track.right[returned + 999], -1000.0f),
-                        "Al volver, no son las muestras de la salida, " + setting);
+                constexpr std::size_t returned = 55 * 4800;
+                if (unchanged)
+                    expect (track.left.size() > returned + 1000
+                                && juce::exactlyEqual (track.left[returned], 1.0f)
+                                && juce::exactlyEqual (track.right[returned + 999], -1000.0f),
+                            "Al volver, no son las muestras de la salida, " + setting);
+                else
+                    expectTones (track, 5.55, 6.95, setting + ", al volver");
                 expectWatchable (rig, "video");
             }
 
@@ -792,7 +835,7 @@ private:
             expectTones (track, 0.2, 1.9, utf8 ("después"));
         }
 
-        beginTest (utf8 ("Si se empieza sin salida y luego se enchufa una de 44100, el sonido sale a 48000, que es como empezó el vídeo"));
+        beginTest (utf8 ("Si se empieza sin salida y luego se enchufa una de 44100, el sonido sale a 48000"));
         {
             Rig rig;
             rig.arm();
@@ -804,7 +847,6 @@ private:
 
             const Track track (rig.all<VideoSound>(), noon);
             expect (track.problem.isEmpty(), track.problem);
-            expectEquals (track.rate, 48000.0);
             expectTones (track, 2.05, 3.9, "al enchufarla");
         }
     }
@@ -831,7 +873,6 @@ private:
 
         const Track track (rig.all<VideoSound>(), noon);
         expect (track.problem.isEmpty(), track.problem);
-        expectEquals (track.rate, 48000.0);
         expect (track.gaps.empty(), "Hay " + juce::String (track.gaps.size()) + " huecos");
         // Al cambiar de frecuencia se puede recortar alguna muestra; entre trozos, no.
         expect (track.trimmed <= 2, "Se recortan " + juce::String (track.trimmed) + " muestras");
@@ -894,7 +935,7 @@ private:
             expectWatchable (rig, "antes lleno cierre");
         }
 
-        beginTest (utf8 ("Una escritura que falla: avisa una sola vez, no dice que la ha escrito y conserva lo anterior"));
+        beginTest (utf8 ("Una escritura que falla: avisa una sola vez, no dice que la ha escrito y, como al vídeo le falta un trozo, `finish` contesta solo con `failed` y lo borra"));
         {
             Rig rig;
             rig.arm();
@@ -914,15 +955,33 @@ private:
             const Track track (rig.all<VideoSound>(), noon);
             expectNumbered (track, 48000, 48000, utf8 ("después del fallo"));
 
+            rig.write (1, 0, "cabecera"); // la página cierra el vídeo sin el trozo
+            rig.events.clear();
             rig.finish (1);
+            rig.controller.tick();
             expectFailedOnce (rig, 1, VideoFailure::writeFailed);
-            expectWatchable (rig, "antes");
+            expectEquals (static_cast<int> (rig.events.size()), 1, "Sobran avisos");
+            expectEquals (rig.filesLeft(), 0, "Quedan archivos");
 
-            rig.discard (1);
             rig.start (2);
             rig.disk.failNextWrites (1, VideoFailure::writeFailed);
             rig.write (2, 0, "otro");
             expectFailedOnce (rig, 2, VideoFailure::writeFailed);
+        }
+
+        beginTest (utf8 ("Disco lleno, y un trozo no cabe ni con la reserva: `finish` contesta solo con `failed` y borra el vídeo"));
+        {
+            Rig rig;
+            rig.start (1);
+            rig.write (1, 0, "antes");
+            rig.disk.failNextWrites (2, VideoFailure::diskFull);
+            rig.write (1, 5, "perdido");
+            expectFailedOnce (rig, 1, VideoFailure::diskFull);
+            rig.events.clear();
+            rig.finish (1);
+            expectFailedOnce (rig, 1, VideoFailure::diskFull);
+            expectEquals (static_cast<int> (rig.events.size()), 1, "Sobran avisos");
+            expectEquals (rig.filesLeft(), 0, "Quedan archivos");
         }
 
         beginTest (utf8 ("Sin sitio para empezar: avisa, no graba ni deja nada, y después se puede grabar"));
@@ -1052,6 +1111,60 @@ private:
 
             rig.record (2, "bueno");
             expectWatchable (rig, "bueno");
+        }
+    }
+
+    void testFilesInUse()
+    {
+        beginTest (utf8 ("Si al descartar no se puede borrar, avisa igual, el vídeo siguiente se graba y se guarda aparte, y se borra en cuanto se puede"));
+        {
+            Rig rig;
+            rig.record (1, "malo");
+            const auto discarded = rig.file.file();
+            rig.disk.isInUse = true;
+            rig.discard (1);
+            rig.controller.tick();
+            expectEquals (rig.count<VideoDiscarded> (1), 1);
+
+            rig.record (2, "bueno");
+            expectWatchable (rig, "bueno");
+            expectEquals (discarded.loadFileAsString(), juce::String ("malo"), "El vídeo nuevo usa el archivo del descartado");
+
+            rig.disk.isInUse = false;
+            rig.controller.tick();
+            expect (! discarded.exists(), "No vuelve a intentar borrarlo");
+            expectWatchable (rig, "bueno");
+            expectCanBeSaved (rig, "bueno");
+        }
+
+        beginTest (utf8 ("Lo que no se pudo borrar se vuelve a intentar al cerrar la app, y si sigue sin poderse, se cierra igual"));
+        for (const auto freed : { true, false })
+        {
+            Rig rig;
+            rig.record (1, "malo");
+            rig.disk.isInUse = true;
+            rig.discard (1);
+            rig.disk.isInUse = ! freed;
+            rig.controller.requestClose();
+            expectEquals (rig.quits, 1);
+            expect ((rig.filesWhenQuitting == 0) == freed, "Quedan " + juce::String (rig.filesWhenQuitting) + " archivos al cerrarse");
+        }
+
+        beginTest (utf8 ("Cerrar mientras se guarda, si el original no se puede borrar hasta entonces: se borra antes de cerrarse"));
+        {
+            Rig rig;
+            rig.record (1, "mi solo");
+            rig.save (1);
+            const auto chosen = rig.folders.destination.getChildFile ("solo.mp4");
+            rig.answer (chosen);
+            rig.close();
+            rig.disk.isInUse = true;
+            rig.runBackground();
+            rig.disk.isInUse = false;
+            rig.controller.tick();
+            expectEquals (rig.quits, 1);
+            expectEquals (rig.filesWhenQuitting, 0, "Quedan archivos al cerrarse");
+            expectEquals (chosen.loadFileAsString(), juce::String ("mi solo"));
         }
     }
 
@@ -1409,14 +1522,14 @@ private:
                 }
             }
 
-        beginTest (utf8 ("Con una grabación fallida también pregunta, y «Guardar» conserva lo que se pudo escribir, sin terminar o por decidir"));
+        beginTest (utf8 ("Con el disco lleno también pregunta, y «Guardar» conserva lo grabado, sin terminar o por decidir"));
         for (const auto finished : { true, false })
         {
             Rig rig;
             rig.start (1);
             rig.write (1, 0, "antes");
-            rig.disk.failNextWrites (1, VideoFailure::writeFailed);
-            rig.write (1, 5, "perdido");
+            rig.disk.failNextWrites (1, VideoFailure::diskFull); // al soltar la reserva, cabe
+            rig.write (1, 5, " lleno");
             if (finished)
                 rig.finish (1);
             rig.close();
@@ -1428,7 +1541,7 @@ private:
                 rig.finish (1);
                 rig.controller.tick();
             }
-            expectSavesAndCloses (rig, "antes");
+            expectSavesAndCloses (rig, "antes lleno");
         }
 
         beginTest (utf8 ("Si al terminar no hay vídeo que guardar, la app sigue abierta, y el vídeo siguiente no se guarda solo"));
@@ -1485,6 +1598,32 @@ private:
             closeAgain (utf8 ("mientras se mueve"));
             rig.finishBackground();
             expectEquals (rig.quits, 1);
+        }
+    }
+
+    void testClosingWhileChoosing()
+    {
+        beginTest (utf8 ("Cerrar con el diálogo de guardar abierto desde la página: no pregunta; al guardar se cierra y al cancelar sigue abierta"));
+        {
+            Rig rig;
+            rig.record (1, "mi solo");
+            rig.save (1);
+            rig.close();
+            expect (rig.questions.empty(), "Pregunta por algo que ya se decide");
+            expectSavesAndCloses (rig, "mi solo");
+        }
+        {
+            Rig rig;
+            rig.record (1, "mi solo");
+            rig.save (1);
+            rig.close();
+            rig.answer (std::nullopt);
+            rig.controller.tick();
+            expectEquals (rig.count<VideoSaveCancelled> (1), 1);
+            expect (rig.questions.empty(), "Pregunta por algo que ya se decide");
+            expectWatchable (rig, "mi solo");
+            expectCanBeSaved (rig, "mi solo");
+            expectEquals (rig.quits, 0, "Se cierra tras cancelar");
         }
     }
 
