@@ -600,3 +600,55 @@ describe('Buscar', () => {
     expect(emptyExplanations()).toHaveLength(0);
   });
 });
+
+const orderSelector = () => visible<HTMLSelectElement>('select', 'Ordenar por');
+
+function chooseOrder(name: string): void {
+  const selector = orderSelector();
+  const option = [...selector.options].find((candidate) => textOf(candidate) === name);
+  if (!option) throw new Error(`No se puede ordenar por "${name}"`);
+  selector.value = option.value;
+  selector.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+describe('Ordenar', () => {
+  const BETA = { ...SONG, id: 'beta', title: 'Beta', artist: 'Mar', timesPlayed: 5 };
+  const GAMMA = { ...SONG, id: 'gamma', title: 'Gamma', artist: 'Ana', timesPlayed: 3, lastPlayedAt: 300 };
+  const ALPHA = { ...SONG, id: 'alfa', title: 'Alfa', artist: 'Zoe', timesPlayed: 1, lastPlayedAt: 200 };
+
+  const shownTitles = () => songRows().map((row) => row.match(/Alfa|Beta|Gamma/)?.[0]);
+
+  it('al principio están ordenadas por título', () => {
+    startWithSongs(BETA, GAMMA, ALPHA);
+
+    expect(textOf(orderSelector().selectedOptions[0]!)).toBe('Título');
+    expect(shownTitles()).toEqual(['Alfa', 'Beta', 'Gamma']);
+  });
+
+  it('Cada orden: la lista queda en el orden elegido', () => {
+    startWithSongs(BETA, GAMMA, ALPHA);
+
+    for (const [name, titles] of [
+      ['Artista', ['Gamma', 'Beta', 'Alfa']],
+      ['Veces tocada', ['Beta', 'Gamma', 'Alfa']],
+      ['Última vez', ['Gamma', 'Alfa', 'Beta']],
+      ['Título', ['Alfa', 'Beta', 'Gamma']],
+    ] as const) {
+      chooseOrder(name);
+      expect(shownTitles()).toEqual(titles);
+    }
+  });
+
+  it('el orden elegido se mantiene al buscar y al llegar la biblioteca otra vez', () => {
+    const app = startWithSongs(BETA, GAMMA, ALPHA);
+    chooseOrder('Veces tocada');
+
+    search('m');
+    expect(shownTitles()).toEqual(['Beta', 'Gamma']);
+
+    search('');
+    app.send({ type: 'library', folders: [], songs: [BETA, GAMMA, { ...ALPHA, timesPlayed: 9 }] });
+    expect(shownTitles()).toEqual(['Alfa', 'Beta', 'Gamma']);
+    expect(textOf(orderSelector().selectedOptions[0]!)).toBe('Veces tocada');
+  });
+});

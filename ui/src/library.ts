@@ -2,10 +2,18 @@ import { fromBase64, toBase64 } from './base64';
 import { createButton, createElementWithText } from './elements';
 import type { Score } from './score-reader';
 import type { LibraryBridge, LibraryCommand, LibraryInstrument, LibrarySong } from './library-bridge';
-import { searchSongs, songName } from './library-list';
+import { searchSongs, songName, type SongOrder, sortSongs } from './library-list';
 import { readScore, readScoreFile, unreadableText, UNKNOWN_ARTIST } from './preparation';
 
 const INSTRUMENT_NAMES: Record<LibraryInstrument, string> = { guitar: 'Guitarra', bass: 'Bajo', drums: 'Batería' };
+
+/** En el orden en que se ofrecen. El primero es el que viene elegido. */
+const ORDER_NAMES: Record<SongOrder, string> = {
+  title: 'Título',
+  artist: 'Artista',
+  timesPlayed: 'Veces tocada',
+  lastPlayed: 'Última vez',
+};
 
 const shortDate = new Intl.DateTimeFormat('es', { dateStyle: 'short' });
 
@@ -74,12 +82,18 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
   searchLabel.append(searchBox);
   searchBox.addEventListener('input', showSongs);
 
+  const orderSelector = document.createElement('select');
+  orderSelector.append(...Object.entries(ORDER_NAMES).map(([order, name]) => new Option(name, order)));
+  const orderLabel = createElementWithText('label', 'Ordenar por');
+  orderLabel.append(orderSelector);
+  orderSelector.addEventListener('change', showSongs);
+
   /** Todas las de la biblioteca, se vean o no. */
   let songs: LibrarySong[] = [];
 
   function showSongs(): void {
     songList.replaceChildren(
-      ...searchSongs(songs, searchBox.value).map((song) =>
+      ...sortSongs(searchSongs(songs, searchBox.value), orderSelector.value as SongOrder).map((song) =>
         createSongRow(song, () => request(song), () => removal.ask(song)),
       ),
     );
@@ -90,7 +104,7 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
   const element = document.createElement('section');
   element.className = 'library';
   element.setAttribute('aria-label', 'Biblioteca');
-  element.append(label, searchLabel, notice, emptyExplanation, songList, removal.element);
+  element.append(label, searchLabel, orderLabel, notice, emptyExplanation, songList, removal.element);
 
   bridge.onEvent((event) => {
     if (event.type === 'library') {
