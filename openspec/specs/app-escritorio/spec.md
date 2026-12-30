@@ -11,7 +11,7 @@ La app de escritorio SHALL incluir todo lo que hace la página de prueba, sin na
 
 #### Scenario: Sin conexión
 - **GIVEN** un Mac sin conexión a internet
-- **WHEN** el usuario abre la app, elige un archivo `.gp`, una pista y pulsa «Tocar»
+- **WHEN** el usuario abre la app, añade un archivo `.gp`, elige la canción y una pista y pulsa «Tocar»
 - **THEN** ve la autopista y puede reproducir, repetir un trozo y cambiar la velocidad
 
 #### Scenario: Los dos procesadores
