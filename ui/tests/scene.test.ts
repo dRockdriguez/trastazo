@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createScene, stringsInUse, VISIBLE_SECONDS, handZone, type VisibleNote } from '../src/scene';
+import { createScene, stringsInUse, handZone, type VisibleNote } from '../src/scene';
 
 const LOW_AT_BOTTOM = false;
 const LOW_ON_TOP = true;
+/** Con cuánta antelación se ven las notas en estos tests. */
+const VISIBLE = 3;
 
 /** Una nota corta en la cuerda más grave, salvo lo que diga el test. Tiempos en segundos. */
 const note = (changes: { start: number; duration?: number; string?: number; fret?: number; dead?: boolean }) => ({
@@ -16,7 +18,7 @@ const note = (changes: { start: number; duration?: number; string?: number; fret
 type NoteEvent = ReturnType<typeof note>;
 
 const view = (events: NoteEvent[], seconds: number, { strings = 6, order = LOW_AT_BOTTOM } = {}) =>
-  createScene(events, strings).at(seconds, order);
+  createScene(events, strings).at(seconds, order, VISIBLE);
 
 /** Una nota en cada cuerda, todas a la vez. */
 const onePerString = (strings: number) =>
@@ -66,14 +68,6 @@ describe('Las notas se acercan a la línea', () => {
     const events = [note({ start: 2, duration: 0.25 })];
 
     expect(view(events, 2)).toEqual([expect.objectContaining({ timeLeft: expect.closeTo(0, 6) })]);
-  });
-
-  it('solo se ve cuando le faltan VISIBLE_SECONDS o menos', () => {
-    const start = VISIBLE_SECONDS + 10;
-    const events = [note({ start })];
-
-    expect(view(events, 9.99)).toEqual([]);
-    expect(view(events, 10.01)).toHaveLength(1);
   });
 });
 
@@ -197,6 +191,38 @@ describe('Acordes', () => {
   });
 });
 
+describe('Siguiente nota resaltada', () => {
+  /** Las notas resaltadas en ese segundo, por su traste. */
+  const highlighted = (events: NoteEvent[], seconds: number) =>
+    view(events, seconds).filter(({ next }) => next).map(({ fret }) => fret);
+
+  it('Pasa a la siguiente al llegar a la línea, aunque la anterior siga sonando, y tras la última no hay ninguna', () => {
+    const events = [note({ start: 2, duration: 1, fret: 5 }), note({ start: 2.5, fret: 7 }), note({ start: 3, fret: 8 })];
+
+    expect(highlighted(events, 1.9)).toEqual([5]);
+    expect(highlighted(events, 2.01)).toEqual([7]);
+    expect(view(events, 2.01).map(({ fret }) => fret)).toEqual([5, 7, 8]);
+    expect(highlighted(events, 3.01)).toEqual([]);
+  });
+
+  it('Acorde: se resaltan sus tres notas, también la cuerda al aire, y la suelta de detrás no', () => {
+    const events = [
+      note({ start: 2, string: 1, fret: 0 }),
+      note({ start: 2, string: 2, fret: 7 }),
+      note({ start: 2, string: 3, fret: 9 }),
+      note({ start: 2.25, string: 4, fret: 5 }),
+    ];
+
+    expect(highlighted(events, 1.5)).toEqual([0, 7, 9]);
+  });
+
+  it('Parado sobre una nota: esa es la resaltada, aunque el redondeo la deje un pelo por detrás', () => {
+    expect(highlighted([note({ start: 2, fret: 5 }), note({ start: 2.5, fret: 7 })], 2)).toEqual([5]);
+    // 0,1 + 0,2 da 0,30000000000000004.
+    expect(highlighted([note({ start: 0.3, fret: 5 }), note({ start: 0.8, fret: 7 })], 0.1 + 0.2)).toEqual([5]);
+  });
+});
+
 describe('Qué se ilumina', () => {
   type NoteData = { timeLeft: number; string?: number; fret?: number; group?: number };
   const visibleNotes = (...notes: NoteData[]): VisibleNote[] =>
@@ -211,6 +237,7 @@ describe('Qué se ilumina', () => {
       color: '#ffffff',
       text: String(fret),
       open: fret === 0,
+      next: false,
     }));
 
   it('las cuerdas en uso son las que suenan o se tocan en el próximo segundo y medio', () => {
@@ -272,10 +299,10 @@ describe('Qué se ilumina', () => {
     const scene = createScene([event(0, 4, 1, 3), event(1, 0.2, 6, 12), event(1.5, 0.2, 6, 12), event(2, 0.2, 6, 13)], 6);
 
     for (const seconds of [0.9, 1, 1.02, 1.4, 1.5]) {
-      expect(handZone(scene.at(seconds, false)), `segundo ${seconds}`).toMatchObject({ from: 12 });
+      expect(handZone(scene.at(seconds, false, VISIBLE)), `segundo ${seconds}`).toMatchObject({ from: 12 });
     }
     // Pasada la última nota del 12, lo próximo es el 13.
-    expect(handZone(scene.at(1.52, false))).toMatchObject({ from: 13 });
-    expect(handZone(scene.at(3, false))).toMatchObject({ from: 3 });
+    expect(handZone(scene.at(1.52, false, VISIBLE))).toMatchObject({ from: 13 });
+    expect(handZone(scene.at(3, false, VISIBLE))).toMatchObject({ from: 3 });
   });
 });

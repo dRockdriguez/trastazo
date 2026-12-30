@@ -42,6 +42,7 @@ const STATE: SoundState = {
   volume: 50,
   masterVolume: 100,
   metronomeVolume: 50,
+  noteSpacing: 150,
   tracksPanelOpen: true,
   notices: [],
 };
@@ -98,7 +99,7 @@ describe('Dónde está cada control', () => {
     await startInGame();
 
     expect(sliders()).toEqual(
-      ['Velocidad', MASTER, INSTRUMENT, METRONOME, ...TRACKS.map((track) => `Volumen de ${track}`)].sort(),
+      ['Velocidad', 'Separación entre notas', MASTER, INSTRUMENT, METRONOME, ...TRACKS.map((track) => `Volumen de ${track}`)].sort(),
     );
     expect(game().contains(button('Metrónomo'))).toBe(true);
 
@@ -118,7 +119,7 @@ describe('Dónde está cada control', () => {
     expect(findButton('Metrónomo')).toBeUndefined();
 
     select('Guitarra solista');
-    expect(sliders()).toEqual(['Velocidad']);
+    expect(sliders()).toEqual(['Separación entre notas', 'Velocidad']);
     expect(findButton('Metrónomo')).toBeUndefined();
   });
 

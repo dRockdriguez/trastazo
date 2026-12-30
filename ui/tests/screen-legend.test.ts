@@ -20,6 +20,7 @@ const DRUM_ENTRIES = [
   'Charles abierto',
   'Charles pisado con el pie',
   'Línea: golpea cuando llegue aquí',
+  'Borde blanco: los próximos golpes',
   'Principio de compás',
 ];
 
@@ -31,6 +32,7 @@ const STRING_ENTRIES = [
   'Marco: acorde, todas a la vez',
   'Hueco: toca cuando la nota llegue aquí',
   'Trastes donde va la mano',
+  'Borde blanco: lo siguiente que toca',
   'Principio de compás',
 ];
 

@@ -150,27 +150,27 @@ describe('4.1 Elegir la batería', () => {
     expect(state()).toEqual({ isPlaying: true, bar: 'Compás 3 de 7', nextNote: near(0.125) });
   });
 
-  it('la velocidad vale para la batería: al 50 %, a los 2 segundos la canción está en 1', async () => {
+  it('la velocidad vale para la batería: al 50 %, a los 3 segundos la canción está en 1,5', async () => {
     await openDrums();
     select('Ritmo');
     disableCountIn();
     chooseSpeed(50);
 
     click('Reproducir');
-    elapse(2);
+    elapse(3);
 
-    expect(drumsView().barBoundaries).toEqual([1, 3].map(near));
+    expect(drumsView().barBoundaries).toEqual([0.5, 2.5].map(near));
   });
 
-  it('la cuenta atrás vale para la batería: los golpes esperan 2 segundos y a los 3 la canción está en 1', async () => {
+  it('la cuenta atrás vale para la batería: los golpes esperan 2 segundos y a los 3,5 la canción está en 1,5', async () => {
     await openDrums();
     select('Ritmo');
 
     click('Reproducir');
     elapse(1.75);
     expect(drumsView().barBoundaries).toEqual([0, 2].map(near));
-    elapse(1.25);
-    expect(drumsView().barBoundaries).toEqual([1, 3].map(near));
+    elapse(1.75);
+    expect(drumsView().barBoundaries).toEqual([0.5, 2.5].map(near));
   });
 
   it('Pasar por la batería: el botón del orden no aparece, y al volver la cuerda grave sigue arriba', async () => {

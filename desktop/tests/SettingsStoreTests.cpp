@@ -42,6 +42,7 @@ Settings fullSettings()
     settings.volume = 73;
     settings.masterVolume = 64;
     settings.metronomeVolume = 27;
+    settings.noteSpacing = 180;
     settings.tracksPanelOpen = false;
     return settings;
 }
@@ -90,7 +91,7 @@ public:
             const auto json = juce::JSON::parse (temporary.settingsFile());
 
             expectKeys (json, { "version", "input", "output", "plugin", "pendingPlugin", "pluginBlocked", "volume",
-                                "masterVolume", "metronomeVolume", "tracksPanelOpen" });
+                                "masterVolume", "metronomeVolume", "noteSpacing", "tracksPanelOpen" });
             expectKeys (json["input"], { "device", "channel" });
             expectKeys (json["output"], { "device" });
             expectKeys (json["plugin"], { "id", "name", "state" });
@@ -99,7 +100,7 @@ public:
             expectEquals (json["input"]["device"].toString(), utf8 ("USB AUDIO  CODEC"));
         }
 
-        beginTest (utf8 ("Ajustes de la versión anterior, sin principal ni metrónomo: valen 100 y 50, y lo demás se conserva"));
+        beginTest (utf8 ("Ajustes de la versión anterior, sin principal, metrónomo ni separación: valen 100, 50 y 150, y lo demás se conserva"));
         {
             const auto settings = loadText (R"({
                 "version": 1,
@@ -119,11 +120,12 @@ public:
             expected.volume = 80;
             expected.masterVolume = 100;
             expected.metronomeVolume = 50;
+            expected.noteSpacing = 150;
             expected.tracksPanelOpen = false;
             expectSame (settings, expected);
         }
 
-        beginTest (utf8 ("Sin archivo da los ajustes de la primera vez: instrumento y metrónomo al 50, principal al 100 y panel desplegado"));
+        beginTest (utf8 ("Sin archivo da los ajustes de la primera vez: instrumento y metrónomo al 50, principal al 100, separación al 150 y panel desplegado"));
         {
             const TemporaryFolder temporary;
             expectFirstTime (SettingsStore (temporary.settingsFile()).load(), "sin archivo");
@@ -166,6 +168,21 @@ public:
                 for (const auto& [text, expected] : { std::pair ("-1", 0), std::pair ("-1e30", 0), std::pair ("0", 0), std::pair ("100", 100),
                                                       std::pair ("101", 100), std::pair ("99999999999", 100), std::pair ("1e30", 100) })
                     expectEquals (loadField (field, text).*member, expected, juce::String (field) + ": " + text);
+            }
+        }
+
+        beginTest (utf8 ("Separación guardada que no vale: 90 se queda en 100, 250 en 200 y lo que no es un número en 150, y el instrumento sigue al 80"));
+        {
+            for (const auto& [text, spacing] : { std::pair ("90", 100), std::pair ("250", 200), std::pair (R"("180")", 150),
+                                                 std::pair ("true", 150), std::pair ("null", 150), std::pair ("[]", 150),
+                                                 std::pair ("-1e30", 100), std::pair ("1e30", 200),
+                                                 std::pair ("100", 100), std::pair ("200", 200) })
+            {
+                Settings expected;
+                expected.volume = 80;
+                expected.noteSpacing = spacing;
+                logMessage (juce::String ("  noteSpacing: ") + text);
+                expectSame (loadText (juce::String (R"({"version":1,"volume":80,"noteSpacing":)") + text + "}"), expected);
             }
         }
 
@@ -243,6 +260,7 @@ private:
         expect (! settings.pluginBlocked, "pluginBlocked");
         for (const auto& [field, member, initial] : volumes)
             expectEquals (settings.*member, initial, field);
+        expectEquals (settings.noteSpacing, 150, "noteSpacing");
         expect (settings.tracksPanelOpen, "tracksPanelOpen");
     }
 
@@ -278,6 +296,7 @@ private:
             juce::ignoreUnused (initial);
             expectEquals (actual.*member, expected.*member, field);
         }
+        expectEquals (actual.noteSpacing, expected.noteSpacing, "noteSpacing");
         expect (actual.tracksPanelOpen == expected.tracksPanelOpen, "tracksPanelOpen");
     }
 

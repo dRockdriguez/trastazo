@@ -42,5 +42,6 @@
   { "type": "setMetronomeVolume", "volume": 20 },
   { "type": "setMetronomeOn", "on": false },
   { "type": "setTrackVolume", "track": 2, "volume": 30 },
-  { "type": "setTrackEnabled", "track": 1, "on": false }
+  { "type": "setTrackEnabled", "track": 1, "on": false },
+  { "type": "setNoteSpacing", "spacing": 180 }
 ]

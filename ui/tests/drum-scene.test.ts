@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDrumScene, KICK_COLOR, LANES, lanesInUse, type VisibleHit } from '../src/drum-scene';
 import type { DrumPiece, HiHatStroke } from '../src/drums';
-import { VISIBLE_SECONDS } from '../src/scene';
 import type { DrumEvent } from '../src/timeline';
 
 /** Un golpe; el charles va cerrado, salvo lo que diga el test. Tiempos en segundos. */
@@ -11,7 +10,8 @@ const hit = (start: number, piece: DrumPiece, hiHatStroke: HiHatStroke = 'closed
   hiHatStroke: piece === 'hiHat' ? hiHatStroke : null,
 });
 
-const view = (events: DrumEvent[], seconds: number) => createDrumScene(events).at(seconds);
+/** Los golpes que se ven, con 3 segundos de antelación. */
+const view = (events: DrumEvent[], seconds: number) => createDrumScene(events).at(seconds, 3);
 
 /** Cómo se ve un golpe suelto al llegar a la línea. */
 const onLine = (piece: DrumPiece, hiHatStroke?: HiHatStroke): VisibleHit => {
@@ -101,14 +101,6 @@ describe('Los golpes se acercan a la línea', () => {
     expect(view([hit(0.3, 'snare')], 0.1 + 0.2).map(({ timeLeft }) => timeLeft)).toEqual([near(0)]);
   });
 
-  it('solo se ve cuando le faltan 3 segundos o menos', () => {
-    const events = [hit(13, 'snare')];
-
-    expect(VISIBLE_SECONDS).toBe(3);
-    expect(view(events, 9.99)).toEqual([]);
-    expect(view(events, 10.01)).toHaveLength(1);
-  });
-
   it.each([
     { testCase: 'charles y caja', pieces: ['hiHat', 'snare'] },
     { testCase: 'caja y bombo', pieces: ['snare', 'kick'] },
@@ -118,6 +110,22 @@ describe('Los golpes se acercan a la línea', () => {
     expect(hits.map(({ piece }) => piece).sort()).toEqual([...pieces].sort());
     expect(hits[0]!.timeLeft).toBeCloseTo(0.5, 6);
     expect(hits[1]!.timeLeft).toBe(hits[0]!.timeLeft);
+  });
+});
+
+describe('Siguiente golpe resaltado', () => {
+  const events = [hit(2, 'kick'), hit(2, 'hiHat'), hit(2, 'snare'), hit(2.25, 'hiHat')];
+  const highlighted = (seconds: number) =>
+    view(events, seconds).filter(({ next }) => next).map(({ piece, timeLeft }) => [piece, timeLeft]);
+
+  it('Golpes a la vez: se resaltan los tres, con el bombo, y el segundo charles no', () => {
+    expect(highlighted(1.5)).toEqual([['kick', near(0.5)], ['hiHat', near(0.5)], ['snare', near(0.5)]]);
+  });
+
+  it('Parado sobre unos golpes, son esos; al cruzar la línea, el siguiente, y tras el último, ninguno', () => {
+    expect(highlighted(2)).toEqual([['kick', near(0)], ['hiHat', near(0)], ['snare', near(0)]]);
+    expect(highlighted(2.01)).toEqual([['hiHat', near(0.24)]]);
+    expect(highlighted(2.26)).toEqual([]);
   });
 });
 

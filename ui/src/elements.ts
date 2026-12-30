@@ -51,12 +51,13 @@ export interface PercentageSlider {
   show(percentage: number): void;
 }
 
-/** Control deslizante hasta el 100 %, con el valor escrito al lado. */
+/** Control deslizante de un porcentaje, con el valor escrito al lado. */
 export function createPercentageSlider(
-  { text, accessibleName, min, step, value }: {
+  { text, accessibleName, min, max, step, value }: {
     text: string;
     accessibleName: string;
     min: number;
+    max: number;
     step: number;
     value: number;
   },
@@ -65,7 +66,7 @@ export function createPercentageSlider(
   const control = document.createElement('input');
   control.type = 'range';
   control.min = String(min);
-  control.max = '100';
+  control.max = String(max);
   control.step = String(step);
   control.setAttribute('aria-label', accessibleName);
   const percentageText = document.createElement('span');

@@ -63,6 +63,7 @@ private:
     bool apply (const SetMetronomeOn&);
     bool apply (const SetTrackVolume&);
     bool apply (const SetTrackEnabled&);
+    bool apply (const SetNoteSpacing&);
 
     void useChosenDevices();
     void setGuitarOn (bool);
@@ -81,8 +82,8 @@ private:
     DeviceSession devices;
     PluginSession plugins;
 
-    /** Sin valor si los volúmenes ya están guardados. */
-    std::optional<double> volumeChangedAt;
+    /** Último cambio de un volumen o de la separación. Sin valor si ya están guardados. */
+    std::optional<double> sliderChangedAt;
     bool isSendingLevel = false;
     /** Se está atendiendo una orden: el estado se manda una vez, al terminar. */
     bool willPublish = false;

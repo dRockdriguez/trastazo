@@ -1,4 +1,4 @@
-import { createButton } from './elements';
+import { createButton, createPercentageSlider } from './elements';
 import { createFrameReport } from './frame-report';
 import { createHighway } from './highway';
 import { createPlaybackPanel, type Environment } from './playback-panel';
@@ -47,8 +47,12 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     setVolume: bridge && ((trackIndex, volume) => bridge.send({ type: 'setTrackVolume', track: trackIndex, volume })),
     fold: (open) => bridge?.send({ type: 'setTracksPanelOpen', open }),
   });
-  const sound = bridge && createSound(bridge, tracksPanel);
-  const playback = createPlaybackPanel(environment, tracksPanel.element, sound?.metronome ?? null);
+  const noteSpacing = createPercentageSlider(
+    { text: 'Separación', accessibleName: 'Separación entre notas', min: 100, max: 200, step: 10, value: 150 },
+    (spacing) => bridge?.send({ type: 'setNoteSpacing', spacing }),
+  );
+  const sound = bridge && createSound(bridge, tracksPanel, noteSpacing);
+  const playback = createPlaybackPanel(environment, tracksPanel.element, noteSpacing, sound?.metronome ?? null);
   if (bridge) {
     const reportFrame = createFrameReport(environment.frameNow, bridge.send);
     environment.onEachFrame(() => reportFrame(playback.isSongMoving()));

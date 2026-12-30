@@ -63,6 +63,7 @@ const SONG_COMMANDS: SoundCommand[] = [
   { type: 'setMetronomeOn', on: false },
   { type: 'setTrackVolume', track: 2, volume: 30 },
   { type: 'setTrackEnabled', track: 1, on: false },
+  { type: 'setNoteSpacing', spacing: 180 },
 ];
 
 /** Una ventana nueva por test, para que no queden escuchas de uno en otro. */
@@ -159,7 +160,7 @@ describe('Puente de sonido con la app de escritorio', () => {
     expect(received).toEqual([{ seconds: 1234.5, lead: 0.046875, running: true }, withoutDevice]);
   });
 
-  it('las órdenes de la canción, el transporte y los volúmenes son las del ejemplo', () => {
+  it('las órdenes de la canción, el transporte, los volúmenes y la separación son las del ejemplo', () => {
     expect(COMMANDS.slice(-SONG_COMMANDS.length)).toEqual(SONG_COMMANDS);
   });
 
