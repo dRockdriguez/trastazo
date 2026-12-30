@@ -12,6 +12,7 @@ juce::var toVar (const std::optional<Value>& value)
 {
     return value.has_value() ? juce::var (*value) : juce::var();
 }
+}
 
 juce::var toVar (const LibraryFolder& folder)
 {
@@ -39,6 +40,8 @@ juce::var toVar (const LibrarySong& song)
                          { "lastTrack", toVar (song.lastTrack) } });
 }
 
+namespace
+{
 template <typename Item>
 juce::Array<juce::var> toArray (const std::vector<Item>& items)
 {

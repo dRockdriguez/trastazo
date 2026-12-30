@@ -51,4 +51,13 @@ struct WriteFailed {};                        // no se ha podido escribir el ín
 
 // Library es el suceso con todas las carpetas y canciones.
 using LibraryEvent = std::variant<Library, AddResult, SongContent, SongUnavailable, WriteFailed>;
+
+juce::var toVar (const Library& library);
+juce::var toVar (const AddResult& event);
+juce::var toVar (const SongContent& event);
+juce::var toVar (const SongUnavailable& event);
+juce::var toVar (const WriteFailed& event);
+
+// Sin valor si la orden no se conoce o no está bien formada.
+std::optional<LibraryCommand> parseLibraryCommand (const juce::var& message);
 }

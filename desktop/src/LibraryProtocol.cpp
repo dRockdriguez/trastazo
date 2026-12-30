@@ -1,0 +1,191 @@
+#include "LibraryProtocol.h"
+
+#include "JsonValues.h"
+
+#include <limits>
+
+namespace trastazo
+{
+namespace
+{
+juce::String toString (AddOutcome outcome)
+{
+    switch (outcome)
+    {
+        case AddOutcome::added:     return "added";
+        case AddOutcome::duplicate: return "duplicate";
+        case AddOutcome::failed:    return "failed";
+    }
+
+    jassertfalse;
+    return {};
+}
+
+// Una lista en la que todo son textos.
+std::optional<juce::StringArray> readStrings (const juce::var& value)
+{
+    const auto* array = value.getArray();
+    if (array == nullptr)
+        return std::nullopt;
+
+    juce::StringArray strings;
+    for (const auto& element : *array)
+    {
+        const auto text = readString (element);
+        if (! text.has_value())
+            return std::nullopt;
+
+        strings.add (*text);
+    }
+
+    return strings;
+}
+
+// Un entero que no es negativo y cabe en un int: no se redondea.
+std::optional<int> readIndex (const juce::var& value)
+{
+    const auto number = readInteger (value);
+    if (! number.has_value() || *number > std::numeric_limits<int>::max())
+        return std::nullopt;
+
+    return static_cast<int> (*number);
+}
+
+std::optional<LibraryCommand> readAddSong (const juce::var& message)
+{
+    const auto fileName = readString (message["fileName"]);
+    auto data = readBase64 (message["data"]);
+    const auto title = readString (message["title"]);
+    const auto artist = readString (message["artist"]);
+    const auto instruments = readStrings (message["instruments"]);
+
+    if (! fileName.has_value() || ! data.has_value() || ! title.has_value() || ! artist.has_value()
+        || ! instruments.has_value())
+        return std::nullopt;
+
+    return AddSong { *fileName, std::move (*data), *title, *artist, *instruments };
+}
+
+std::optional<LibraryCommand> readMoveSongs (const juce::var& message)
+{
+    const auto ids = readStrings (message["ids"]);
+    const auto folderId = readString (message["folderId"]);
+
+    // null es «Sin carpeta»; si falta el campo, la orden no vale.
+    const auto noFolder = message.hasProperty ("folderId") && message["folderId"].isVoid();
+    if (! ids.has_value() || (! folderId.has_value() && ! noFolder))
+        return std::nullopt;
+
+    return MoveSongs { *ids, folderId };
+}
+
+std::optional<LibraryCommand> readRecordPractice (const juce::var& message, const juce::String& id)
+{
+    const auto seconds = readMeasure (message["seconds"]);
+    const auto completed = readIndex (message["completed"]);
+    const auto flush = readBool (message["flush"]);
+
+    if (! seconds.has_value() || ! completed.has_value() || ! flush.has_value())
+        return std::nullopt;
+
+    return RecordPractice { id, *seconds, *completed, *flush };
+}
+}
+
+juce::var toVar (const Library& library)
+{
+    juce::Array<juce::var> folders;
+    for (const auto& folder : library.folders)
+        folders.add (toVar (folder));
+
+    juce::Array<juce::var> songs;
+    for (const auto& song : library.songs)
+    {
+        // Como en el índice, sin lo que solo sirve para la copia.
+        auto message = toVar (song);
+        for (const auto* field : { "extension", "size", "sha256" })
+            message.getDynamicObject()->removeProperty (field);
+
+        songs.add (message);
+    }
+
+    return makeObject ({ { "type", "library" }, { "folders", folders }, { "songs", songs } });
+}
+
+juce::var toVar (const AddResult& event)
+{
+    return makeObject ({ { "type", "addResult" }, { "fileName", event.fileName }, { "result", toString (event.result) } });
+}
+
+juce::var toVar (const SongContent& event)
+{
+    return makeObject ({ { "type", "songContent" },
+                         { "id", event.id },
+                         { "data", juce::Base64::toBase64 (event.data.getData(), event.data.getSize()) } });
+}
+
+juce::var toVar (const SongUnavailable& event)
+{
+    return makeObject ({ { "type", "songUnavailable" }, { "id", event.id } });
+}
+
+juce::var toVar (const WriteFailed&)
+{
+    return makeObject ({ { "type", "writeFailed" } });
+}
+
+std::optional<LibraryCommand> parseLibraryCommand (const juce::var& message)
+{
+    const auto type = readString (message["type"]);
+    if (! type.has_value())
+        return std::nullopt;
+
+    if (*type == "requestLibrary")
+        return RequestLibrary {};
+
+    if (*type == "addSong")
+        return readAddSong (message);
+
+    if (*type == "moveSongs")
+        return readMoveSongs (message);
+
+    if (*type == "createFolder")
+    {
+        if (const auto name = readString (message["name"]))
+            return CreateFolder { *name };
+
+        return std::nullopt;
+    }
+
+    // Las demás órdenes son de una canción o una carpeta concreta.
+    const auto id = readString (message["id"]);
+    if (! id.has_value())
+        return std::nullopt;
+
+    if (*type == "openSong")
+        return OpenSong { *id };
+
+    if (*type == "removeSong")
+        return RemoveSong { *id };
+
+    if (*type == "deleteFolder")
+        return DeleteFolder { *id };
+
+    if (*type == "renameFolder")
+    {
+        if (const auto name = readString (message["name"]))
+            return RenameFolder { *id, *name };
+    }
+    else if (*type == "setSongTrack")
+    {
+        if (const auto track = readIndex (message["track"]))
+            return SetSongTrack { *id, *track };
+    }
+    else if (*type == "recordPractice")
+    {
+        return readRecordPractice (message, *id);
+    }
+
+    return std::nullopt;
+}
+}

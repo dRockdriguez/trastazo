@@ -36,6 +36,10 @@ struct Library
     std::vector<LibrarySong> songs;
 };
 
+// Cómo se escriben en el índice.
+juce::var toVar (const LibraryFolder& folder);
+juce::var toVar (const LibrarySong& song);
+
 // El índice de la biblioteca: library.json, dentro de su carpeta.
 class LibraryStore
 {

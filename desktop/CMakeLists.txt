@@ -45,6 +45,7 @@ set(core_sources
     src/JuceAudioDevices.cpp
     src/JucePluginHost.cpp
     src/LibraryController.cpp
+    src/LibraryProtocol.cpp
     src/LibraryStore.cpp
     src/Measurements.cpp
     src/OutputTap.cpp
