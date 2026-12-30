@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibrarySong } from '../src/library-bridge';
+import { installFakeDialogs, isReachable } from './fake-dialog';
 import { createFakeLibraryApp, type FakeLibraryApp } from './fake-library';
 import { readTestScore } from './helpers';
 import {
@@ -489,5 +490,64 @@ describe('Recordar la última pista elegida', () => {
     await openSong(app, { ...QUINTET, lastTrack: 2 });
 
     expect(chosenTracks()).toEqual(['Tocar Batería']);
+  });
+});
+
+const openDialog = () => root.querySelector<HTMLDialogElement>('dialog[open]');
+
+const removeCommands = (app: FakeLibraryApp) => app.commands().filter((command) => command.type === 'removeSong');
+
+describe('Quitar una canción', () => {
+  beforeEach(() => installFakeDialogs());
+
+  const PLAYED = { ...QUINTET, timesPlayed: 3 };
+
+  it('pide confirmación nombrando la canción, sin mandar nada y sin dejar usar lo de detrás', () => {
+    const app = startWithSongs(PLAYED, REPEATS);
+    expect(openDialog()).toBeNull();
+
+    click('Quitar Ejercicio de prueba');
+
+    expect(textOf(openDialog()!)).toContain('Ejercicio de prueba');
+    expect(textOf(openDialog()!)).not.toContain('Con repeticiones');
+    expect(isReachable(button('Cancelar'))).toBe(true);
+    expect(isReachable(button('Quitar'))).toBe(true);
+    expect(isReachable(button('Con repeticiones'))).toBe(false);
+    expect(removeCommands(app)).toEqual([]);
+  });
+
+  it('Cancelar: no manda nada y la canción sigue igual', () => {
+    const app = startWithSongs(PLAYED, REPEATS);
+    const before = songRows();
+    const sent = app.commands();
+    click('Quitar Ejercicio de prueba');
+
+    click('Cancelar');
+
+    expect(openDialog()).toBeNull();
+    expect(app.commands()).toEqual(sent);
+    expect(songRows()).toEqual(before);
+  });
+
+  it('Confirmar: después de haber cancelado, manda quitar esa canción una sola vez', () => {
+    const app = startWithSongs(PLAYED, REPEATS);
+    click('Quitar Con repeticiones');
+    click('Cancelar');
+    click('Quitar Ejercicio de prueba');
+
+    click('Quitar');
+
+    expect(openDialog()).toBeNull();
+    expect(removeCommands(app)).toEqual([{ type: 'removeSong', id: PLAYED.id }]);
+  });
+
+  it('una canción sin título se quita por el nombre de su archivo', () => {
+    const app = startWithSongs({ ...SONG, title: '' });
+    click('Quitar ensayo.gp');
+    expect(textOf(openDialog()!)).toContain('ensayo.gp');
+
+    click('Quitar');
+
+    expect(removeCommands(app)).toEqual([{ type: 'removeSong', id: SONG.id }]);
   });
 });

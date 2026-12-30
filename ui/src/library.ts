@@ -54,7 +54,7 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
     requested = null;
     const score = data === null ? null : readScore(fromBase64(data));
     if (score) open(score, song);
-    else report(`No se puede abrir "${song.title || song.fileName}". Su copia falta o está dañada.`);
+    else report(`No se puede abrir "${songName(song)}". Su copia falta o está dañada.`);
   }
 
   const emptyExplanation = createElementWithText(
@@ -67,15 +67,18 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
   const songList = document.createElement('ul');
   songList.setAttribute('aria-label', 'Canciones');
 
+  const removal = createRemovalDialog((id) => bridge.send({ type: 'removeSong', id }));
+
   const element = document.createElement('section');
   element.className = 'library';
   element.setAttribute('aria-label', 'Biblioteca');
-  element.append(label, notice, emptyExplanation, songList);
+  element.append(label, notice, emptyExplanation, songList, removal.element);
 
   bridge.onEvent((event) => {
     if (event.type === 'library') {
       emptyExplanation.hidden = event.songs.length > 0;
-      songList.replaceChildren(...event.songs.map((song) => createSongRow(song, () => request(song))));
+      songList.replaceChildren(...event.songs.map((song) =>
+        createSongRow(song, () => request(song), () => removal.ask(song))));
     } else if (event.type === 'addResult') {
       if (event.result === 'duplicate') report(`"${event.fileName}" ya está en la biblioteca.`);
       else if (event.result === 'failed') report(`No se ha podido guardar "${event.fileName}".`);
@@ -108,10 +111,51 @@ async function addCommand(file: File): Promise<LibraryCommand | null> {
   };
 }
 
-function createSongRow(song: LibrarySong, onChoose: () => void): HTMLLIElement {
-  const { title, fileName, artist, instruments, timesPlayed, secondsPlayed, lastPlayedAt } = song;
-  const choose = createButton(title || fileName);
+/** El nombre con el que se ve la canción: su título o, si no tiene, el nombre del archivo. */
+const songName = ({ title, fileName }: LibrarySong) => title || fileName;
+
+/** La confirmación antes de quitar una canción. Escape la cierra, como «Cancelar». */
+function createRemovalDialog(onConfirm: (id: string) => void): {
+  element: HTMLDialogElement;
+  ask(song: LibrarySong): void;
+} {
+  let songId = '';
+  const question = document.createElement('h2');
+  question.id = 'removal-question';
+  const element = document.createElement('dialog');
+  element.setAttribute('aria-labelledby', question.id);
+
+  const cancelButton = createButton('Cancelar');
+  cancelButton.addEventListener('click', () => element.close());
+  const removeButton = createButton('Quitar');
+  removeButton.addEventListener('click', () => {
+    element.close();
+    onConfirm(songId);
+  });
+  element.append(
+    question,
+    createElementWithText('p', 'Se borran su copia y sus datos. El archivo original no se toca.'),
+    cancelButton,
+    removeButton,
+  );
+
+  return {
+    element,
+    ask(song) {
+      songId = song.id;
+      question.textContent = `¿Quitar "${songName(song)}"?`;
+      element.showModal();
+    },
+  };
+}
+
+function createSongRow(song: LibrarySong, onChoose: () => void, onRemove: () => void): HTMLLIElement {
+  const { artist, instruments, timesPlayed, secondsPlayed, lastPlayedAt } = song;
+  const choose = createButton(songName(song));
   choose.addEventListener('click', onChoose);
+  const remove = createButton('Quitar');
+  remove.setAttribute('aria-label', `Quitar ${songName(song)}`);
+  remove.addEventListener('click', onRemove);
   const row = document.createElement('li');
   row.append(
     choose,
@@ -120,6 +164,7 @@ function createSongRow(song: LibrarySong, onChoose: () => void): HTMLLIElement {
     createElementWithText('span', timesPlayed === 1 ? '1 vez' : `${timesPlayed} veces`),
     createElementWithText('span', durationText(secondsPlayed)),
     createElementWithText('span', lastPlayedAt === null ? 'Nunca' : shortDate.format(lastPlayedAt)),
+    remove,
   );
   return row;
 }
