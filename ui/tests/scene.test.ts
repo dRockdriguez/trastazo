@@ -34,11 +34,38 @@ describe('Las notas se acercan a la línea', () => {
     expect(view(events, 1.5)).toEqual([expect.objectContaining({ timeLeft: expect.closeTo(0.5, 6) })]);
   });
 
-  it('está en la línea en su instante y, si es corta, desaparece al pasarla', () => {
+  it.each([
+    ['corta', 0.25],
+    ['larga', 1],
+  ])('Nota %s: se queda en la cuerda, con su número, mientras suena', (_, duration) => {
+    const events = [note({ start: 2, duration, fret: 7 })];
+    const texts = (seconds: number) => view(events, seconds).map(({ text }) => text);
+
+    expect(texts(2)).toEqual(['7']);
+    expect(texts(2 + duration - 0.01)).toEqual(['7']);
+    expect(texts(2 + duration + 0.01)).toEqual([]);
+  });
+
+  it('dos notas seguidas: al empezar la segunda ya no se ve la primera, tampoco con errores de redondeo', () => {
+    for (const duration of [0.25, 0.1, 60 / 97 / 4, 60 / 110, 60 / 173]) {
+      for (let i = 1; i < 50; i++) {
+        const events = [note({ start: i * duration, duration, fret: 5 }), note({ start: (i + 1) * duration, duration, fret: 7 })];
+
+        expect(view(events, (i + 1) * duration).map(({ text }) => text)).toEqual(['7']);
+      }
+    }
+  });
+
+  it('Acorde: mientras suena se ven los números de todas sus notas', () => {
+    const events = [note({ start: 2, string: 1, fret: 3 }), note({ start: 2, string: 2, fret: 5 })];
+
+    expect(view(events, 2.2).map(({ text }) => text)).toEqual(['3', '5']);
+  });
+
+  it('está en la línea en su instante', () => {
     const events = [note({ start: 2, duration: 0.25 })];
 
     expect(view(events, 2)).toEqual([expect.objectContaining({ timeLeft: expect.closeTo(0, 6) })]);
-    expect(view(events, 2.01)).toEqual([]);
   });
 
   it('solo se ve cuando le faltan VISIBLE_SECONDS o menos', () => {
@@ -178,7 +205,8 @@ describe('Qué se ilumina', () => {
       string,
       fret,
       group,
-      tail: 0,
+      // Las que ya se han tocado se mantienen.
+      tail: timeLeft < 0 ? 1 : 0,
       level: string - 1,
       color: '#ffffff',
       text: String(fret),
