@@ -45,9 +45,10 @@ juce::var levelMessage (float peak)
 }
 }
 
-Bridge::Bridge (SoundController& soundToUse, VideoController& videoToUse)
+Bridge::Bridge (SoundController& soundToUse, VideoController& videoToUse, LibraryController& libraryToUse)
     : sound (soundToUse),
       video (videoToUse),
+      library (libraryToUse),
       page (systemOptions()
                 .withKeepPageLoadedWhenBrowserIsHidden()
                 .withNativeIntegrationEnabled()
@@ -61,6 +62,11 @@ Bridge::Bridge (SoundController& soundToUse, VideoController& videoToUse)
                 {
                     if (const auto command = parseVideoCommand (message))
                         video.handle (*command);
+                })
+                .withEventListener ("libraryCommand", [this] (const juce::var& message)
+                {
+                    if (const auto command = parseLibraryCommand (message))
+                        library.handle (*command);
                 }))
 {
     // A pesar del nombre, solo deja de mandar si se oculta este componente: con la ventana minimizada o tapada, llega.
@@ -70,6 +76,10 @@ Bridge::Bridge (SoundController& soundToUse, VideoController& videoToUse)
     video.onEvent = [this] (const VideoEvent& event)
     {
         page.emitEventIfBrowserIsVisible ("videoEvent", std::visit ([] (const auto& known) { return toVar (known); }, event));
+    };
+    library.onEvent = [this] (const LibraryEvent& event)
+    {
+        page.emitEventIfBrowserIsVisible ("libraryEvent", std::visit ([] (const auto& known) { return toVar (known); }, event));
     };
 
     addAndMakeVisible (page);
@@ -84,6 +94,7 @@ Bridge::~Bridge()
     sound.onInputLevel = nullptr;
     sound.onAudioClock = nullptr;
     video.onEvent = nullptr;
+    library.onEvent = nullptr;
 }
 
 void Bridge::resized() { page.setBounds (getLocalBounds()); }
@@ -101,5 +112,6 @@ void Bridge::timerCallback()
     }
     sound.tick();
     video.tick();
+    library.tick();
 }
 }
