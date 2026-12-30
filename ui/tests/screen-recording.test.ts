@@ -1605,6 +1605,25 @@ describe('Con la barra espaciadora', () => {
     expect(videoApp.sent('finish')).toHaveLength(1);
   });
 
+  it('Vídeo sin decidir: con «Tu vídeo» abierta, Esc no la cierra ni cambia de pantalla', async () => {
+    const { run } = await startReadyToRecord();
+    pressSpace();
+    run(5);
+    pressSpace();
+    run(0.1);
+    await settle();
+    expect(root.querySelector('dialog')!.open).toBe(true);
+
+    for (let index = 0; index < 2; index++) {
+      key('keydown', { key: 'Escape', code: 'Escape' });
+      key('keyup', { key: 'Escape', code: 'Escape' });
+    }
+
+    expect(root.querySelector('dialog')!.open).toBe(true);
+    expect(isVisible(game())).toBe(true);
+    expect(isVisible(preparation())).toBe(false);
+  });
+
   it('con «Tu vídeo» abierta, no pone en marcha la canción', async () => {
     const { run } = await startReadyToRecord();
     pressSpace();

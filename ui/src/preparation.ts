@@ -20,6 +20,14 @@ export interface Preparation {
    * o no se puede tocar, ninguna.
    */
   show(score: Score, fileName: string, track?: number | null): void;
+  /**
+   * Elige la pista que se puede tocar siguiente (`step` 1) o anterior (-1) a la elegida, dando la
+   * vuelta en los extremos. Sin ninguna elegida, la primera o la última. La deja a la vista.
+   */
+  chooseNext(step: 1 | -1): void;
+  isTrackOption(target: EventTarget | null): boolean;
+  /** Como «Tocar»: sin pista elegida no hace nada. */
+  play(): void;
 }
 
 /**
@@ -57,7 +65,13 @@ export function createPreparation(
   playButton.disabled = true;
   const start = document.createElement('div');
   start.className = 'start';
-  start.append(missing, playButton);
+  // Sin biblioteca, que es como está en el navegador, Esc no lleva a ningún sitio.
+  const keys = createKeyHints([
+    [['↑', '↓'], 'Elegir pista'],
+    [['Enter'], 'Tocar'],
+    ...(backToLibrary ? [[['Esc'], 'Volver'] as KeyHint] : []),
+  ]);
+  start.append(missing, playButton, keys);
 
   const element = document.createElement('section');
   element.className = 'preparation';
@@ -65,6 +79,8 @@ export function createPreparation(
   element.append(opener, notice, scoreArea, ...(soundPanel ? [soundPanel] : []), start);
 
   let latestOpening = 0;
+  /** Las opciones de la partitura abierta, en el orden de las pistas. */
+  let options: HTMLInputElement[] = [];
 
   selector.addEventListener('change', async () => {
     const file = selector.files?.[0];
@@ -111,6 +127,7 @@ export function createPreparation(
         actions.trackChosen(index);
       }),
     );
+    options = rows.map(({ option }) => option);
     const tracks = document.createElement('ul');
     tracks.append(...rows.map(({ element }) => element));
     scoreArea.replaceChildren(
@@ -136,7 +153,42 @@ export function createPreparation(
     playButton.disabled = text !== '';
   }
 
-  return { element, show };
+  function chooseNext(step: 1 | -1): void {
+    const playable = options.filter((option) => !option.disabled);
+    const chosen = playable.findIndex((option) => option.checked);
+    const from = chosen === -1 && step === -1 ? 0 : chosen;
+    const next = playable[(from + step + playable.length) % playable.length];
+    if (!next) return;
+    // Como con el ratón, para que se guarde la última pista de la canción.
+    next.click();
+    next.focus();
+    // La fila entera, con los datos que han aparecido debajo.
+    next.closest('li')!.scrollIntoView({ block: 'nearest' });
+  }
+
+  return {
+    element,
+    show,
+    chooseNext,
+    isTrackOption: (target) => options.some((option) => option === target),
+    play: () => playButton.click(),
+  };
+}
+
+/** Las teclas y lo que hacen. */
+type KeyHint = [keys: string[], action: string];
+
+function createKeyHints(hints: KeyHint[]): HTMLParagraphElement {
+  const paragraph = document.createElement('p');
+  paragraph.className = 'keys';
+  paragraph.append(
+    ...hints.map(([keys, action]) => {
+      const hint = document.createElement('span');
+      hint.append(...keys.map((key) => createElementWithText('kbd', key)), ` ${action}`);
+      return hint;
+    }),
+  );
+  return paragraph;
 }
 
 /** Devuelve `null` si el archivo no se puede leer. Cualquier otro error se deja pasar. */

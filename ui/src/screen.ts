@@ -132,11 +132,12 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   }, backToLibrary);
 
   const backButton = createButton('Volver a la preparación');
-  backButton.addEventListener('click', () => {
+  const backToPreparation = () => {
     playback.pause();
     recording?.leaveGame();
     showStage(preparation.element);
-  });
+  };
+  backButton.addEventListener('click', backToPreparation);
   const songTitle = document.createElement('h1');
   const trackName = document.createElement('p');
   const header = document.createElement('header');
@@ -194,6 +195,39 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     },
     true,
   );
+
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (!game.isConnected || document.querySelector('dialog[open]')) return;
+      if (event.key === 'Escape') goBack(event);
+      else if (!preparation.element.hidden) preparationKey(event);
+    },
+    true,
+  );
+
+  /** Esc hace lo mismo que el botón de volver. En el navegador no hay a dónde volver desde la preparación. */
+  function goBack(event: KeyboardEvent): void {
+    const back = !game.hidden ? backToPreparation : !preparation.element.hidden ? backToLibrary : null;
+    if (!back) return;
+    event.preventDefault();
+    back();
+  }
+
+  /** Las flechas y Enter de la preparación. Sobre otros controles hacen lo propio de cada uno. */
+  function preparationKey(event: KeyboardEvent): void {
+    const { key, target } = event;
+    const onScreenOrTrack =
+      target === document.body || target === preparation.element || preparation.isTrackOption(target);
+    if ((key === 'ArrowDown' || key === 'ArrowUp') && (onScreenOrTrack || target instanceof HTMLButtonElement)) {
+      event.preventDefault();
+      preparation.chooseNext(key === 'ArrowDown' ? 1 : -1);
+    } else if (key === 'Enter' && onScreenOrTrack) {
+      event.preventDefault();
+      preparation.play();
+    }
+  }
 
   function showStage(shown: HTMLElement): void {
     for (const stage of stages) stage.hidden = stage !== shown;

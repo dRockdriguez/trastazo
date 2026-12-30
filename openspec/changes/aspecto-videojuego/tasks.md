@@ -3,9 +3,9 @@ Los números de criterio son los de «Qué se comprueba» de la issue #57.
 ## 1. Teclado y menú de pistas
 
 - [x] 1.1 Las pistas como menú: la elegida en ámbar con instrumento y datos debajo, las no tocables sin poder elegirse; con 12 pistas y nombres largos, «Tocar» queda fuera de la lista que se desplaza (criterios 1 y 5). Tests de la preparación.
-- [ ] 1.2 Flechas eligen pista (saltan las no tocables, dan la vuelta, dejan a la vista la elegida) y Enter toca; sin pista elegida no toca; sobre otros controles hacen lo suyo (criterios 3, 4 y 5). Tests de pantalla.
-- [ ] 1.3 Esc vuelve del juego a la preparación y de ahí a la biblioteca; no hace nada con «Tu vídeo» ni con la confirmación de quitar salvo cerrar esta, ignora la tecla mantenida y en el navegador no sale de la preparación; espacio sigue igual (criterio 4). Tests de pantalla.
-- [ ] 1.4 Las teclas abajo a la derecha, con «Volver» solo en la app (criterio 3). Tests de pantalla.
+- [x] 1.2 Flechas eligen pista (saltan las no tocables, dan la vuelta, dejan a la vista la elegida) y Enter toca; sin pista elegida no toca; sobre otros controles hacen lo suyo (criterios 3, 4 y 5). Tests de pantalla.
+- [x] 1.3 Esc vuelve del juego a la preparación y de ahí a la biblioteca; no hace nada con «Tu vídeo» ni con la confirmación de quitar salvo cerrar esta, ignora la tecla mantenida y en el navegador no sale de la preparación; espacio sigue igual (criterio 4). Tests de pantalla.
+- [x] 1.4 Las teclas abajo a la derecha, con «Volver» solo en la app (criterio 3). Tests de pantalla.
 
 ## 2. Sonido y avisos
 
