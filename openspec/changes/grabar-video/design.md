@@ -17,7 +17,7 @@ La página pinta la autopista con WebGL dentro de la ventana web de JUCE, y `now
 **Non-Goals:**
 
 - Grabar la ventana o la pantalla: pediría otro permiso, que macOS repite.
-- Recordar la cámara o la esquina al cerrar la app: la issue no lo pide y cambiaría los ajustes.
+- Recordar la cámara o el sitio del recuadro al cerrar la app: la issue no lo pide y cambiaría los ajustes.
 
 ## Decisions
 
@@ -96,7 +96,7 @@ Los límites de sincronía **son propuestas, no medidas**: 25 ms entre notas y s
 | Página | Qué hace |
 | --- | --- |
 | `video-bridge.ts` | Mensajes con la app |
-| `camera.ts`, `camera-frame.ts` | Pedir, elegir y apagar la cámara; recuadro y esquinas |
+| `camera.ts`, `camera-frame.ts` | Pedir, elegir y apagar la cámara; recuadro y su sitio |
 | `recording-times.ts` | Cálculo puro: ritmo, horas, silencio, recortes y retraso de la cámara |
 | `recorder.ts` | Estados: apagado, preparando, listo, grabando, cerrando, por decidir |
 | `video-encoder.ts` | Lo único que toca Mediabunny y WebCodecs |
@@ -112,7 +112,7 @@ Los límites de sincronía **son propuestas, no medidas**: 25 ms entre notas y s
 
 ### Supuestos menores
 
-- La cámara se pide primero sin elegir, porque el sistema no da los nombres hasta tener permiso. Después se ofrece la lista. Mientras la app está abierta se recuerdan la cámara y la esquina, que empieza abajo a la derecha.
+- La cámara se pide primero sin elegir, porque el sistema no da los nombres hasta tener permiso. Después se ofrece la lista. Mientras la app está abierta se recuerdan la cámara y el sitio del recuadro, que empieza abajo a la derecha.
 - La cámara no se ve como en un espejo, ni en el recuadro ni en el vídeo.
 - El número de la cuenta atrás, el compás y los paneles no salen en el vídeo: la issue solo nombra la autopista, la cámara y el sonido. Los clics de la cuenta sí se oyen.
 - La grabación acaba con el último compás, así que la cola de las últimas notas se corta.

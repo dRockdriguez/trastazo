@@ -414,11 +414,14 @@ input[type='checkbox'] {
 /* El ancho y el margen son los mismos que en el vídeo. En el margen, el porcentaje es siempre del ancho. */
 .camera-frame {
   position: absolute;
+  left: calc(var(--x) * 100%);
+  top: calc(var(--y) * 100%);
   width: 24%;
-  margin: 2%;
+  margin: calc(2% * (1 - 2 * var(--y))) 0 0 calc(2% * (1 - 2 * var(--x)));
   background: #07111b;
   cursor: grab;
   touch-action: none;
+  translate: calc(var(--x) * -100%) calc(var(--y) * -100%);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -429,22 +432,6 @@ input[type='checkbox'] {
 
 .camera-frame:focus-visible {
   outline: 3px solid #fff;
-}
-
-.camera-frame[data-corner^='top'] {
-  top: 0;
-}
-
-.camera-frame[data-corner^='bottom'] {
-  bottom: 0;
-}
-
-.camera-frame[data-corner$='left'] {
-  left: 0;
-}
-
-.camera-frame[data-corner$='right'] {
-  right: 0;
 }
 
 .camera-frame video {

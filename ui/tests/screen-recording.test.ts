@@ -225,7 +225,7 @@ async function pressRecord(): Promise<void> {
   await settle();
 }
 
-const findCameraFrames = () => findVisible('[role="group"]', 'Tu cámara. Con las flechas cambia de esquina');
+const findCameraFrames = () => findVisible('[role="group"]', 'Tu cámara. Muévela con las flechas');
 /** La cámara que se ve en el recuadro, o null si no hay recuadro. */
 function shownCamera(): string | null {
   const [found] = findCameraFrames();
@@ -505,11 +505,11 @@ describe('Elegir la cámara', () => {
 });
 
 describe('Recuadro de la cámara', () => {
-  it('Cambiar de esquina: al arrastrarlo sobre la autopista, queda en la esquina de arriba a la izquierda', async () => {
+  it('Moverlo: al arrastrarlo sobre la autopista, se queda donde se suelta', async () => {
     await startInGame();
     await pressRecord();
     const cameraFrame = findCameraFrames()[0]!;
-    expect(cameraFrame.dataset.corner).toBe('bottom-right');
+    expect(cameraFrame.style.getPropertyValue('--x')).toBe('1');
     // jsdom no calcula medidas ni captura el puntero. Los dos elementos ocupan lo mismo en la app.
     const { container } = highways.at(-1)!;
     for (const area of [container, container.parentElement!]) {
@@ -520,15 +520,16 @@ describe('Recuadro de la cámara', () => {
 
     for (const [kind, clientX, clientY] of [
       ['pointerdown', 1800, 1000],
-      ['pointermove', 1100, 600],
-      ['pointerup', 1100, 600],
+      ['pointermove', 1440, 787.5],
+      ['pointerup', 1440, 787.5],
     ] as const) {
       const event = new MouseEvent(kind, { bubbles: true, clientX, clientY });
       Object.defineProperty(event, 'pointerId', { value: 1 });
       cameraFrame.dispatchEvent(event);
     }
 
-    expect(cameraFrame.dataset.corner).toBe('top-left');
+    expect(Number(cameraFrame.style.getPropertyValue('--x'))).toBeCloseTo(0.5, 6);
+    expect(Number(cameraFrame.style.getPropertyValue('--y'))).toBeCloseTo(0.5, 6);
   });
 });
 

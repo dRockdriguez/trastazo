@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createCameraFrame, type Corner } from '../src/camera-frame';
+import { createCameraFrame } from '../src/camera-frame';
 
 /** La autopista no empieza en el borde de la ventana, para que se note si se olvida restarlo. */
 const HIGHWAY = new DOMRect(1000, 500, 1000, 600);
@@ -49,7 +49,7 @@ function mount() {
       });
     },
     /** Lo coge por el centro. */
-    press: () => pointer('pointerdown', 860, 512),
+    press: () => pointer('pointerdown', 860, 512.5),
     move: (x: number, y: number) => pointer('pointermove', x, y),
     release: (x: number, y: number) => pointer('pointerup', x, y),
     pressKey: (key: string) => element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })),
@@ -76,28 +76,44 @@ describe('Recuadro de la cámara', () => {
 
   it('empieza abajo a la derecha', () => {
     const { frame, element } = mount();
-    expect(frame.corner).toBe('bottom-right');
-    // Con este atributo lo coloca la hoja de estilos.
-    expect(element.dataset.corner).toBe('bottom-right');
+    expect(frame.position).toEqual({ x: 1, y: 1 });
+    // Con estas variables lo coloca la hoja de estilos.
+    expect(element.style.getPropertyValue('--x')).toBe('1');
+    expect(element.style.getPropertyValue('--y')).toBe('1');
   });
 
-  it.each<[string, number, number, Corner]>([
-    ['arriba a la izquierda', 150, 90, 'top-left'],
-    ['arriba a la derecha', 850, 90, 'top-right'],
-    ['abajo a la izquierda', 150, 510, 'bottom-left'],
-    ['abajo a la derecha', 850, 510, 'bottom-right'],
-  ])('Cambiar de esquina: al soltarlo cerca de la de %s queda en ella', (_, x, y, corner) => {
+  it('Moverlo a cualquier punto: sigue al puntero y se queda donde se suelta', () => {
     const { frame, element, press, move, release } = mount();
+    frame.show(fakeStream());
+    press();
+    // En el centro de la autopista, a mitad de camino entre los márgenes.
+    move(500, 300);
+    expect(frame.position.x).toBeCloseTo(0.5, 6);
+    expect(frame.position.y).toBeCloseTo(0.5, 6);
+    move(320, 200);
+    release(320, 200);
+    // Los 720 y 425 son lo que se puede mover el recuadro, y 140 y 87,5, su centro con el menor margen.
+    expect(frame.position.x).toBeCloseTo((320 - 140) / 720, 6);
+    expect(frame.position.y).toBeCloseTo((200 - 87.5) / 425, 6);
+    expect(Number(element.style.getPropertyValue('--x'))).toBeCloseTo(frame.position.x, 6);
+    expect(Number(element.style.getPropertyValue('--y'))).toBeCloseTo(frame.position.y, 6);
+
+    move(700, 400);
+    expect(frame.position.x).toBeCloseTo((320 - 140) / 720, 6);
+  });
+
+  it.each([
+    ['arriba a la izquierda', -300, -300, { x: 0, y: 0 }],
+    ['abajo a la derecha', 1900, 1900, { x: 1, y: 1 }],
+  ])('Arrastrarlo fuera de la autopista: se queda en el borde, %s', (_, x, y, position) => {
+    const { frame, press, move, release } = mount();
     frame.show(fakeStream());
     press();
     move(500, 300);
     move(x, y);
-    // Hasta soltarlo, en el vídeo sigue en la esquina de antes.
-    expect(frame.corner).toBe('bottom-right');
     release(x, y);
 
-    expect(frame.corner).toBe(corner);
-    expect(element.dataset.corner).toBe(corner);
+    expect(frame.position).toEqual(position);
   });
 
   it('pasar el puntero por encima sin haberlo cogido no lo mueve', () => {
@@ -106,33 +122,39 @@ describe('Recuadro de la cámara', () => {
     move(150, 90);
     release(150, 90);
 
-    expect(frame.corner).toBe('bottom-right');
+    expect(frame.position).toEqual({ x: 1, y: 1 });
   });
 
-  it('con el teclado: recibe el foco y cada flecha lo lleva a la esquina de ese lado, sin pasarse', () => {
+  it('con el teclado: recibe el foco y cada flecha lo mueve un poco hacia su lado, sin salirse', () => {
     const { frame, element, pressKey } = mount();
     frame.show(fakeStream());
     expect(element.tabIndex).toBe(0);
     expect(element.getAttribute('aria-label')).toBeTruthy();
 
-    const visited = ['ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].map((key) => {
-      pressKey(key);
-      return frame.corner;
-    });
-    expect(visited).toEqual(['bottom-right', 'top-right', 'top-right', 'top-left', 'bottom-left', 'bottom-right']);
-    expect(element.dataset.corner).toBe('bottom-right');
+    pressKey('ArrowRight');
+    expect(frame.position).toEqual({ x: 1, y: 1 });
+    pressKey('ArrowUp');
+    expect(frame.position.x).toBe(1);
+    expect(frame.position.y).toBeGreaterThan(0.8);
+    expect(frame.position.y).toBeLessThan(1);
+    pressKey('ArrowDown');
+    expect(frame.position.y).toBeCloseTo(1, 6);
+    for (let index = 0; index < 50; index++) pressKey('ArrowLeft');
+    expect(frame.position.x).toBe(0);
   });
 
-  it('al cambiar de cámara o quitarla y volver a ponerla, sigue en la misma esquina', () => {
+  it('al cambiar de cámara o quitarla y volver a ponerla, sigue en el mismo sitio', () => {
     const { frame, pressKey } = mount();
     frame.show(fakeStream());
     pressKey('ArrowUp');
+    const moved = frame.position;
+    expect(moved.y).toBeLessThan(1);
     frame.show(fakeStream());
-    expect(frame.corner).toBe('top-right');
+    expect(frame.position).toEqual(moved);
     frame.show(null);
     frame.show(fakeStream());
 
-    expect(frame.corner).toBe('top-right');
+    expect(frame.position).toEqual(moved);
   });
 });
 
@@ -151,8 +173,8 @@ describe('Recuadro de la cámara en el vídeo', () => {
     expect(rectangle.width / rectangle.height).toBeCloseTo(width / height, 6);
   });
 
-  it('sale entero y pegado a la misma esquina que en la pantalla, y cambia en cuanto cambia ella', () => {
-    const { frame, setCameraSize, pressKey } = mount();
+  it('sale entero y en el mismo sitio que en la pantalla, y cambia en cuanto se mueve', () => {
+    const { frame, setCameraSize, press, move } = mount();
     setCameraSize(1280, 720);
     frame.show(fakeStream());
     /** Lo que queda entre el recuadro y cada borde de la imagen. */
@@ -169,12 +191,13 @@ describe('Recuadro de la cámara en el vídeo', () => {
     };
 
     expectBeside('right', 'bottom');
-    pressKey('ArrowUp');
-    expectBeside('right', 'top');
-    pressKey('ArrowLeft');
+    press();
+    move(-300, -300);
     expectBeside('left', 'top');
-    pressKey('ArrowDown');
-    expectBeside('left', 'bottom');
+    move(500, 300);
+    const { left, top, right, bottom } = gaps();
+    expect(left).toBeCloseTo(right, 6);
+    expect(top).toBeCloseTo(bottom, 6);
   });
 
   it('sin cámara, o si aún no ha dado ninguna imagen, no hay nada que dibujar', () => {

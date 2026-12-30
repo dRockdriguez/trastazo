@@ -251,7 +251,7 @@ describe('Qué se ve en el vídeo', () => {
     for (const image of recordings[0]!.images) expect(image.highway).toBe(highway);
   });
 
-  it('Cambiarlo mientras graba: la cámara sale en la primera esquina hasta entonces y después en la otra', () => {
+  it('Cambiarlo mientras graba: la cámara sale en el primer sitio hasta entonces y después en el otro', () => {
     const { recordings, start, frame, hear, moveCamera } = setup();
     const other = { x: 40, y: 40, width: 460, height: 260 };
     start();

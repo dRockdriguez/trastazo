@@ -380,7 +380,7 @@ describe('Qué se ve en el vídeo', () => {
     for (const [x, y] of [[0, 0], [1919, 959], [1399, 700], [1861, 700]] as const) {
       expect(seenAt(first, x, y)).toBe(highway);
     }
-    // Al cambiar de esquina no queda rastro en la anterior.
+    // Al moverlo no queda rastro en el sitio anterior.
     expect(seenAt(second, 21, 21)).toBe(video);
     expect(seenAt(second, 1500, 700)).toBe(highway);
   });

@@ -45,16 +45,20 @@ Al encender el botón, la app SHALL pedir la cámara, sin su micrófono, y dejar
 - **THEN** la app dice qué pasa, el botón queda apagado y se puede reproducir la canción
 
 ### Requirement: Recuadro de la cámara
-Con el botón encendido, el usuario SHALL verse en un recuadro sobre la autopista, que puede llevar a cualquiera de las cuatro esquinas, también con el teclado. En el vídeo SHALL salir en la misma esquina, con un ancho del 24 % de la imagen.
+Con el botón encendido, el usuario SHALL verse en un recuadro sobre la autopista, que puede arrastrar a cualquier punto de ella sin que se salga, también con el teclado. En el vídeo SHALL salir en el mismo sitio, con un ancho del 24 % de la imagen.
 
-#### Scenario: Cambiar de esquina
+#### Scenario: Moverlo a cualquier punto
 - **GIVEN** el recuadro abajo a la derecha
-- **WHEN** el usuario lo arrastra y lo suelta cerca de la esquina de arriba a la izquierda
-- **THEN** queda en esa esquina
+- **WHEN** el usuario lo arrastra y lo suelta en el centro de la autopista
+- **THEN** se queda ahí
+
+#### Scenario: Arrastrarlo fuera
+- **WHEN** el usuario lo arrastra más allá del borde de la autopista
+- **THEN** se queda entero junto a ese borde
 
 #### Scenario: Cambiarlo mientras graba
-- **WHEN** el usuario lo lleva a otra esquina en el segundo 5 de la grabación
-- **THEN** en el vídeo sale en la primera esquina hasta el segundo 5 y en la otra desde entonces
+- **WHEN** el usuario lo lleva a otro sitio en el segundo 5 de la grabación
+- **THEN** en el vídeo sale en el primer sitio hasta el segundo 5 y en el otro desde entonces
 
 ### Requirement: Cuándo empieza y termina
 Con el botón encendido, la grabación SHALL empezar al pulsar «Reproducir», con la cuenta atrás incluida, y terminar al pausar, al acabar la canción o al volver a la preparación. Saltar, volver al principio, cambiar la velocidad o repetir un trozo no SHALL cortarla.

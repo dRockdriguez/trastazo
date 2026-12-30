@@ -8,7 +8,7 @@ Quien practica con Trastazo no puede guardar cómo toca. Grabarse exige otro pro
 
 ## What Changes
 
-- **Botón «Grabar vídeo»** en el juego de la app, en Mac y en Windows. Empieza apagado. Al encenderlo se elige la cámara y el usuario se ve en un recuadro, que puede llevar a cualquier esquina.
+- **Botón «Grabar vídeo»** en el juego de la app, en Mac y en Windows. Empieza apagado. Al encenderlo se elige la cámara y el usuario se ve en un recuadro, que puede arrastrar a cualquier punto de la autopista.
 - **Grabación** desde «Reproducir», con la cuenta atrás, hasta que se pausa, acaba la canción o se vuelve a la preparación. Un aviso muestra el tiempo. Al repetir un trozo se graban todas las vueltas.
 - **Vídeo MP4** con la autopista, el recuadro y el mismo sonido que sale por la app.
 - **Ver el vídeo** al terminar, con «Guardar», que deja elegir nombre y carpeta, y «Descartar», que lo elimina.

@@ -47,7 +47,7 @@ const ROUNDING_MARGIN = 1e-6;
 export interface Recording {
   /** El botón, la lista de cámaras y el tiempo grabado, para los controles del juego. */
   controls: HTMLElement;
-  /** El recuadro de la cámara. Se coloca en una esquina del elemento que lo contiene. */
+  /** El recuadro de la cámara. Se mueve por el elemento que lo contiene. */
   cameraFrame: HTMLElement;
   /** Por qué no se puede grabar. */
   notice: HTMLElement;
