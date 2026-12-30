@@ -18,7 +18,7 @@ Cada tarea se hace con TDD. Entre corchetes, los criterios de la issue 44 que cu
 ## 2. Puente entre la interfaz y C++
 
 - [ ] 2.1 `LibraryProtocol` entiende cada orden y genera cada suceso de `desktop/protocol/library-commands.json` y `library-events.json`; lo que no vale se ignora. Verificar en `ctest`.
-- [ ] 2.2 `library-bridge.ts` manda y recibe esos mismos ejemplos y es `null` en el navegador. Verificar con `npm test`.
+- [x] 2.2 `library-bridge.ts` manda y recibe esos mismos ejemplos y es `null` en el navegador. Verificar con `npm test`.
 - [ ] 2.3 Conectar en `Bridge`, `Main.cpp` (rutas de Mac y Windows) y `CMakeLists.txt` (`juce_cryptography`). Verificar que compila, pasa `ctest` y la app crea `library/`.
 
 ## 3. Pantalla de la biblioteca (interfaz, con puente simulado)
