@@ -1,14 +1,19 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import type { VideoBridge, VideoCommand, VideoEvent } from '../src/video-bridge';
 import type { CameraImage, RecordingOptions, VideoEncoding } from '../src/video-encoder';
 
 interface FakeImage {
   seconds: number;
   highway: HTMLCanvasElement;
-  /** Cuántas veces se había pintado la autopista al copiarla. Lo apunta la autopista falsa en su lienzo. */
+  /** El `data-paint` del lienzo al grabarlo: qué pintada de la autopista lleva. */
   paint: number;
   camera: CameraImage | null;
+  /** El `data-taken` de la cámara al grabarla: cuándo se tomó la imagen que se veía. */
+  taken: number;
 }
+
+/** Los trozos que el codificador de verdad entrega sin que se conteste a ninguno. */
+const MAX_UNANSWERED_CHUNKS = 4;
 
 /** Un vídeo que apunta lo que recibe. Como el de verdad, al cerrarlo no admite nada más. */
 export interface FakeRecording {
@@ -19,6 +24,8 @@ export interface FakeRecording {
   written: number[];
   /** Con qué final se ha cerrado, una vez por cada llamada. */
   ends: number[];
+  /** Entrega un trozo. Como el de verdad, si hay 4 sin respuesta espera a que se conteste a alguno. */
+  deliver(position: number): Promise<void>;
 }
 
 /** El codificador. `finishing` es lo que hace un vídeo al cerrarse; por defecto, entregar un trozo. */
@@ -29,19 +36,45 @@ export function createFakeEncoding(
   const recordings: FakeRecording[] = [];
   const encoding: VideoEncoding = {
     start(options) {
-      const recording: FakeRecording = { options, images: [], sounds: [], written: [], ends: [] };
+      let unanswered = 0;
+      const waiting: (() => void)[] = [];
+      function deliverWaiting(): void {
+        while (waiting.length > 0 && unanswered < MAX_UNANSWERED_CHUNKS) waiting.shift()!();
+      }
+      const recording: FakeRecording = {
+        options,
+        images: [],
+        sounds: [],
+        written: [],
+        ends: [],
+        deliver: (position) =>
+          new Promise((resolve) => {
+            waiting.push(() => {
+              unanswered++;
+              options.onChunk(position, new Uint8Array([1, 2, 3]));
+              resolve();
+            });
+            deliverWaiting();
+          }),
+      };
       recordings.push(recording);
       const isOpen = () => recording.ends.length === 0;
       return {
         width: 1920,
         height: 1080,
         addImage(seconds, highway, camera) {
-          if (isOpen()) recording.images.push({ seconds, highway, paint: Number(highway.dataset.paint), camera });
+          if (!isOpen()) return;
+          const paint = Number(highway.dataset.paint);
+          recording.images.push({ seconds, highway, paint, camera, taken: Number(camera?.video.dataset.taken) });
         },
         addSound(seconds, samples) {
           if (isOpen() && samples.length > 0) recording.sounds.push({ seconds, samples: [...samples] });
         },
-        written: (position) => void recording.written.push(position),
+        written(position) {
+          recording.written.push(position);
+          unanswered = Math.max(unanswered - 1, 0);
+          deliverWaiting();
+        },
         finish(end) {
           recording.ends.push(end);
           return finishing(recording);
@@ -69,13 +102,44 @@ export const soundEvent = (seconds: number, samples: number[], sampleRate: numbe
   data: Buffer.from(new Float32Array(samples).buffer).toString('base64'),
 });
 
+/** jsdom no dibuja: aquí, copiar un lienzo en otro copia su `data-paint`. Se quita con `vi.restoreAllMocks`. */
+export function fakeCanvasCopies(): void {
+  const getContext = function (this: HTMLCanvasElement) {
+    return {
+      canvas: this,
+      clearRect: () => {},
+      fillRect: () => {},
+      drawImage: (source: HTMLElement) => void (this.dataset.paint = source.dataset.paint),
+    };
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+    getContext as unknown as HTMLCanvasElement['getContext'],
+  );
+}
+
+type FailureReason = Extract<VideoEvent, { type: 'failed' }>['reason'];
+
 /** La app al otro lado del puente. Con `replies`, contesta que ha escrito cada trozo y que el vídeo está listo. */
 export function createFakeVideoApp({ replies = false } = {}) {
   const commands: VideoCommand[] = [];
   const listeners: ((event: VideoEvent) => void)[] = [];
   const emit = (event: VideoEvent) => listeners.forEach((listener) => listener(event));
 
+  let failure: { at: 'start' | 'write'; reason: FailureReason } | null = null;
+  /** La grabación que ha fallado y si no ha llegado a empezar: entonces ya no se contesta a nada suyo. */
+  let failed: { id: number; neverStarted: boolean } | null = null;
+
   function reply(command: VideoCommand): void {
+    if (!('id' in command)) return;
+    const { id } = command;
+    if (failed?.id === id && failed.neverStarted) return;
+    if (failure && command.type === failure.at) {
+      // Avisa una sola vez, y de lo que no se ha escrito no dice nada más.
+      if (failed?.id === id) return;
+      failed = { id, neverStarted: failure.at === 'start' };
+      emit({ type: 'failed', id, reason: failure.reason });
+      return;
+    }
     if (command.type === 'write') emit({ type: 'written', id: command.id, position: command.position });
     if (command.type === 'finish') emit({ type: 'ready', id: command.id, url: `http://127.0.0.1:1/${command.id}` });
   }
@@ -93,6 +157,8 @@ export function createFakeVideoApp({ replies = false } = {}) {
     bridge,
     commands,
     emit,
+    /** Desde ahora no puede empezar ningún vídeo, o escribir ningún trozo. Con `null`, vuelve a poder. */
+    failWith: (newFailure: typeof failure) => void (failure = newFailure),
     /** Las órdenes de ese tipo, en orden. */
     sent: <T extends VideoCommand['type']>(type: T) =>
       commands.filter((command): command is Extract<VideoCommand, { type: T }> => command.type === type),

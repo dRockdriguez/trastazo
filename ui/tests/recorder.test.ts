@@ -1,10 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Rectangle } from '../src/camera-frame';
 import { createRecorder } from '../src/recorder';
-import { createFakeEncoding, createFakeVideoApp, flush, soundEvent, soundOf, type FakeRecording } from './fake-video';
+import {
+  createFakeEncoding,
+  createFakeVideoApp,
+  fakeCanvasCopies,
+  flush,
+  soundEvent,
+  soundOf,
+  type FakeRecording,
+} from './fake-video';
 
 /** La hora del motor al pulsar «Reproducir». Todo va en segundos. */
 const FROM = 5000;
+/** La hora de la página en ese momento, que tiene otro origen. Es la que usa la cámara. */
+const PAGE_FROM = 1000;
 /** Pocas muestras por segundo, para poder contarlas. */
 const RATE = 1000;
 
@@ -12,9 +22,11 @@ interface Options {
   /** Con `false`, las respuestas de la app las da el test. */
   replies?: boolean;
   finishing?: (recording: FakeRecording) => Promise<void>;
+  /** El elemento en el que se ve la cámara. */
+  video?: HTMLVideoElement;
 }
 
-function setup({ replies = true, finishing }: Options = {}) {
+function setup({ replies = true, finishing, video = document.createElement('video') }: Options = {}) {
   let now = FROM;
   let songEnd: number | null = null;
   let rectangle: Rectangle | null = { x: 1420, y: 780, width: 460, height: 260 };
@@ -22,7 +34,6 @@ function setup({ replies = true, finishing }: Options = {}) {
   const app = createFakeVideoApp({ replies });
   const { encoding, recordings } = createFakeEncoding(finishing);
   const highway = document.createElement('canvas');
-  const video = document.createElement('video');
   const recorder = createRecorder({
     bridge: app.bridge,
     now: () => now,
@@ -30,11 +41,16 @@ function setup({ replies = true, finishing }: Options = {}) {
     camera: { video, rectangleIn: (width, height) => (width === 1920 && height === 1080 ? rectangle : null) },
   });
 
-  /** Un fotograma a esa hora del vídeo. Sin `painted`, la autopista no está a la vista. */
+  /**
+   * Un fotograma a esa hora del vídeo. Sin `painted`, la autopista no está a la vista.
+   * El lienzo lleva en `data-paint` la hora del vídeo a la que se pintó.
+   */
   function frame(seconds: number, painted = true): void {
     now = FROM + seconds;
     for (const draw of frameCallbacks) draw();
-    if (painted) recorder.addImage(highway);
+    if (!painted) return;
+    highway.dataset.paint = String(seconds);
+    recorder.addImage(highway);
   }
 
   return {
@@ -421,5 +437,363 @@ describe('Si falla el codificador', () => {
     start();
     expect(app.sent('start')).toHaveLength(2);
     expect(recorder.state).toBe('recording');
+  });
+});
+
+describe('La primera imagen', () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('va en el segundo 0 del vídeo y es la primera que se pintó, aunque el sonido llegue después', () => {
+    fakeCanvasCopies();
+    const { recordings, start, frame, hear } = setup();
+    start();
+    frame(0.02);
+    frame(0.04);
+    hear(0, numbered(1, 60));
+    frame(0.08);
+
+    expect(recordings[0]!.images).toEqual([
+      expect.objectContaining({ seconds: 0, paint: 0.02 }),
+      expect.objectContaining({ seconds: expect.closeTo(0.08, 6), paint: 0.08 }),
+    ]);
+  });
+});
+
+describe('Si el codificador no puede ni empezar', () => {
+  it.each([
+    ['al llegar el sonido', true],
+    ['sin salida de audio', false],
+  ])('%s: se descarta sin que falle nada más y se puede grabar otra vez', async (_, hasSound) => {
+    const { app, recorder, start, frame, hear, highway } = setup();
+    const broken = {
+      start: () => {
+        throw new Error('El codificador no arranca');
+      },
+    };
+    recorder.start({ encoding: broken, highway, songEnd: () => null });
+    const { id } = app.sent('start')[0]!;
+
+    frame(0.02);
+    if (hasSound) hear(0, numbered(1, 100));
+    frame(0.6);
+    frame(0.7);
+    await flush();
+
+    expect(app.sent('discard')).toEqual([{ type: 'discard', id }]);
+    expect(app.sent('finish')).toEqual([]);
+    expect(recorder.state).toBe('idle');
+    start();
+    expect(recorder.state).toBe('recording');
+  });
+});
+
+describe('Sin salida de audio durante mucho rato', () => {
+  it('el silencio se añade poco a poco mientras se graba, no entero al final', async () => {
+    const { recordings, start, frame, pauseAt } = setup();
+    const rate = 48000;
+    const recorded = () => recordings[0]!.sounds.reduce((total, { samples }) => total + samples.length / 2, 0) / rate;
+    start();
+
+    for (let index = 1; index <= 200; index++) {
+      frame(index / 10);
+      if (index === 100) expect(recorded()).toBeGreaterThanOrEqual(8);
+    }
+    expect(recorded()).toBeGreaterThanOrEqual(18);
+    pauseAt(20);
+    frame(20.1);
+    frame(20.6);
+    await flush();
+
+    expect(recorded()).toBeCloseTo(20.02, 4);
+    const longest = Math.max(...recordings[0]!.sounds.map(({ samples }) => samples.length / 2 / rate));
+    expect(longest).toBeLessThanOrEqual(2);
+  });
+
+  it('si el sonido vuelve y llega con 0,3 segundos de retraso, no se pierde nada', async () => {
+    const { recordings, start, frame, pauseAt, hear } = setup();
+    start();
+    hear(0, numbered(1, 1000));
+    for (let index = 1; index <= 100; index++) frame(index / 10);
+
+    pauseAt(10.4);
+    hear(9.7, numbered(9701, 800));
+    frame(10.5);
+    await flush();
+
+    expect(soundOf(recordings[0]!)).toEqual([...numbered(1, 1000), ...silence(8700), ...numbered(9701, 720)]);
+  });
+});
+
+/**
+ * Una cámara de 30 imágenes por segundo que entrega cada una 100 ms después de tomarla. Con `saysWhen`, el sistema
+ * dice cuándo se tomó. El vídeo lleva en `data-taken` cuándo se tomó la imagen que se ve, en la hora del vídeo.
+ */
+function setupLateCamera(saysWhen: boolean) {
+  const video = document.createElement('video');
+  let page = PAGE_FROM;
+  let callbacks = new Map<number, VideoFrameRequestCallback>();
+  let lastHandle = 0;
+  let taken = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => page * 1000);
+  video.requestVideoFrameCallback = (callback) => {
+    callbacks.set(++lastHandle, callback);
+    return lastHandle;
+  };
+  video.cancelVideoFrameCallback = (handle) => void callbacks.delete(handle);
+
+  function deliverImage(): void {
+    const seconds = 0.007 + taken++ / 30;
+    video.dataset.taken = String(seconds);
+    const called = callbacks;
+    callbacks = new Map();
+    const now = page * 1000;
+    for (const callback of called.values()) {
+      callback(now, {
+        presentationTime: now,
+        expectedDisplayTime: now,
+        width: 1280,
+        height: 720,
+        mediaTime: seconds,
+        presentedFrames: taken,
+        ...(saysWhen ? { captureTime: (PAGE_FROM + seconds) * 1000 } : {}),
+      });
+    }
+  }
+
+  const context = setup({ video });
+
+  /** Pinta a ese ritmo. Como en el navegador, lo de la cámara llega antes que el fotograma. */
+  function paint(rate: number, seconds: number): void {
+    for (let index = 1; index <= rate * seconds; index++) {
+      page = PAGE_FROM + index / rate;
+      while (0.007 + taken / 30 + 0.1 <= index / rate) deliverImage();
+      context.frame(index / rate);
+    }
+  }
+
+  return { ...context, paint };
+}
+
+describe('Imagen y sonido a la vez: cámara', () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  it.each([60, 144])(
+    'Cámara con retraso, a %i: cada imagen lleva la autopista y la hora de cuando se tomó, con 50 ms como mucho',
+    (rate) => {
+      fakeCanvasCopies();
+      const { recordings, start, hear, paint } = setupLateCamera(true);
+      start();
+      hear(0, numbered(1, 10));
+
+      paint(rate, 5);
+
+      const { images } = recordings[0]!;
+      // Al principio aún no ha llegado ninguna imagen de la cámara.
+      const settled = images.filter(({ seconds }) => seconds > 0.2);
+      expect(settled.length).toBeGreaterThanOrEqual(55 * 4.6);
+      expect(Math.max(...settled.map(({ paint, taken }) => Math.abs(paint - taken)))).toBeLessThanOrEqual(0.05);
+      expect(Math.max(...settled.map(({ seconds, taken }) => Math.abs(seconds - taken)))).toBeLessThanOrEqual(0.05);
+      expect(Math.max(...settled.map(({ seconds, paint }) => Math.abs(seconds - paint)))).toBeLessThanOrEqual(0.001);
+      const times = images.map(({ seconds }) => seconds);
+      expect(times.every((time, index) => index === 0 || time > times[index - 1]!)).toBe(true);
+    },
+  );
+
+  it.each([60, 144])('Cámara con retraso, a %i: solo hacen falta unos pocos lienzos, que se reutilizan', (rate) => {
+    fakeCanvasCopies();
+    const { recordings, start, hear, paint } = setupLateCamera(true);
+    const createElement = vi.spyOn(document, 'createElement');
+    start();
+    hear(0, numbered(1, 10));
+
+    paint(rate, 5);
+
+    expect(recordings[0]!.images.length).toBeGreaterThan(200);
+    // 150 ms a 60 por segundo son 9, y alguno más de margen.
+    const canvases = createElement.mock.calls.filter(([name]) => name === 'canvas');
+    expect(canvases.length).toBeGreaterThan(0);
+    expect(canvases.length).toBeLessThanOrEqual(12);
+  });
+
+  it('si el sistema no dice cuándo se tomó cada imagen, se graba según llega', () => {
+    fakeCanvasCopies();
+    const { recordings, start, hear, paint } = setupLateCamera(false);
+    start();
+    hear(0, numbered(1, 10));
+
+    paint(60, 1);
+
+    const last = recordings[0]!.images.at(-1)!;
+    expect(last).toMatchObject({ seconds: expect.closeTo(1, 6), paint: 1 });
+    // La última que ha llegado: se tomó más de 100 ms antes.
+    expect(last.taken).toBeCloseTo(0.007 + 26 / 30, 6);
+  });
+
+  it('sin `requestVideoFrameCallback`, se graba según llega', () => {
+    const { recordings, video, start, frame, hear } = setup();
+    expect(video.requestVideoFrameCallback).toBeUndefined();
+    start();
+    hear(0, numbered(1, 10));
+
+    for (const seconds of [0.1, 0.2, 0.3]) frame(seconds);
+
+    expect(recordings[0]!.images.map(({ paint }) => paint)).toEqual([0.1, 0.2, 0.3]);
+    expect(recordings[0]!.images.at(-1)!.seconds).toBeCloseTo(0.3, 6);
+  });
+});
+
+const REASONS = ['diskFull', 'writeFailed'] as const;
+
+describe('Si la app no puede escribir el vídeo', () => {
+  /** Graba medio segundo, con un trozo ya escrito. Las respuestas las da el test. */
+  function startWithOneWritten() {
+    const context = setup({ replies: false, finishing: ({ deliver }) => deliver(100) });
+    const { app, recordings, start, hear, frame } = context;
+    start();
+    const { id } = app.sent('start')[0]!;
+    hear(0, numbered(1, 1000));
+    frame(0.5);
+    void recordings[0]!.deliver(0);
+    app.emit({ type: 'written', id, position: 0 });
+    return { ...context, id, recording: recordings[0]! };
+  }
+
+  it.each(REASONS)('%s: termina en ese momento y cierra el vídeo sin esperar más `written`', async (reason) => {
+    const { app, recorder, recording, id, frame } = startWithOneWritten();
+    // El codificador no entrega el siguiente hasta que se contesta a alguno de estos.
+    for (const position of [1, 2, 3, 4]) void recording.deliver(position);
+
+    app.emit({ type: 'failed', id, reason });
+    frame(0.6);
+    frame(0.7);
+    await flush();
+
+    expect(recording.ends).toEqual([expect.closeTo(0.5, 1)]);
+    expect(app.sent('write').map(({ position }) => position)).toEqual([0, 1, 2, 3, 4, 100]);
+    expect(app.sent('finish')).toEqual([{ type: 'finish', id }]);
+    expect(app.sent('discard')).toEqual([]);
+
+    app.emit({ type: 'ready', id, url: 'http://127.0.0.1:1/corto' });
+    expect(recorder.state).toBe('ready');
+    expect(recorder.video).toEqual({ id, url: 'http://127.0.0.1:1/corto' });
+  });
+
+  it('si después llega algún `written`, `finish` se manda una sola vez y detrás de todos los trozos', async () => {
+    const { app, recording, id, frame } = startWithOneWritten();
+    void recording.deliver(1);
+    app.emit({ type: 'failed', id, reason: 'diskFull' });
+    app.emit({ type: 'written', id, position: 1 });
+    frame(0.6);
+    await flush();
+    app.emit({ type: 'written', id, position: 100 });
+    await flush();
+
+    const sent = app.commands.map(({ type }) => type);
+    expect(sent.filter((type) => type === 'finish')).toHaveLength(1);
+    expect(sent.lastIndexOf('write')).toBeLessThan(sent.indexOf('finish'));
+  });
+
+  it('mientras se cierra, con un trozo sin respuesta: `finish` se manda igual', async () => {
+    const { app, recorder, id, frame, pauseAt } = startWithOneWritten();
+    pauseAt(0.5);
+    frame(0.6);
+    await flush();
+    expect(recorder.state).toBe('closing');
+    expect(app.sent('finish')).toEqual([]);
+
+    app.emit({ type: 'failed', id, reason: 'writeFailed' });
+    await flush();
+
+    expect(app.sent('finish')).toEqual([{ type: 'finish', id }]);
+    app.emit({ type: 'ready', id, url: 'http://127.0.0.1:1/corto' });
+    expect(recorder.state).toBe('ready');
+  });
+
+  /** Pausa y deja que se cierre, con todo escrito: solo falta lo que la app conteste a `finish`. */
+  async function finishAll({ app, id, frame, pauseAt }: ReturnType<typeof startWithOneWritten>): Promise<void> {
+    pauseAt(0.5);
+    frame(0.6);
+    await flush();
+    app.emit({ type: 'written', id, position: 100 });
+    await flush();
+    expect(app.sent('finish')).toHaveLength(1);
+  }
+
+  it('`ready` y después `failed`: el vídeo sigue por decidir', async () => {
+    const context = startWithOneWritten();
+    const { app, recorder, id } = context;
+    await finishAll(context);
+
+    app.emit({ type: 'ready', id, url: 'http://127.0.0.1:1/este' });
+    app.emit({ type: 'failed', id, reason: 'diskFull' });
+    await flush();
+
+    expect(recorder.state).toBe('ready');
+    expect(recorder.video).toEqual({ id, url: 'http://127.0.0.1:1/este' });
+    expect(app.sent('finish')).toHaveLength(1);
+    expect(app.sent('discard')).toEqual([]);
+  });
+
+  it.each([
+    ['sin ningún fallo antes', false],
+    ['tras otro fallo', true],
+  ])('si la app contesta a `finish` con `failed`, %s: ya no hay vídeo y se puede grabar otra vez', async (_, hadFailed) => {
+    const context = startWithOneWritten();
+    const { app, recorder, id, start } = context;
+    if (hadFailed) app.emit({ type: 'failed', id, reason: 'diskFull' });
+    await finishAll(context);
+
+    app.emit({ type: 'failed', id, reason: 'writeFailed' });
+    await flush();
+
+    expect(recorder.state).toBe('idle');
+    expect(recorder.video).toBeNull();
+    start();
+    expect(recorder.state).toBe('recording');
+  });
+
+  it.each([
+    ['antes de mandar ningún trozo', false],
+    ['con el primer trozo sin escribir', true],
+  ])('%s: no deja vídeo y se puede grabar otra vez', async (_, delivers) => {
+    const { app, recorder, recordings, start, hear, frame } = setup({ replies: false });
+    start();
+    const { id } = app.sent('start')[0]!;
+    hear(0, numbered(1, 1000));
+    frame(0.1);
+    if (delivers) void recordings[0]!.deliver(0);
+
+    app.emit({ type: 'failed', id, reason: 'diskFull' });
+    frame(0.2);
+    frame(0.8);
+    await flush();
+
+    expect(recorder.state).toBe('idle');
+    expect(recorder.video).toBeNull();
+    expect(app.sent('finish')).toEqual([]);
+    start();
+    expect(app.sent('start')).toHaveLength(2);
+    expect(recorder.state).toBe('recording');
+  });
+
+  it('el fallo de una grabación anterior no corta la de ahora', async () => {
+    const { app, recorder, recordings, start, setTime, pauseAt, hear, frame } = setup();
+    start();
+    const old = app.sent('start')[0]!.id;
+    pauseAt(0);
+    setTime(1);
+    hear(0, numbered(1, 1000));
+    await flush();
+    start();
+    hear(1, numbered(1001, 1000));
+    frame(1.5);
+
+    app.emit({ type: 'failed', id: old, reason: 'diskFull' });
+    frame(1.9);
+    await flush();
+
+    expect(recorder.state).toBe('recording');
+    expect(recordings.at(-1)!.ends).toEqual([]);
+    expect(recordings.at(-1)!.images.at(-1)!.seconds).toBeCloseTo(0.9, 6);
   });
 });

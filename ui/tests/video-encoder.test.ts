@@ -242,13 +242,16 @@ async function startRecording() {
   const highway = createHighway(2000, 1000);
   const chunks: { position: number; data: number[] }[] = [];
   const errors: unknown[] = [];
+  const cancellation = new AbortController();
   const recording = encoder.start({
     highway,
     sampleRate: 48000,
     onChunk: (position, data) => void chunks.push({ position, data: [...data] }),
     onError: (error) => void errors.push(error),
+    signal: cancellation.signal,
   });
-  return { ...setup, highway, chunks, errors, recording, output: setup.outputs[0]! };
+  const cancel = () => cancellation.abort();
+  return { ...setup, highway, chunks, errors, recording, cancel, output: setup.outputs[0]! };
 }
 
 /** Deja que acaben las promesas pendientes. No espera ningún tiempo. */
@@ -578,6 +581,37 @@ describe('Fallo del codificador a mitad', () => {
 
     expect(errors).toEqual([broken.error]);
     expect(chunks).toHaveLength(4);
+  });
+});
+
+describe('Cancelar una grabación', () => {
+  it('suelta el codificador, no entrega nada más y no avisa de ningún fallo, aunque haya trozos sin respuesta', async () => {
+    const { recording, highway, images, sounds, output, chunks, errors, cancel } = await startRecording();
+    recording.addImage(0, highway, null);
+    for (const chunk of fileChunks(6)) output.write(chunk);
+    await settle();
+
+    cancel();
+    recording.addImage(1, highway, null);
+    recording.addSound(1, new Float32Array(2));
+    await recording.finish(2);
+    await settle();
+
+    expect(output.state).toBe('canceled');
+    expect(images).toHaveLength(1);
+    expect(sounds).toEqual([]);
+    expect(chunks).toHaveLength(4);
+    expect(errors).toEqual([]);
+  });
+
+  it('con el archivo ya cerrado no hace nada', async () => {
+    const { recording, highway, output, cancel } = await startRecording();
+    recording.addImage(0, highway, null);
+    await recording.finish(1);
+
+    cancel();
+
+    expect(output.state).toBe('finalized');
   });
 });
 

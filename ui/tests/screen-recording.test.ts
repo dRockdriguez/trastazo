@@ -71,6 +71,10 @@ const CAMERA_BUSY =
 const ENCODER_FAILED = 'No se ha podido preparar la grabación. Vuelve a pulsar «Grabar vídeo» para intentarlo otra vez.';
 const OLD_MAC = 'Para grabar vídeo hace falta macOS 13.3 o posterior.';
 const OLD_WINDOWS = 'Para grabar vídeo, actualiza Microsoft Edge WebView2 y vuelve a abrir Trastazo.';
+const RECORDING_FAILED = 'No se ha podido grabar el vídeo. Vuelve a intentarlo.';
+// De estos avisos, la spec solo dice de qué tratan.
+const CAMERA_GONE = /desconectado.*cámara|cámara.*desconectado/i;
+const DISK_FULL = /disco/i;
 const NO_HIGHWAY = 'Para grabar vídeo hace falta la autopista, y aquí no se puede mostrar.';
 
 /** Una espera que termina cuando lo dice el test. */
@@ -91,6 +95,8 @@ function createFakeCameras(names: string[]) {
   const tracks: FakeTrack[] = [];
   let error: string | null = null;
   let held: ReturnType<typeof createGate>[] | null = null;
+  let listing: ReturnType<typeof createGate> | null = null;
+  let connected = names;
 
   const mediaDevices = {
     async getUserMedia(constraints: MediaStreamConstraints) {
@@ -102,7 +108,7 @@ function createFakeCameras(names: string[]) {
       }
       if (error) throw new DOMException('', error);
       const { exact, ideal } = (constraints.video as { deviceId: { exact?: string; ideal?: string } }).deviceId;
-      const camera = exact ?? ideal ?? names[0]!;
+      const camera = exact ?? (ideal !== undefined && connected.includes(ideal) ? ideal : connected[0]!);
       const track: FakeTrack = Object.assign(new EventTarget(), {
         camera,
         live: true,
@@ -113,7 +119,10 @@ function createFakeCameras(names: string[]) {
       tracks.push(track);
       return { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream;
     },
-    enumerateDevices: async () => names.map((name) => ({ kind: 'videoinput', deviceId: name, label: name })),
+    async enumerateDevices() {
+      await listing?.passed;
+      return connected.map((name) => ({ kind: 'videoinput', deviceId: name, label: name }));
+    },
   } as unknown as MediaDevices;
 
   return {
@@ -127,6 +136,15 @@ function createFakeCameras(names: string[]) {
     hold: () => void (held = []),
     /** Contesta a una de las peticiones que esperan, por orden de llegada. */
     answer: (index: number) => held![index]!.open(),
+    /** Desde ahora, la lista de cámaras no llega hasta abrir la puerta que devuelve. */
+    holdList: () => (listing = createGate()),
+    /** Desenchufa una cámara encendida. */
+    unplug(name: string) {
+      connected = connected.filter((other) => other !== name);
+      const track = tracks.find(({ camera, live }) => live && camera === name)!;
+      track.live = false;
+      track.dispatchEvent(new Event('ended'));
+    },
   };
 }
 
@@ -135,6 +153,10 @@ interface Options {
   cameras?: string[];
   canRecord?: boolean;
   createHighway?: typeof createFakeHighway;
+  /** Con `false`, las respuestas de la app sobre el vídeo las da el test. */
+  replies?: boolean;
+  /** En lugar del codificador falso. */
+  encoding?: VideoEncoding;
 }
 
 /** Abre la app de escritorio con la guitarra solista elegida, ya en el juego. */
@@ -143,12 +165,14 @@ async function startInGame({
   cameras: names = [FRONT, DESK],
   canRecord = true,
   createHighway = createFakeHighway,
+  replies = true,
+  encoding: ownEncoding,
 }: Options = {}) {
   const app = createFakeDesktopApp({ ...STATE, system });
   const cameras = createFakeCameras(names);
-  const videoApp = createFakeVideoApp({ replies: true });
+  const videoApp = createFakeVideoApp({ replies });
   const { encoding, recordings } = createFakeEncoding();
-  const prepare = vi.fn(async () => encoding);
+  const prepare = vi.fn(async () => ownEncoding ?? encoding);
   startApp(createHighway, app.bridge, {
     bridge: videoApp.bridge,
     mediaDevices: cameras.mediaDevices,
@@ -158,7 +182,7 @@ async function startInGame({
   app.sendState();
   await openQuintet();
   select('Guitarra solista');
-  return { cameras, videoApp, videoCommands: videoApp.commands, prepare, recordings };
+  return { app, cameras, videoApp, videoCommands: videoApp.commands, prepare, recordings };
 }
 
 /** Deja que termine todo lo que ya tiene respuesta. No pasa el tiempo. */
@@ -836,5 +860,272 @@ describe('Mientras graba', () => {
     await settle();
     expect(recordButton()).toEqual(ON);
     expect(cameraList().disabled).toBe(false);
+  });
+});
+
+/** Todo lo que ha mandado la página al motor, salvo las medidas de imágenes. */
+const soundCommands = ({ app }: Awaited<ReturnType<typeof startInGame>>) => [...app.songCommands(), ...app.commands()];
+
+describe('Al terminar: lo que queda por comprobar', () => {
+  it('«Reproducir» mientras se cierra el vídeo anterior: la canción suena, y ese vídeo ni se pisa ni se pierde', async () => {
+    const { recordings, videoApp, run } = await startReadyToRecord({ replies: false });
+    disableCountIn();
+    click('Reproducir');
+    run(1);
+    click('Pausar');
+    run(0.1);
+    await settle();
+    const { id } = videoApp.sent('start')[0]!;
+    expect(videoApp.sent('write')).toHaveLength(1);
+    expect(videoApp.sent('finish')).toEqual([]);
+
+    click('Reproducir');
+    run(2);
+    await settle();
+    expect(findButton('Pausar')).toBeDefined();
+    expect(visibleBar()).toBe('Compás 2 de 8');
+    expect(videoApp.sent('start')).toHaveLength(1);
+
+    videoApp.emit({ type: 'written', id, position: 0 });
+    await settle();
+    expect(videoApp.sent('finish')).toEqual([{ type: 'finish', id }]);
+    expect(videoApp.sent('discard')).toEqual([]);
+    expect(durations(recordings)).toEqual([expect.closeTo(1.02, 3)]);
+  });
+
+  it('Volver a la preparación mientras graba: la app sigue copiando el sonido hasta que llega el último', async () => {
+    const { recordings, videoApp, run } = await startReadyToRecord();
+    setLead(0.1);
+    click('Reproducir');
+    run(3);
+    goToPreparation();
+    // La canción se para en el segundo 3,1.
+    run(0.1);
+    await flush();
+    expect(durations(recordings)).toEqual([]);
+    expect(videoApp.sent('arm')).toEqual([ARM]);
+
+    run(0.1);
+    await flush();
+    expect(durations(recordings)).toEqual([expect.closeTo(3.12, 3)]);
+    expect(videoApp.sent('arm')).toEqual([ARM, DISARM]);
+  });
+});
+
+describe('Si falla el codificador con la canción en marcha', () => {
+  it.each(['al empezar', 'a mitad'])('%s: avisa, deja de grabar y la canción sigue', async (moment) => {
+    const broken: VideoEncoding = {
+      start: () => {
+        throw new Error('El codificador no arranca');
+      },
+    };
+    const context = await startReadyToRecord(moment === 'al empezar' ? { encoding: broken } : {});
+    const { recordings, videoApp, run } = context;
+    disableCountIn();
+    click('Reproducir');
+    const before = soundCommands(context);
+
+    run(1);
+    if (moment === 'a mitad') recordings[0]!.options.onError!(new Error('El codificador ha fallado'));
+    run(2);
+    await settle();
+
+    expect(statusMessage()).toBe(RECORDING_FAILED);
+    expect(recordedTime()).toBeNull();
+    expect(videoApp.sent('discard')).toHaveLength(1);
+    expect(videoApp.sent('finish')).toEqual([]);
+    expect(findButton('Pausar')).toBeDefined();
+    expect(visibleBar()).toBe('Compás 2 de 8');
+    expect(soundCommands(context)).toEqual(before);
+  });
+});
+
+describe('Cámara desconectada o disco lleno', () => {
+  /** Graba 20 segundos repitiendo un trozo, porque la canción dura menos, con un trozo del archivo ya escrito. */
+  async function recordTwentySeconds() {
+    const context = await startReadyToRecord();
+    disableCountIn();
+    drag(0.5, 3.5, QUINTET_SECONDS);
+    click('Reproducir');
+    context.run(20);
+    void context.recordings[0]!.deliver(0);
+    await settle();
+    expect(context.recordings[0]!.written).toEqual([0]);
+    expect(recordedTime()).toBe('0:20');
+    return { ...context, before: soundCommands(context) };
+  }
+
+  /** La canción sigue sola, no se graba nada más y, al pausarla, el vídeo sigue siendo el mismo. */
+  async function expectSongContinues(context: Awaited<ReturnType<typeof recordTwentySeconds>>): Promise<void> {
+    const { recordings, videoApp, run, before } = context;
+    run(1);
+    await settle();
+    expectAllOff(context.cameras);
+    expect(recordedTime()).toBeNull();
+    expect(findButton('Pausar')).toBeDefined();
+    expect(soundCommands(context)).toEqual(before);
+    const [duration] = durations(recordings);
+    expect(videoApp.sent('finish')).toHaveLength(1);
+    expect(videoApp.sent('arm')).toEqual([ARM, DISARM]);
+
+    click('Pausar');
+    run(0.6);
+    await settle();
+    expect(durations(recordings)).toEqual([duration]);
+    expect(videoApp.sent('start')).toHaveLength(1);
+    expect(videoApp.sent('finish')).toHaveLength(1);
+    expect(videoApp.sent('discard')).toEqual([]);
+  }
+
+  it('Se desconecta la cámara: avisa, se apaga, la canción sigue y el vídeo dura 20 segundos, con su sonido', async () => {
+    const context = await recordTwentySeconds();
+
+    context.cameras.unplug(FRONT);
+
+    expect(statusMessage()).toMatch(CAMERA_GONE);
+    await expectSongContinues(context);
+    expect(statusMessage()).toMatch(CAMERA_GONE);
+    const [duration] = durations(context.recordings);
+    expect(Math.abs(duration! - 20)).toBeLessThanOrEqual(0.5);
+    const sound = soundOf(context.recordings[0]!);
+    expect(sound).toHaveLength(Math.round(duration! * SAMPLE_RATE) * 2);
+    expect(sound.every((sample) => sample === 0.5)).toBe(true);
+  });
+
+  it.each([
+    ['Se llena el disco', 'diskFull'],
+    ['No se puede escribir', 'writeFailed'],
+  ] as const)('%s: avisa, se apaga, la canción sigue y al vídeo le faltan 2 segundos como mucho', async (_, reason) => {
+    const context = await recordTwentySeconds();
+
+    context.videoApp.failWith({ at: 'write', reason });
+    void context.recordings[0]!.deliver(1);
+    await settle();
+
+    if (reason === 'diskFull') expect(statusMessage()).toMatch(DISK_FULL);
+    else expect(statusMessage()).not.toBe('');
+    const shown = statusMessage();
+    await expectSongContinues(context);
+    expect(statusMessage()).toBe(shown);
+    const [duration] = durations(context.recordings);
+    expect(duration).toBeGreaterThanOrEqual(18);
+    expect(duration).toBeLessThanOrEqual(20.5);
+  });
+
+  it('Sin sitio para empezar: avisa del disco, se apaga, la canción sigue y después se puede grabar', async () => {
+    const context = await startReadyToRecord();
+    const { cameras, recordings, videoApp, run } = context;
+    disableCountIn();
+    videoApp.failWith({ at: 'start', reason: 'diskFull' });
+    click('Reproducir');
+    const before = soundCommands(context);
+    await settle();
+    run(3);
+    await settle();
+
+    expect(statusMessage()).toMatch(DISK_FULL);
+    expectAllOff(cameras);
+    expect(recordedTime()).toBeNull();
+    expect(videoApp.sent('finish')).toEqual([]);
+    expect(findButton('Pausar')).toBeDefined();
+    expect(visibleBar()).toBe('Compás 2 de 8');
+    expect(soundCommands(context)).toEqual(before);
+
+    click('Pausar');
+    videoApp.failWith(null);
+    await pressRecord();
+    expect(statusMessage()).toBe('');
+    click('Reproducir');
+    run(1);
+    // El aviso repetido de la anterior no cuenta.
+    videoApp.emit({ type: 'failed', id: videoApp.sent('start')[0]!.id, reason: 'diskFull' });
+    run(1);
+    expect(statusMessage()).toBe('');
+    expect(recordedTime()).toBe('0:02');
+    click('Pausar');
+    run(0.1);
+    await settle();
+    expect(durations(recordings).at(-1)).toBeCloseTo(2.02, 3);
+    expect(videoApp.sent('finish')).toHaveLength(1);
+  });
+
+  it.each([
+    ['antes', ['failed', 'ready']],
+    ['después', ['ready', 'failed']],
+  ])('Se llena el disco al cerrar el vídeo, y se sabe %s de que esté listo: avisa y se apaga', async (_, order) => {
+    const { cameras, recordings, videoApp, run } = await startReadyToRecord({ replies: false });
+    click('Reproducir');
+    run(1);
+    const { id } = videoApp.sent('start')[0]!;
+    void recordings[0]!.deliver(50);
+    videoApp.emit({ type: 'written', id, position: 50 });
+    click('Pausar');
+    run(0.1);
+    await settle();
+    // Al disco le ha faltado sitio para el último trozo o, si ya está listo, avisa tarde.
+    if (order[0] === 'ready') videoApp.emit({ type: 'written', id, position: 0 });
+    await settle();
+
+    for (const type of order) {
+      if (type === 'ready') videoApp.emit({ type, id, url: 'http://127.0.0.1:1/este' });
+      else videoApp.emit({ type: 'failed', id, reason: 'diskFull' });
+      await settle();
+    }
+
+    expect(statusMessage()).toMatch(DISK_FULL);
+    expectAllOff(cameras);
+    expect(videoApp.sent('discard')).toEqual([]);
+  });
+
+  it('Se desconecta sin grabar: solo avisa y se apaga, y se puede encender con otra cámara', async () => {
+    const context = await startReadyToRecord();
+    const { cameras, videoCommands } = context;
+    const before = soundCommands(context);
+
+    cameras.unplug(FRONT);
+    await settle();
+
+    expect(statusMessage()).toMatch(CAMERA_GONE);
+    expectAllOff(cameras);
+    expect(videoCommands).toEqual([ARM, DISARM]);
+    expect(soundCommands(context)).toEqual(before);
+
+    await pressRecord();
+    expect(statusMessage()).toBe('');
+    expect(recordButton()).toEqual(ON);
+    expect(shownCamera()).toBe(DESK);
+  });
+
+  it('Se desconecta mientras se listan las cámaras: avisa y el botón no se queda en «Preparando…»', async () => {
+    const { cameras, videoCommands } = await startInGame();
+    const list = cameras.holdList();
+    await pressRecord();
+    expect(recordButton()).toEqual(BUSY);
+
+    cameras.unplug(FRONT);
+    list.open();
+    await settle();
+
+    expect(statusMessage()).toMatch(CAMERA_GONE);
+    expectAllOff(cameras);
+    expect(videoCommands).toEqual([ARM, DISARM]);
+  });
+
+  it('Se desconecta mientras se prepara el codificador: avisa y se queda apagado cuando este termina', async () => {
+    const { cameras, videoCommands, prepare } = await startInGame();
+    const encoder = createGate();
+    prepare.mockImplementation(async () => {
+      await encoder.passed;
+      return {} as VideoEncoding;
+    });
+    await pressRecord();
+
+    cameras.unplug(FRONT);
+    encoder.open();
+    await settle();
+
+    expect(statusMessage()).toMatch(CAMERA_GONE);
+    expectAllOff(cameras);
+    expect(videoCommands).toEqual([ARM, DISARM]);
   });
 });

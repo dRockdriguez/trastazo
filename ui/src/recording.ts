@@ -2,7 +2,7 @@ import { createCamera, type CameraFailure, type CameraOption } from './camera';
 import { createCameraFrame } from './camera-frame';
 import { createButton, createElementWithText } from './elements';
 import type { Environment, VideoEnvironment } from './playback-panel';
-import { createRecorder, type Recorder } from './recorder';
+import { createRecorder, type Recorder, type WriteFailure } from './recorder';
 import type { SoundState } from './sound-bridge';
 import type { VideoEncoding } from './video-encoder';
 
@@ -24,6 +24,13 @@ const CAMERA_FAILURES: Record<CameraFailure, (system: System) => string> = {
 const ENCODER_FAILED = 'No se ha podido preparar la grabación. Vuelve a pulsar «Grabar vídeo» para intentarlo otra vez.';
 
 const RECORDING_FAILED = 'No se ha podido grabar el vídeo. Vuelve a intentarlo.';
+
+const CAMERA_GONE = 'Se ha desconectado la cámara. Enchúfala o usa otra, y vuelve a pulsar «Grabar vídeo».';
+
+const WRITE_FAILURES: Record<WriteFailure, string> = {
+  diskFull: 'El disco está lleno y no se puede grabar más. Haz sitio y vuelve a pulsar «Grabar vídeo».',
+  writeFailed: 'No se ha podido escribir el vídeo y no se puede grabar más. Vuelve a pulsar «Grabar vídeo».',
+};
 
 const OLD_SYSTEM: Record<System, string> = {
   mac: 'Para grabar vídeo hace falta macOS 13.3 o posterior.',
@@ -70,6 +77,11 @@ export function createRecording(
       disarmIfUnused();
     },
     onError: () => showNotice(RECORDING_FAILED),
+    onWriteFailure: (reason) => fail(WRITE_FAILURES[reason]),
+  });
+  camera.onDisconnect(() => {
+    recorder.stop(now());
+    fail(CAMERA_GONE);
   });
 
   const button = createButton('');

@@ -39,6 +39,8 @@ export interface RecordingOptions {
   onChunk(position: number, data: Uint8Array): void;
   /** El codificador ha fallado: ya no se graba nada más y el archivo queda a medias. Avisa una sola vez. */
   onError?(error: unknown): void;
+  /** Al abortarla se cancela la grabación: se suelta el codificador, sin `onError`, y el archivo queda a medias. */
+  signal?: AbortSignal;
 }
 
 /** Todas las horas van en segundos desde el principio del vídeo. */
@@ -49,7 +51,7 @@ export interface VideoRecording extends Size {
   addSound(seconds: number, samples: Float32Array): void;
   /** La app ya ha escrito el trozo de esa posición. */
   written(position: number): void;
-  /** Cierra el archivo en `end`. Acaba cuando se ha entregado el último trozo o, si falla, después de `onError`. */
+  /** Cierra el archivo en `end`. Acaba cuando se ha entregado el último trozo, al cancelar o, si falla, después de `onError`. */
   finish(end: number): Promise<void>;
 }
 
@@ -98,7 +100,7 @@ export async function prepare(loaders: EncoderLoaders = defaultLoaders): Promise
 
 function startRecording(
   library: typeof import('mediabunny'),
-  { highway: initialHighway, sampleRate, onChunk, onError }: RecordingOptions,
+  { highway: initialHighway, sampleRate, onChunk, onError, signal }: RecordingOptions,
 ): VideoRecording {
   const size = videoSize(initialHighway.width, initialHighway.height);
   const canvas = document.createElement('canvas');
@@ -108,17 +110,18 @@ function startRecording(
 
   /** Admite imágenes y sonido. */
   let open = true;
-  let failed = false;
+  /** Por un fallo o porque se ha cancelado. */
+  let released = false;
   let stopWaiting = () => {};
-  const failure = new Promise<void>((resolve) => (stopWaiting = resolve));
+  const release = new Promise<void>((resolve) => (stopWaiting = resolve));
 
   let unanswered = 0;
   let resume = () => {};
   const writable = new WritableStream<{ position: number; data: Uint8Array }>({
     // El siguiente trozo no llega hasta que acaba este, así que solo puede haber uno esperando.
     async write({ position, data }) {
-      if (!failed && unanswered >= MAX_UNANSWERED_CHUNKS) await new Promise<void>((resolve) => (resume = resolve));
-      if (failed) return;
+      if (!released && unanswered >= MAX_UNANSWERED_CHUNKS) await new Promise<void>((resolve) => (resume = resolve));
+      if (released) return;
       unanswered++;
       onChunk(position, data);
     },
@@ -134,16 +137,23 @@ function startRecording(
   output.addVideoTrack(images, { frameRate: 1 / FRAME_PERIOD });
   output.addAudioTrack(sound);
 
-  function fail(error: unknown): void {
-    if (failed) return;
-    failed = true;
+  function cancel(): void {
+    if (released || output.state === 'finalized') return;
+    released = true;
     open = false;
-    onError?.(error);
     stopWaiting();
     // Con un trozo en espera no se podría soltar el codificador.
     resume();
     void output.cancel();
   }
+
+  function fail(error: unknown): void {
+    if (released) return;
+    cancel();
+    onError?.(error);
+  }
+
+  signal?.addEventListener('abort', cancel);
 
   /** Con Mediabunny, los fallos del codificador llegan en la siguiente llamada, no cuando ocurren. */
   async function attempt(action: () => Promise<unknown>): Promise<void> {
@@ -207,7 +217,7 @@ function startRecording(
       }
       // Se repite la última, que sigue en el lienzo, para que la imagen dure tanto como el sonido.
       if (end - FRAME_PERIOD > lastImage) encodeCanvas(end - FRAME_PERIOD);
-      await Promise.race([soundQueue.then(() => attempt(() => output.finalize())), failure]);
+      await Promise.race([soundQueue.then(() => attempt(() => output.finalize())), release]);
     },
   };
 }
