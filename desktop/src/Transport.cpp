@@ -56,7 +56,9 @@ Transport::Point Transport::Route::pointAt (double time) const
 {
     Point point { passAt (time), false, 0.0 };
     const auto elapsed = (time - state.startsAt) * state.speed - passStart (point.pass);
-    point.counting = elapsed < durationOf (countIn (point.pass));
+    // En el límite de una vuelta, `elapsed` puede salir apenas negativo: sin cuenta, no se cuenta.
+    const auto countDuration = durationOf (countIn (point.pass));
+    point.counting = countDuration > 0.0 && elapsed < countDuration;
     point.value = valueAt (point, time);
     return point;
 }

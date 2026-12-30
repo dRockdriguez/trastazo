@@ -200,6 +200,17 @@ private:
     bool insideBlocks = true;
 };
 
+/** Solo cuenta los tramos de cuenta atrás. */
+struct CountInCounter : Transport::Sink
+{
+    void cut (int) override {}
+    void song (int, int, double, double, double) override {}
+    void countIn (int, int, double, double, const CountIn&) override { ++counts; }
+    void ended (int) override {}
+
+    int counts = 0;
+};
+
 SetTransport play (double startsAt, double seconds, double speed = 1.0)
 {
     return { startsAt, true, seconds, noCountIn, std::nullopt, speed };
@@ -692,6 +703,31 @@ private:
                 }
                 expectSound (player);
             }
+
+        beginTest (utf8 ("Un estado aplicado justo en el límite de una vuelta no inventa una cuenta"));
+        {
+            auto counts = 0;
+            for (const auto speed : { 0.5, 0.7, 0.77, 1.0, 1.3 })
+                for (const auto length : { 0.7654321, 2.3376623376623376, 6.1 })
+                    for (int pass = 1; pass <= 200; ++pass)
+                    {
+                        // La hora del límite, y las que quedan justo a sus lados.
+                        auto time = 1000.0 + pass * length / speed;
+                        for (int i = 0; i < 4; ++i)
+                            time = std::nextafter (time, 0.0);
+                        for (int i = 0; i < 9; ++i, time = std::nextafter (time, 2000.0))
+                        {
+                            // El primer bloque cae justo en esa hora: el estado llega tarde.
+                            Transport transport;
+                            CountInCounter sink;
+                            transport.reset (24.0);
+                            transport.send ({ 1000.0, true, 4.0, noCountIn, Loop { 4.0, 4.0 + length }, speed });
+                            transport.process (time, 64, 48000.0, sink);
+                            counts += sink.counts;
+                        }
+                    }
+            expectEquals (counts, 0);
+        }
 
         beginTest (utf8 ("La vuelta corta lo que sonaba en su muestra y sigue sin cuenta"));
         {

@@ -99,7 +99,9 @@ export function createPlayer(
     }
 
     // Las demás vueltas empiezan al acabar la anterior, sin cuenta.
-    return { seconds: loop.from + ((target - loop.to) % (loop.to - loop.from)), countIn: NO_COUNT_IN };
+    const next = loop.from + ((target - loop.to) % (loop.to - loop.from));
+    // La suma puede redondear hasta el final, y desde ahí el trozo dejaría de repetirse.
+    return { seconds: next < loop.to ? next : loop.from, countIn: NO_COUNT_IN };
   }
 
   function songEndAfter({ startsAt, playing, seconds, countIn, loop, speed }: Transport): number | null {

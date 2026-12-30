@@ -646,6 +646,18 @@ describe('Cuenta atrás', () => {
       expect(player.countIn()).toBeNull();
     });
 
+    it('en el límite de una vuelta, el punto nunca llega al final del trozo', () => {
+      const bar = (3 * 60) / 77;
+      // Con el reloj en 0, el tiempo transcurrido es exacto y cae donde el redondeo falla.
+      clock = 0;
+      // El trozo está pasado el segundo 100: hace falta una canción más larga.
+      player = createPlayer(() => clock, 200);
+      player.setLoop(51 * bar, 55 * bar);
+      player.play();
+      elapse(18.701298701298644);
+      expect(player.seconds()).toBeLessThan(55 * bar);
+    });
+
     it('Pausar en una vuelta posterior: al seguir cuenta otra vez, y en la vuelta siguiente no', () => {
       toLoopEnd();
       elapse(6 + 2);
