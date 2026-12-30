@@ -631,78 +631,61 @@ describe('Cuenta atrás', () => {
       elapse(2 + 6);
     }
 
-    it('Vuelta del trozo: 4, 3, 2 y 1 quieta en 4, y 3 segundos después del final está en 5', () => {
+    it('Vuelta del trozo: empieza sin cuenta y 1 segundo después del final está en 5', () => {
       toLoopEnd();
-      for (const number of [4, 3, 2, 1]) {
-        expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: number });
-        elapse(0.5);
-      }
       expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: null });
 
       elapse(1);
       expect(stateWithCountIn()).toEqual({ seconds: 5, isPlaying: true, countIn: null });
     });
 
-    it('acierta la cuenta y el punto tras varias vueltas sin consultar', () => {
+    it('tras 100 vueltas sigue en su sitio, con un error máximo de 1 ms', () => {
       toLoopEnd();
-      elapse(3 * 8 + 1);
-      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: 2 });
-
-      elapse(3 * 8 + 2);
-      expect(stateWithCountIn()).toEqual({ seconds: 5, isPlaying: true, countIn: null });
+      elapse(100 * 6 + 1.25);
+      expect(Math.abs(player.seconds() - 5.25)).toBeLessThanOrEqual(0.001);
+      expect(player.countIn()).toBeNull();
     });
 
-    it('la vuelta cuenta con el compás del principio del trozo, no con el del punto de partida', () => {
-      player.setLoop(12, 16);
-      player.seek(10);
+    it('en el límite de una vuelta, el punto nunca llega al final del trozo', () => {
+      const bar = (3 * 60) / 77;
+      // Con el reloj en 0, el tiempo transcurrido es exacto y cae donde el redondeo falla.
+      clock = 0;
+      // El trozo está pasado el segundo 100: hace falta una canción más larga.
+      player = createPlayer(() => clock, 200);
+      player.setLoop(51 * bar, 55 * bar);
       player.play();
-      expect(player.countIn()).toBe(4);
-
-      elapse(2 + 6);
-      expect(stateWithCountIn()).toEqual({ seconds: 12, isPlaying: true, countIn: 6 });
-
-      elapse(1.5);
-      expect(stateWithCountIn()).toEqual({ seconds: 12, isPlaying: true, countIn: null });
+      elapse(18.701298701298644);
+      expect(player.seconds()).toBeLessThan(55 * bar);
     });
 
-    it('al 50 % la cuenta de la vuelta dura el doble', () => {
+    it('Pausar en una vuelta posterior: al seguir cuenta otra vez, y en la vuelta siguiente no', () => {
+      toLoopEnd();
+      elapse(6 + 2);
+      player.pause();
+      player.play();
+      expect(stateWithCountIn()).toEqual({ seconds: 6, isPlaying: true, countIn: 4 });
+
+      elapse(2 + 4);
+      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: null });
+    });
+
+    it('al 50 % las vueltas tampoco cuentan', () => {
       player.setSpeed(0.5);
       player.setLoop(4, 10);
       player.play();
       elapse(4 + 12);
-      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: 4 });
+      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: null });
 
-      elapse(3.5);
-      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: 1 });
-
-      elapse(2.5);
+      elapse(2);
       expect(stateWithCountIn()).toEqual({ seconds: 5, isPlaying: true, countIn: null });
     });
 
-    it('quitar el trozo no corta la cuenta ya empezada, y después la canción sigue más allá', () => {
+    it('quitar el trozo en una vuelta posterior no corta nada, y la canción sigue más allá', () => {
       toLoopEnd();
-      elapse(0.5);
-      player.clearLoop();
-      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: 3 });
-
-      elapse(1.5);
-      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: null });
-
-      elapse(7);
-      expect(stateWithCountIn()).toEqual({ seconds: 11, isPlaying: true, countIn: null });
-    });
-
-    it('desactivar la cuenta no corta la ya empezada, pero la vuelta siguiente no cuenta', () => {
-      toLoopEnd();
-      elapse(0.5);
-      player.setCountInEnabled(false);
-      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: 3 });
-
-      elapse(1.5 + 6);
-      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: null });
-
       elapse(1);
-      expect(stateWithCountIn()).toEqual({ seconds: 5, isPlaying: true, countIn: null });
+      player.clearLoop();
+      elapse(6);
+      expect(stateWithCountIn()).toEqual({ seconds: 11, isPlaying: true, countIn: null });
     });
   });
 
@@ -729,7 +712,7 @@ describe('Cuenta atrás', () => {
       expect(stateWithCountIn()).toEqual({ seconds: 1, isPlaying: true, countIn: null });
     });
 
-    it('marcar un trozo con la canción fuera no cuenta hasta la primera vuelta', () => {
+    it('marcar un trozo con la canción fuera no cuenta, tampoco al dar la vuelta', () => {
       player.setLoop(4, 10);
       expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: null });
 
@@ -737,7 +720,7 @@ describe('Cuenta atrás', () => {
       expect(stateWithCountIn()).toEqual({ seconds: 9, isPlaying: true, countIn: null });
 
       elapse(1);
-      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: 4 });
+      expect(stateWithCountIn()).toEqual({ seconds: 4, isPlaying: true, countIn: null });
     });
 
     it('activar la cuenta no para la canción', () => {

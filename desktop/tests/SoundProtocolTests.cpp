@@ -108,7 +108,7 @@ const char* const validSong = R"({"type":"loadSong","duration":24.5,
 
 const char* const validTransport = R"({"type":"setTransport","startsAt":1234.5,"playing":true,"seconds":8.25,
     "countIn":{"beats":2.5,"secondsPerBeat":0.5,"total":4},
-    "loop":{"from":4,"to":10,"countIn":{"beats":3,"secondsPerBeat":0.25,"total":3}},"speed":0.75})";
+    "loop":{"from":4,"to":10},"speed":0.75})";
 
 SoundState exampleState()
 {
@@ -266,7 +266,7 @@ public:
                                                  return same (c.startsAt, 1234.5) && c.playing && same (c.seconds, 8.25)
                                                      && isCountIn (c.countIn, 2.5, 0.5, 4.0) && c.loop.has_value()
                                                      && same (c.loop->from, 4.0) && same (c.loop->to, 10.0)
-                                                     && isCountIn (c.loop->countIn, 3.0, 0.25, 3.0) && same (c.speed, 0.75);
+                                                     && same (c.speed, 0.75);
                                              });
                 expectCommand<SetTransport> (commands[13], [] (const auto& c)
                                              {
@@ -378,11 +378,9 @@ public:
             expectEveryFieldNeeded (validTransport, {});
             expectEveryFieldNeeded (validTransport, { "countIn" });
             expectEveryFieldNeeded (validTransport, { "loop" });
-            expectEveryFieldNeeded (validTransport, { "loop", "countIn" });
 
             // Sin trozo, loop es null; la cuenta va siempre.
             expectIgnoredWith (validTransport, { "countIn" }, juce::var());
-            expectIgnoredWith (validTransport, { "loop", "countIn" }, juce::var());
             expectIgnoredWith (validTransport, { "playing" }, 1);
         }
 
@@ -420,7 +418,6 @@ public:
 
             expectIgnoredWith (validTransport, { "startsAt" }, infinity);
             expectIgnoredWith (validTransport, { "countIn", "secondsPerBeat" }, 0.0);
-            expectIgnoredWith (validTransport, { "loop", "countIn", "secondsPerBeat" }, 0.0);
 
             // El trozo empieza en 4.
             expectIgnoredWith (validTransport, { "loop", "to" }, 4.0);

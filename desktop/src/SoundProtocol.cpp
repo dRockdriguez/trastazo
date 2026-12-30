@@ -187,11 +187,10 @@ std::optional<Loop> readLoop (const juce::var& value)
 {
     const auto from = readMeasure (value["from"]);
     const auto to = readMeasure (value["to"]);
-    const auto countIn = readCountIn (value["countIn"]);
-    if (! (from.has_value() && to.has_value() && countIn.has_value()) || *to <= *from)
+    if (! (from.has_value() && to.has_value()) || *to <= *from)
         return std::nullopt;
 
-    return Loop { *from, *to, *countIn };
+    return Loop { *from, *to };
 }
 
 std::optional<SoundCommand> readLoadSong (const juce::var& message)
