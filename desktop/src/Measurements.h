@@ -6,7 +6,7 @@
 
 namespace trastazo
 {
-/** Imágenes de la página y cortes de audio con la guitarra encendida, desde la última puesta a cero. */
+/** Imágenes de la página, cortes de audio con la guitarra encendida y sonido que ha perdido el vídeo, desde la última puesta a cero. */
 class Measurements
 {
 public:

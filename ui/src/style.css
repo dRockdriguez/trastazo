@@ -210,7 +210,8 @@ input[type='checkbox'] {
 }
 
 /* Las tres listas empiezan a la misma altura, detrás de "Entrada", "Salida" y "Plugin". */
-.sound select {
+.sound select,
+.recording select {
   min-width: 0;
   min-height: 44px;
   padding: 0.5rem;
@@ -410,6 +411,34 @@ input[type='checkbox'] {
   inset: 0;
 }
 
+/* El ancho y el margen son los mismos que en el vídeo. En el margen, el porcentaje es siempre del ancho. */
+.camera-frame {
+  position: absolute;
+  left: calc(var(--x) * 100%);
+  top: calc(var(--y) * 100%);
+  width: 24%;
+  margin: calc(2% * (1 - 2 * var(--y))) 0 0 calc(2% * (1 - 2 * var(--x)));
+  background: #07111b;
+  cursor: grab;
+  touch-action: none;
+  translate: calc(var(--x) * -100%) calc(var(--y) * -100%);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.camera-frame:active {
+  cursor: grabbing;
+}
+
+.camera-frame:focus-visible {
+  outline: 3px solid #fff;
+}
+
+.camera-frame video {
+  display: block;
+  width: 100%;
+}
+
 .view-notice {
   position: absolute;
   inset: auto 0 0;
@@ -420,11 +449,91 @@ input[type='checkbox'] {
 }
 
 /* Debajo de la autopista, para no taparla. */
-.missing-sounds {
+.missing-sounds,
+.recording-notice {
   padding: 0.5rem 1rem 0;
   font-size: 0.875rem;
   text-align: center;
   opacity: 0.8;
+}
+
+/* Siempre a la vista, aunque la partitura tenga muchas pistas. */
+.preparation .recording-notice {
+  position: sticky;
+  z-index: 1;
+  top: 1rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid #ffc94d;
+  border-radius: 0.5rem;
+  background: #0f1b26;
+  text-align: left;
+  opacity: 1;
+}
+
+/* Encima de cualquiera de las dos pantallas. */
+.closing-notice {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  padding: 0.75rem 1rem;
+  border: 2px solid #a9bccb;
+  border-radius: 0.5rem;
+  background: #0f1b26;
+  transform: translateX(-50%);
+}
+
+/* El vídeo por decidir. Su tamaño no depende del vídeo, para que nada se mueva al volver a cargarlo. */
+.recorded-video {
+  box-sizing: border-box;
+  width: min(80rem, 100vw - 4rem);
+  max-width: none;
+  height: min(52rem, 100dvh - 4rem);
+  max-height: none;
+  padding: 1rem;
+  border: 1px solid #2b3d4d;
+  border-radius: 0.75rem;
+  background: #0f1b26;
+  color: inherit;
+}
+
+.recorded-video[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* Solo recibe el foco mientras se espera la respuesta: no hay nada que pulsar. */
+.recorded-video:focus {
+  outline: none;
+}
+
+.recorded-video::backdrop {
+  background: rgb(7 17 27 / 80%);
+}
+
+.recorded-video h2 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+.recorded-video video {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  background: #07111b;
+}
+
+.recorded-video footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.recorded-video footer p {
+  flex: 1;
+  padding-left: 0.75rem;
+  border-left: 4px solid #ffc94d;
 }
 
 .count-in {
@@ -463,8 +572,15 @@ input[type='checkbox'] {
   visibility: hidden;
 }
 
-/* El botón y su volumen, siempre juntos. */
-.metronome {
+/* Hay cámaras con nombres muy largos. */
+.recording select {
+  max-width: 12rem;
+}
+
+/* El botón y su volumen o su cámara, siempre juntos. */
+.metronome,
+.recording,
+.recording label:not([hidden]) {
   display: flex;
   align-items: center;
   gap: 0.5rem;

@@ -1,0 +1,15 @@
+{
+  "name": "prototipo-grabar-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/grabar.js --bundle --minify --format=iife --external:node:* --outfile=dist/grabar.js"
+  },
+  "dependencies": {
+    "@mediabunny/aac-encoder": "1.66.8",
+    "mediabunny": "1.66.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

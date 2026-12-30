@@ -68,6 +68,8 @@ export interface DrumsView {
 }
 
 export interface Highway {
+  /** Donde se pinta. Su dibujo solo se puede copiar justo después de `draw`. */
+  canvas: HTMLCanvasElement;
   draw(view: View): void;
   destroy(): void;
 }
@@ -396,7 +398,7 @@ export function createHighway(container: HTMLElement): Highway {
     canvas.remove();
   }
 
-  return { draw, destroy };
+  return { canvas, draw, destroy };
 }
 
 /** Guarda un material por opacidad. Los de un mismo dibujo comparten la textura. */

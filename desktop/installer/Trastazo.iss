@@ -43,8 +43,9 @@ Name: "{autoprograms}\Trastazo"; Filename: "{app}\Trastazo.exe"
 Filename: "{app}\Trastazo.exe"; Description: "{cm:LaunchProgram,Trastazo}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; Solo los datos de la ventana web. Los ajustes se conservan, como en Mac.
+; Solo los datos de la ventana web y el vídeo sin guardar. Los ajustes se conservan, como en Mac.
 Type: filesandordirs; Name: "{localappdata}\trastazo\WebView2"
+Type: filesandordirs; Name: "{localappdata}\trastazo\video"
 Type: dirifempty; Name: "{localappdata}\trastazo"
 
 [Code]

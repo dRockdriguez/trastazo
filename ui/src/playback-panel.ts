@@ -7,8 +7,11 @@ import { createTimeline, type Timeline } from './timeline';
 import { createLegend } from './legend';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
+import type { Recording } from './recording';
 import type { SoundBridge, SoundCommand } from './sound-bridge';
 import { HAND_SECONDS, visibleSeconds } from './spacing';
+import type { VideoBridge } from './video-bridge';
+import type { VideoEncoding } from './video-encoder';
 
 /** Lo que la pantalla necesita del navegador. Los tests ponen el suyo. */
 export interface Environment {
@@ -23,6 +26,17 @@ export interface Environment {
   createHighway(container: HTMLElement): Highway;
   /** null en el navegador, donde no está la app de escritorio. */
   sound: SoundBridge | null;
+  /** null en el navegador. */
+  video: VideoEnvironment | null;
+}
+
+/** Lo que hace falta para grabar vídeo. */
+export interface VideoEnvironment {
+  bridge: VideoBridge;
+  mediaDevices: MediaDevices;
+  canRecord(): boolean;
+  /** Carga el codificador. Falla si el sistema no puede crear el vídeo. */
+  prepare(): Promise<VideoEncoding>;
 }
 
 /** La autopista y sus controles. Hay uno para toda la vida de la página. */
@@ -50,13 +64,14 @@ type ViewAt = (seconds: number) => View;
 /**
  * `tracksPanel` se ve encima de la autopista, enfrente de la leyenda.
  * `noteSpacing` dice cuánto se separan las notas y va detrás de la velocidad.
- * `metronome` va con los demás controles, y es null en el navegador, sin la app de escritorio.
+ * `metronome` y `recording` van con los demás controles, y son null en el navegador, sin la app de escritorio.
  */
 export function createPlaybackPanel(
   environment: Environment,
   tracksPanel: HTMLElement,
   noteSpacing: PercentageSlider,
   metronome: HTMLElement | null,
+  recording: Recording | null,
 ): PlaybackPanel {
   const minimap = createMinimap({ seek: seekToBar, setLoop });
   const highwayArea = document.createElement('div');
@@ -78,7 +93,15 @@ export function createPlaybackPanel(
   missingSoundsNotice.hidden = true;
 
   const legend = createLegend();
-  view.append(highwayArea, notice, countInElement, tracksPanel, legend.element);
+  // El recuadro de la cámara, por encima de los paneles, para poder cogerlo siempre con el ratón.
+  view.append(
+    highwayArea,
+    notice,
+    countInElement,
+    tracksPanel,
+    legend.element,
+    ...(recording ? [recording.cameraFrame] : []),
+  );
 
   const playButton = createButton('Reproducir');
   const restartButton = createButton('Volver al principio');
@@ -104,6 +127,7 @@ export function createPlaybackPanel(
     orderButton,
     countInButton,
     ...(metronome ? [metronome] : []),
+    ...(recording ? [recording.controls] : []),
     speed.element,
     noteSpacing.element,
     bar,
@@ -113,7 +137,7 @@ export function createPlaybackPanel(
   const element = document.createElement('section');
   element.className = 'playback';
   element.setAttribute('aria-label', 'Reproducción');
-  element.append(minimap.element, view, missingSoundsNotice, controls);
+  element.append(minimap.element, view, missingSoundsNotice, ...(recording ? [recording.notice] : []), controls);
 
   let lowOnTop = false;
   /** Cuánto se separan las notas en la autopista: 1 es el 100 %. */
@@ -126,9 +150,14 @@ export function createPlaybackPanel(
   playButton.addEventListener('click', () => {
     if (!song) return;
     const { player } = song;
-    if (player.isPlaying()) player.pause();
-    else player.play();
+    if (player.isPlaying()) {
+      pause();
+      return;
+    }
+    player.play();
+    if (highway) recording?.start(highway.canvas, player.songEnd);
   });
+  recording?.onFinishRequested(pause);
   restartButton.addEventListener('click', () => song?.player.restart());
   clearLoopButton.addEventListener('click', () => {
     song?.player.clearLoop();
@@ -148,8 +177,16 @@ export function createPlaybackPanel(
     setHidden(countInElement, countIn === null);
     if (!viewAt) return;
     minimap.advance(seconds, barText);
-    highway?.draw(viewAt(seconds));
+    if (!highway) return;
+    highway.draw(viewAt(seconds));
+    recording?.addImage(highway.canvas);
   });
+
+  function pause(): void {
+    if (!song) return;
+    song.player.pause();
+    recording?.stop(song.player.songEnd() ?? environment.now());
+  }
 
   function seekToBar(index: number): void {
     if (!song) return;
@@ -262,8 +299,9 @@ export function createPlaybackPanel(
       showMissingSounds(highway ? track.missingSounds : []);
       legend.show(track.kind === 'drums' ? 'drums' : 'strings');
       legend.element.hidden = highway === null;
+      recording?.enterGame(highway !== null);
     },
-    pause: () => song?.player.pause(),
+    pause,
     isSongMoving: () => song !== null && song.player.isPlaying() && song.player.countIn() === null,
   };
 }

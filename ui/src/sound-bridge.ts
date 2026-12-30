@@ -139,7 +139,7 @@ export interface SoundBridge {
 }
 
 /** Lo que JUCE pone en la ventana. */
-interface JuceWindow extends Window {
+export interface JuceWindow extends Window {
   __JUCE__?: {
     backend: {
       addEventListener(name: string, listener: (data: unknown) => void): void;

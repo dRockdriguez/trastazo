@@ -31,6 +31,7 @@ void Measurements::reset()
     if (firstXRun.has_value())
         startCountingCuts();
     engine.resetLateBlocks();
+    engine.outputTap().resetLostBlocks();
 }
 
 int Measurements::xRuns() const
@@ -49,6 +50,8 @@ juce::String Measurements::toText (const juce::String& input, const juce::String
     lines.add (juce::String::fromUTF8 ("Autopista: ") + juce::String (framesPerSecond, 1)
                + juce::String::fromUTF8 (" imágenes/s, ") + juce::String (slowFrames) + " lentas");
     lines.add ("Audio:     " + juce::String (xRuns() + engine.lateBlocks()) + " cortes");
+    if (const auto lost = engine.outputTap().lostBlocks(); lost > 0)
+        lines.add (juce::String::fromUTF8 ("Vídeo:     ") + juce::String (lost) + " bloques de sonido perdidos");
     lines.add ("Interfaz:  " + orNone (input) + " -> " + orNone (output));
     lines.add ("Plugin:    " + orNone (plugin));
     return lines.joinIntoString ("\n");

@@ -3,6 +3,8 @@
 #include "PageServer.h"
 #include "Platform.h"
 
+#include <variant>
+
 namespace trastazo
 {
 namespace
@@ -43,8 +45,9 @@ juce::var levelMessage (float peak)
 }
 }
 
-Bridge::Bridge (SoundController& controllerToUse)
-    : controller (controllerToUse),
+Bridge::Bridge (SoundController& soundToUse, VideoController& videoToUse)
+    : sound (soundToUse),
+      video (videoToUse),
       page (systemOptions()
                 .withKeepPageLoadedWhenBrowserIsHidden()
                 .withNativeIntegrationEnabled()
@@ -52,12 +55,22 @@ Bridge::Bridge (SoundController& controllerToUse)
                 .withEventListener ("soundCommand", [this] (const juce::var& message)
                 {
                     if (const auto command = parseCommand (message))
-                        controller.handle (*command);
+                        sound.handle (*command);
+                })
+                .withEventListener ("videoCommand", [this] (const juce::var& message)
+                {
+                    if (const auto command = parseVideoCommand (message))
+                        video.handle (*command);
                 }))
 {
-    controller.onState = [this] (const SoundState& state) { page.emitEventIfBrowserIsVisible ("soundState", toVar (state)); };
-    controller.onInputLevel = [this] (float peak) { page.emitEventIfBrowserIsVisible ("inputLevel", levelMessage (peak)); };
-    controller.onAudioClock = [this] (const AudioClockState& clock) { page.emitEventIfBrowserIsVisible ("audioClock", toVar (clock)); };
+    // A pesar del nombre, solo deja de mandar si se oculta este componente: con la ventana minimizada o tapada, llega.
+    sound.onState = [this] (const SoundState& state) { page.emitEventIfBrowserIsVisible ("soundState", toVar (state)); };
+    sound.onInputLevel = [this] (float peak) { page.emitEventIfBrowserIsVisible ("inputLevel", levelMessage (peak)); };
+    sound.onAudioClock = [this] (const AudioClockState& clock) { page.emitEventIfBrowserIsVisible ("audioClock", toVar (clock)); };
+    video.onEvent = [this] (const VideoEvent& event)
+    {
+        page.emitEventIfBrowserIsVisible ("videoEvent", std::visit ([] (const auto& known) { return toVar (known); }, event));
+    };
 
     addAndMakeVisible (page);
     page.goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
@@ -67,23 +80,26 @@ Bridge::Bridge (SoundController& controllerToUse)
 Bridge::~Bridge()
 {
     stopTimer();
-    controller.onState = nullptr;
-    controller.onInputLevel = nullptr;
-    controller.onAudioClock = nullptr;
+    sound.onState = nullptr;
+    sound.onInputLevel = nullptr;
+    sound.onAudioClock = nullptr;
+    video.onEvent = nullptr;
 }
 
 void Bridge::resized() { page.setBounds (getLocalBounds()); }
 
-void Bridge::parentHierarchyChanged() { frameRateChecked = false; }
+void Bridge::parentHierarchyChanged() { viewPrepared = false; }
 
 void Bridge::timerCallback()
 {
     // La vista de la página no existe hasta que la ventana está en la pantalla.
-    if (! frameRateChecked && isShowing())
+    if (! viewPrepared && isShowing())
     {
-        frameRateChecked = true;
+        viewPrepared = true;
         platform::removeFrameRateLimit (page);
+        platform::allowCamera (page);
     }
-    controller.tick();
+    sound.tick();
+    video.tick();
 }
 }

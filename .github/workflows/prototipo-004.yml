@@ -1,0 +1,113 @@
+name: Prototipo 004
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - prototipos/004-grabar-video/**
+      - .github/workflows/prototipo-004.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prototipo-004-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  grabar-video:
+    name: Grabar vídeo (${{ matrix.sistema }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Los Mac con Apple Silicon de GitHub no tienen máquinas libres; la app sale universal igualmente.
+          - { sistema: mac, runner: macos-15-intel, opciones: '-DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"' }
+          - { sistema: windows, runner: windows-2025, opciones: '-A x64' }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Compilar la interfaz
+        working-directory: ui
+        run: npm ci && npx vite build && cd ../prototipos/004-grabar-video && npm ci && npm run build
+      - name: Compilar la prueba
+        run: |
+          cmake -S prototipos/004-grabar-video -B build ${{ matrix.opciones }}
+          cmake --build build --config Release --parallel
+      - name: Preparar la app
+        run: |
+          cd build/PruebaVideo_artefacts/Release
+          if [ "$RUNNER_OS" = macOS ]; then
+            app="Trastazo Prueba Video.app"
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+            plutil -extract NSCameraUsageDescription raw "$app/Contents/Info.plist"
+            ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Trastazo-Prueba-Video-${{ matrix.sistema }}.zip"
+          else
+            7z a "$RUNNER_TEMP/Trastazo-Prueba-Video-windows.zip" "Trastazo Prueba Video.exe"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Trastazo-Prueba-Video-${{ matrix.sistema }}
+          path: ${{ runner.temp }}/Trastazo-Prueba-Video-${{ matrix.sistema }}.zip
+      # Las medidas de estas máquinas no cuentan: solo se mira que grabe y que el archivo se abra.
+      - name: Grabar unos segundos
+        timeout-minutes: 5
+        run: |
+          mkdir salida && cd salida
+          app="../build/PruebaVideo_artefacts/Release/Trastazo Prueba Video"
+          if [ "$RUNNER_OS" = macOS ]; then app="$app.app/Contents/MacOS/Trastazo Prueba Video"; else app="$app.exe"; fi
+          "$app" --automatica & prueba=$!
+          if [ "$RUNNER_OS" = macOS ]; then
+            sleep 25
+            screencapture -x -t jpg pantalla.jpg || true
+            sips -Z 900 -s formatOptions 40 pantalla.jpg >/dev/null || true
+            echo "IMAGEN 0 $(base64 -i pantalla.jpg | tr -d '\n')"
+          fi
+          wait $prueba || codigo=$?
+          cat resultado.txt
+          ls -l prueba-video || true
+          exit "${codigo:-0}"
+      # Tras ver el vídeo servido por la app, la ventana web no puede haberse quedado una copia.
+      - name: Buscar copias del vídeo
+        if: ${{ !cancelled() }}
+        run: |
+          ls -l salida/prueba-video/video.mp4
+          if [ "$RUNNER_OS" = macOS ]; then
+            carpetas=("$HOME/Library" "$TMPDIR")
+          else
+            carpetas=("$(cygpath "$LOCALAPPDATA")/trastazo-prueba-video" "$(cygpath "$TEMP")")
+          fi
+          for carpeta in "${carpetas[@]}"; do
+            [ -d "$carpeta" ] && echo "COPIAS en $carpeta: $(find "$carpeta" -type f -size +400k -newer salida/prueba-video -exec ls -l {} + 2>/dev/null | head -20)"
+          done
+      - name: Mirar el vídeo
+        if: ${{ !cancelled() }}
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/ff" ffmpeg-static >/dev/null
+          ffmpeg="$(cd "$RUNNER_TEMP/ff" && node -p "require('ffmpeg-static')")"
+          cd salida
+          "$ffmpeg" -hide_banner -i prueba-video/video.mp4 -vf mpdecimate -f null - 2>&1 | grep -E "Duration|Stream|frame=" | tail -5
+          for segundo in 1 5 15; do
+            "$ffmpeg" -v error -ss "$segundo" -i prueba-video/video.mp4 -frames:v 1 -vf scale=640:-2 -q:v 8 "imagen-$segundo.jpg" || continue
+            [ -f "imagen-$segundo.jpg" ] || continue
+            echo "IMAGEN $segundo $(node -p "require('fs').readFileSync('imagen-$segundo.jpg').toString('base64')")"
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: Muestra-${{ matrix.sistema }}
+          path: salida
+          if-no-files-found: ignore
+          retention-days: 3

@@ -1,16 +1,17 @@
 #pragma once
 
 #include "SoundController.h"
+#include "VideoController.h"
 
 #include <juce_gui_extra/juce_gui_extra.h>
 
 namespace trastazo
 {
-/** La página, dentro de la ventana. Pasa los mensajes entre ella y SoundController. */
+/** La página, dentro de la ventana. Pasa los mensajes entre ella y los dos controladores. */
 class Bridge final : public juce::Component, private juce::Timer
 {
 public:
-    explicit Bridge (SoundController&);
+    Bridge (SoundController&, VideoController&);
     ~Bridge() override;
 
     void resized() override;
@@ -19,9 +20,10 @@ public:
 private:
     void timerCallback() override;
 
-    SoundController& controller;
+    SoundController& sound;
+    VideoController& video;
     juce::WebBrowserComponent page;
-    bool frameRateChecked = false;
+    bool viewPrepared = false;
 
     JUCE_DECLARE_NON_COPYABLE (Bridge)
 };

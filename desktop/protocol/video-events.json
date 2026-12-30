@@ -1,0 +1,12 @@
+[
+  { "type": "sound", "seconds": 1234.5, "sampleRate": 48000, "data": "AAAAAAAAAD8AAAC/AACAPw==" },
+  { "type": "written", "id": 3, "position": 5000000000 },
+  { "type": "failed", "id": 3, "reason": "diskFull" },
+  { "type": "failed", "id": 3, "reason": "writeFailed" },
+  { "type": "ready", "id": 3, "url": "http://127.0.0.1:49152/0123456789abcdef0123456789abcdef" },
+  { "type": "saved", "id": 3 },
+  { "type": "saveCancelled", "id": 3 },
+  { "type": "saveFailed", "id": 3 },
+  { "type": "discarded", "id": 3 },
+  { "type": "finishRequested" }
+]
