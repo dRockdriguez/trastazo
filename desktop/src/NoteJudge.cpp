@@ -43,9 +43,10 @@ void NoteJudge::song (double time, double from, double to, double speed)
 {
     const auto follows = songEnd.has_value() && std::abs (from - *songEnd) <= slack;
     const auto lower = follows ? from : from - edgeMargin;
-    // Vuelta atrás: lo que estaba pendiente desde aquí se va a tocar otra vez.
+    // Vuelta atrás: lo ya recorrido se decide igual. Una nota justo en el final del trozo es del
+    // compás siguiente y no ha llegado a sonar.
     if (songEnd.has_value() && from < *songEnd - slack)
-        std::erase_if (pending, [lower] (const Pending& note) { return note.start >= lower; });
+        std::erase_if (pending, [end = *songEnd] (const Pending& note) { return note.start >= end - edgeMargin; });
     songEnd = to;
 
     const auto first = std::lower_bound (byStart.begin(), byStart.end(), lower, [this] (int index, double value)

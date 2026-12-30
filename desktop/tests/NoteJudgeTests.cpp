@@ -35,6 +35,7 @@ struct Decision
     bool hit = false;
     double at = 0.0; // hora de la última muestra entregada al decidir
     int times = 0;
+    juce::String sequence; // "✓" o "✗" por cada vez que se decidió
 };
 
 /** Toca la señal y la canción bloque a bloque, como el motor. */
@@ -49,6 +50,8 @@ struct Run
     std::vector<std::pair<double, float>> scrapes; // segundo y nivel
     // Segundo de la canción al cabo de `elapsed` de darle a reproducir. Sin valor, en pausa.
     std::function<std::optional<double> (double elapsed)> position;
+    double loopEnd = 0.0;  // si no es 0, el trozo de 0 a `loopEnd` se repite, a velocidad 1
+    double pauseAt = 100.0; // cuando se pausa el trozo, desde que empezó a sonar
 
     std::vector<float> signal() const
     {
@@ -79,7 +82,19 @@ struct Run
             };
             // Como `Transport`, el primer trozo empieza justo donde empieza la canción.
             const auto starts = std::max (time, songStart);
-            if (end > songStart)
+            if (loopEnd > 0.0)
+            {
+                // Como `Transport`, el bloque que cruza el final se parte en dos trozos.
+                const auto last = std::min (end - songStart, pauseAt);
+                for (auto elapsed = starts - songStart; elapsed < last;)
+                {
+                    const auto lap = std::floor (elapsed / loopEnd);
+                    const auto next = std::min (last, (lap + 1.0) * loopEnd);
+                    judge.song (songStart + elapsed, elapsed - lap * loopEnd, next - lap * loopEnd, 1.0);
+                    elapsed = next;
+                }
+            }
+            else if (end > songStart)
                 if (const auto from = at (starts - songStart), to = at (end - songStart); from && to && *to > *from)
                     judge.song (starts, *from, *to, speed);
             judge.audio (time, rate, signal.data() + first, block);
@@ -88,7 +103,8 @@ struct Run
             for (const auto& verdict : verdicts)
             {
                 auto& decision = decisions[verdict.index];
-                decision = { verdict.hit, end, decision.times + 1 };
+                decision = { verdict.hit, end, decision.times + 1,
+                             decision.sequence + utf8 (verdict.hit ? "✓" : "✗") };
             }
         }
         return decisions;
@@ -113,6 +129,19 @@ public:
                       : found->second.hit ? utf8 ("✓") : utf8 ("✗");
         }
         return result;
+    }
+
+    /** Por cada nota, en orden, todo lo que se decidió de ella: "✗✓" o "-". */
+    void expectSequences (const Run& run, const char* expected, const char* what)
+    {
+        const auto decisions = run.play();
+        juce::StringArray result;
+        for (int i = 0; i < static_cast<int> (run.notes.size()); ++i)
+        {
+            const auto found = decisions.find (i);
+            result.add (found == decisions.end() ? juce::String ("-") : found->second.sequence);
+        }
+        expectEquals (result.joinIntoString (" "), utf8 (expected), utf8 (what));
     }
 
     void expectMarks (const Run& run, const char* expected, const char* what)
@@ -206,8 +235,14 @@ public:
             return run;
         };
 
-        beginTest (utf8 ("Saltar atrás o dar la vuelta al trozo descarta las pendientes desde ese punto"));
-        expectMarks (jumping (1.05, 0.5), "✓", "solo cuenta la segunda vuelta");
+        beginTest (utf8 ("Saltar adelante y atrás: al saltar atrás, la nota ya alcanzada se decide y la repetida se suma"));
+        {
+            // La segunda vez suena en el segundo 1,55: se salta en 1,05 a 0,5.
+            expectSequences (jumping (1.05, 0.5), "✗✓", "solo se toca la segunda vez");
+            auto run = jumping (1.05, 0.5);
+            run.plucks.push_back ({ 1.0, 45 });
+            expectSequences (run, "✓✓", "se tocan las dos");
+        }
 
         beginTest (utf8 ("Saltar atrás deja las pendientes de antes de ese punto"));
         {
@@ -215,6 +250,42 @@ public:
             run.plucks = { { 1.0, 45 } };
             expectMarks (run, "✓", "salta a 1,02");
         }
+
+        // Un trozo de 1 s que se pausa en la segunda vuelta, con solo su primera nota alcanzada.
+        const auto looping = [] (std::vector<ExpectedNote> notes, std::vector<Pluck> plucks)
+        {
+            Run run { std::move (notes), std::move (plucks) };
+            run.loopEnd = 1.0;
+            run.pauseAt = 1.5;
+            return run;
+        };
+
+        beginTest (utf8 ("Nota pegada al final del trozo: a 0,05 s del final cuenta aunque haya vuelto a empezar"));
+        {
+            const std::vector<ExpectedNote> notes { { 0.05, { 45 } }, { 0.95, { 45 } } };
+            expectSequences (looping (notes, { { 0.95, 45 } }), "✗✗ ✓", "se acierta la del final");
+            expectSequences (looping (notes, {}), "✗✗ ✗", "se falla la del final");
+        }
+
+        beginTest (utf8 ("Nota pegada al final del trozo: la primera de la vuelta siguiente no comparte ataque"));
+        {
+            const std::vector<ExpectedNote> notes { { 0.05, { 45 } }, { 0.95, { 45 } } };
+            expectSequences (looping (notes, { { 0.95, 45 } }), "✗✗ ✓", "un solo ataque");
+            expectSequences (looping (notes, { { 0.95, 45, 0.25f, 1.03 }, { 1.05, 45 } }), "✗✓ ✓", "un ataque para cada una");
+        }
+
+        beginTest (utf8 ("Nota pegada al final del trozo: también un acorde"));
+        {
+            const std::vector<ExpectedNote> notes { { 0.95, { 43, 47, 50, 53 } } };
+            std::vector<Pluck> chordPlucks;
+            for (const auto key : notes[0].keys)
+                chordPlucks.push_back ({ 0.95, key, 0.1f });
+            expectSequences (looping (notes, chordPlucks), "✓", "se acierta");
+            expectSequences (looping (notes, {}), "✗", "se falla");
+        }
+
+        beginTest (utf8 ("Nota justo en el final del trozo: es del compás siguiente y no cuenta"));
+        expectSequences (looping ({ { 0.9998, { 45 } }, { 1.0, { 45 } } }, { { 1.0, 45 } }), "- -", "en el final");
 
         beginTest (utf8 ("Ataque temprano, antes de que empiece la canción tras la cuenta atrás"));
         expectMarks ({ { { 0.0, { 45 } } }, { { -0.06, 45 } } }, "✓", "60 ms antes");
