@@ -1,6 +1,9 @@
 #include "VideoController.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <iterator>
 #include <utility>
 #include <variant>
 
@@ -10,13 +13,27 @@ namespace
 {
 constexpr double recentSeconds = 0.5;
 constexpr double defaultSampleRate = 48000.0;
+constexpr double longestSoundSeconds = 0.1;
+constexpr double finishTimeoutSeconds = 10.0;
 
 /** La del aparato, si es de las habituales en un vídeo. */
-double videoSampleRate (const std::deque<VideoSound>& recentSound)
+double videoSampleRate (const std::vector<VideoSound>& recentSound)
 {
     if (! recentSound.empty() && juce::exactlyEqual (recentSound.back().sampleRate, 44100.0))
         return 44100.0;
     return defaultSampleRate;
+}
+
+double secondsOf (const VideoSound& sound)
+{
+    return static_cast<double> (sound.samples.size() / 2) / sound.sampleRate;
+}
+
+/** Si `next` sigue a `sound` sin huecos y caben en un solo aviso. Los dos van a la misma frecuencia. */
+bool canJoin (const VideoSound& sound, const VideoSound& next)
+{
+    const auto gap = next.seconds - (sound.seconds + secondsOf (sound));
+    return std::abs (gap) * sound.sampleRate < 0.5 && secondsOf (sound) + secondsOf (next) <= longestSoundSeconds;
 }
 }
 
@@ -31,6 +48,27 @@ void VideoController::tick()
 {
     collectSound();
     finishMoving();
+    giveUpFinishing();
+}
+
+void VideoController::requestClose()
+{
+    if (closing != Closing::none)
+        return;
+
+    if (isSaving())
+    {
+        closing = Closing::saving;
+        return;
+    }
+    if (! video.has_value())
+    {
+        dependencies.quit();
+        return;
+    }
+
+    closing = Closing::asking;
+    dependencies.askBeforeClosing ([this] (CloseChoice choice) { closeWith (choice); });
 }
 
 void VideoController::apply (const ResetVideo&)
@@ -64,8 +102,7 @@ void VideoController::apply (const StartVideo& command)
     collectSound();
     video.emplace (Video { command.id, SoundConverter (command.from, videoSampleRate (recentSound)) });
     updateCopying();
-    for (auto& sound : std::exchange (recentSound, {}))
-        sendSound (std::move (sound));
+    sendSound (std::exchange (recentSound, {}));
 }
 
 void VideoController::apply (const WriteVideo& command)
@@ -75,10 +112,16 @@ void VideoController::apply (const WriteVideo& command)
         return;
 
     const auto outcome = dependencies.file.write (command.position, command.data);
-    if (outcome.failure.has_value() && ! std::exchange (current->hasFailed, true))
+    if (outcome.failure.has_value() && ! current->failure.has_value())
+    {
+        current->failure = outcome.failure;
         send (VideoFailed { command.id, *outcome.failure });
+    }
     if (outcome.stored)
+    {
+        current->hasContent = true;
         send (VideoWritten { command.id, command.position });
+    }
 }
 
 void VideoController::apply (const FinishVideo& command)
@@ -89,15 +132,21 @@ void VideoController::apply (const FinishVideo& command)
 
     current->isRecording = false;
     updateCopying();
-    if (const auto url = dependencies.server.serve (dependencies.file.file()))
+    if (const auto url = current->hasContent ? dependencies.server.serve (dependencies.file.file()) : std::nullopt)
     {
         send (VideoReady { command.id, *url });
+        if (closing == Closing::finishing)
+        {
+            closing = Closing::saving;
+            chooseDestination();
+        }
         return;
     }
 
+    const auto reason = current->failure.value_or (VideoFailure::writeFailed);
     closeVideo();
     dependencies.file.discard();
-    send (VideoFailed { command.id, VideoFailure::writeFailed });
+    send (VideoFailed { command.id, reason });
 }
 
 void VideoController::apply (const SaveVideo& command)
@@ -106,18 +155,7 @@ void VideoController::apply (const SaveVideo& command)
     if (current == nullptr || current->isRecording || dialog != nullptr)
         return;
 
-    dialog = std::make_shared<bool> (true);
-    dependencies.chooseDestination ([this, id = command.id, asked = std::weak_ptr<bool> (dialog)] (std::optional<juce::File> destination)
-    {
-        if (asked.expired())
-            return;
-
-        dialog.reset();
-        if (destination.has_value())
-            moveTo (*destination);
-        else
-            send (VideoSaveCancelled { id });
-    });
+    chooseDestination();
 }
 
 void VideoController::apply (const DiscardVideo& command)
@@ -139,8 +177,31 @@ void VideoController::closeVideo()
 {
     video.reset();
     dialog.reset();
+    // Ya no hay nada que esperar para cerrar la app, salvo la respuesta a la pregunta o que acabe de moverse.
+    if (closing != Closing::asking && ! moving.valid())
+        closing = Closing::none;
     dependencies.server.stop();
     updateCopying();
+}
+
+void VideoController::chooseDestination()
+{
+    dialog = std::make_shared<bool> (true);
+    dependencies.chooseDestination ([this, id = video->id, asked = std::weak_ptr<bool> (dialog)] (std::optional<juce::File> destination)
+    {
+        if (asked.expired())
+            return;
+
+        dialog.reset();
+        if (destination.has_value())
+            moveTo (*destination);
+        else
+        {
+            if (closing == Closing::saving)
+                closing = Closing::none;
+            send (VideoSaveCancelled { id });
+        }
+    });
 }
 
 void VideoController::moveTo (const juce::File& destination)
@@ -159,16 +220,17 @@ void VideoController::finishMoving()
         return;
 
     const auto moved = moving.get();
+    const auto shouldQuit = closing == Closing::saving && (moved || ! video.has_value());
+    if (closing == Closing::saving)
+        closing = Closing::none;
+
     if (! video.has_value())
     {
         // La página se recargó mientras tanto: ya no hay a quién avisar.
         if (! moved)
             dependencies.file.discard();
-        return;
     }
-
-    const auto id = video->id;
-    if (moved)
+    else if (const auto id = video->id; moved)
     {
         closeVideo();
         send (VideoSaved { id });
@@ -178,6 +240,44 @@ void VideoController::finishMoving()
         dependencies.server.serve (dependencies.file.file()); // en la misma dirección
         send (VideoSaveFailed { id });
     }
+
+    if (shouldQuit)
+        dependencies.quit();
+}
+
+void VideoController::closeWith (CloseChoice choice)
+{
+    closing = Closing::none;
+    if (choice == CloseChoice::cancel)
+        return;
+
+    if (choice == CloseChoice::discard)
+    {
+        if (video.has_value())
+            apply (DiscardVideo { video->id });
+        requestClose(); // si se estaba moviendo, espera a que acabe
+        return;
+    }
+
+    if (isRecording())
+    {
+        closing = Closing::finishing;
+        finishDeadline = dependencies.secondsNow() + finishTimeoutSeconds;
+        send (VideoFinishRequested {});
+    }
+    else if (video.has_value())
+    {
+        closing = Closing::saving;
+        // La página ha podido empezar a guardarlo mientras se preguntaba.
+        if (! isSaving())
+            chooseDestination();
+    }
+}
+
+void VideoController::giveUpFinishing()
+{
+    if (closing == Closing::finishing && dependencies.secondsNow() >= finishDeadline)
+        closing = Closing::none;
 }
 
 void VideoController::updateCopying()
@@ -195,24 +295,41 @@ void VideoController::updateCopying()
 
 void VideoController::collectSound()
 {
-    for (auto& sound : dependencies.tap.take())
+    auto sounds = dependencies.tap.take();
+    if (isRecording())
     {
-        if (isRecording())
-        {
-            sendSound (std::move (sound));
-            continue;
-        }
-
-        recentSound.push_back (std::move (sound));
-        while (recentSound.front().seconds < recentSound.back().seconds - recentSeconds)
-            recentSound.pop_front();
+        sendSound (std::move (sounds));
+        return;
     }
+    if (sounds.empty())
+        return;
+
+    std::move (sounds.begin(), sounds.end(), std::back_inserter (recentSound));
+    const auto oldest = recentSound.back().seconds - recentSeconds;
+    recentSound.erase (recentSound.begin(), std::find_if (recentSound.begin(), recentSound.end(),
+                                                          [oldest] (const auto& sound) { return sound.seconds >= oldest; }));
 }
 
-void VideoController::sendSound (VideoSound sound)
+void VideoController::sendSound (std::vector<VideoSound> sounds)
 {
-    if (auto converted = video->sound.convert (std::move (sound)))
-        send (std::move (*converted));
+    std::optional<VideoSound> joined;
+    for (auto& sound : sounds)
+    {
+        auto converted = video->sound.convert (std::move (sound));
+        if (! converted.has_value())
+            continue;
+
+        if (joined.has_value() && canJoin (*joined, *converted))
+        {
+            joined->samples.insert (joined->samples.end(), converted->samples.begin(), converted->samples.end());
+            continue;
+        }
+        if (joined.has_value())
+            send (std::move (*joined));
+        joined = std::move (converted);
+    }
+    if (joined.has_value())
+        send (std::move (*joined));
 }
 
 void VideoController::send (const VideoEvent& event)

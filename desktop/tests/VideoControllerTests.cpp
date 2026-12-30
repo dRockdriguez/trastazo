@@ -17,15 +17,20 @@
 #include <vector>
 
 // Las órdenes de la página, con la copia de la salida, el archivo y el servidor de verdad. Son falsos
-// el diálogo de guardar, el fallo del disco y lo que se hace en segundo plano, que aquí se hace cuando
+// el diálogo de guardar, la pregunta de cierre, el fallo del disco y lo que se hace en segundo plano, que aquí se hace cuando
 // lo dice el test. Las horas las pone el test: no se espera a nada.
 //
 // VideoController, solo desde el hilo de mensajes:
-//   Dependencies { OutputTap& tap; VideoFile& file; VideoServer& server; chooseDestination; runInBackground; }
+//   Dependencies { OutputTap& tap; VideoFile& file; VideoServer& server; chooseDestination; runInBackground;
+//                  askBeforeClosing; quit; secondsNow; }
 //     chooseDestination (respuesta)  Abre el diálogo y vuelve. Responde más tarde, sin valor si se cancela.
 //     runInBackground (trabajo)      Lo hace en otro hilo. Que ha terminado se ve en el siguiente tick().
+//     askBeforeClosing (respuesta)   Abre la pregunta y vuelve. Responde más tarde, con un CloseChoice: save, discard o cancel.
+//     quit()                         Cierra la app sin preguntar nada más.
+//     secondsNow()                   Un reloj que no se para, para el plazo de la página.
 //   std::function<void (const VideoEvent&)> onEvent
 //   void handle (const VideoCommand&)
+//   void requestClose()              Quieren cerrar la app: llama a quit() ya, más tarde o nunca.
 //   void tick()                      Cada 60 ms: vacía la copia de la salida y manda lo que toque.
 //
 // VideoEvent es un std::variant con los avisos de VideoProtocol.h.
@@ -153,6 +158,20 @@ struct Rig
             dialogs.back() (std::move (chosen));
     }
 
+    /** Contesta a la última pregunta de cierre. */
+    void decide (CloseChoice choice)
+    {
+        if (! questions.empty())
+            questions.back() (choice);
+        controller.tick();
+    }
+
+    void close()
+    {
+        controller.requestClose();
+        controller.tick();
+    }
+
     /** Hace lo que estaba en segundo plano, sin que el controlador lo sepa aún. */
     void runBackground()
     {
@@ -198,11 +217,22 @@ struct Rig
     VideoServer server;
     std::vector<std::function<void (std::optional<juce::File>)>> dialogs;
     std::vector<std::function<void()>> background;
+    std::vector<std::function<void (CloseChoice)>> questions;
+    int quits = 0;
+    int filesWhenQuitting = -1;
+    double seconds = 0.0; // la del plazo, no la del audio
     std::vector<VideoEvent> events;
     juce::String seenWhenReady;
     VideoController controller { { tap, file, server,
                                    [this] (std::function<void (std::optional<juce::File>)> respond) { dialogs.push_back (std::move (respond)); },
-                                   [this] (std::function<void()> work) { background.push_back (std::move (work)); } } };
+                                   [this] (std::function<void()> work) { background.push_back (std::move (work)); },
+                                   [this] (std::function<void (CloseChoice)> respond) { questions.push_back (std::move (respond)); },
+                                   [this]
+                                   {
+                                       ++quits;
+                                       filesWhenQuitting = filesLeft();
+                                   },
+                                   [this] { return seconds; } } };
 };
 
 //==============================================================================
@@ -226,8 +256,8 @@ Frame tones (double seconds, int)
 class Device
 {
 public:
-    Device (Rig& rigToUse, double sampleRate, double firstSample, Signal signalToPlay)
-        : rig (rigToUse), rate (sampleRate), start (firstSample), signal (std::move (signalToPlay))
+    Device (Rig& rigToUse, double sampleRate, double firstSample, Signal signalToPlay, int samplesPerBlock = blockSize)
+        : rig (rigToUse), rate (sampleRate), start (firstSample), signal (std::move (signalToPlay)), block (samplesPerBlock)
     {
         rig.tap.prepare (rate);
     }
@@ -235,19 +265,19 @@ public:
     /** Copia bloques hasta esa hora. Sin `ticking`, nadie los recoge. */
     void playUntil (double end, bool ticking = true)
     {
-        std::vector<float> left (blockSize), right (blockSize);
+        std::vector<float> left (static_cast<std::size_t> (block)), right (left);
         while (now() < end - 1.0e-9)
         {
-            for (std::size_t i = 0; i < blockSize; ++i)
+            for (std::size_t i = 0; i < left.size(); ++i)
             {
                 const auto sample = played + static_cast<int> (i);
                 const auto frame = signal (start + sample / rate, sample);
                 left[i] = frame.left;
                 right[i] = frame.right;
             }
-            rig.tap.push (left.data(), right.data(), blockSize, now());
-            played += blockSize;
-            sinceTick += blockSize / rate;
+            rig.tap.push (left.data(), right.data(), block, now());
+            played += block;
+            sinceTick += block / rate;
             if (ticking && sinceTick >= tickSeconds)
                 tick();
         }
@@ -271,6 +301,7 @@ private:
     Rig& rig;
     const double rate, start;
     const Signal signal;
+    const int block;
     int played = 0;
     double sinceTick = 0.0;
 };
@@ -366,15 +397,20 @@ public:
         testSoundFromTheStart();
         testSoundUntilTheEnd();
         testLeftovers();
+        testSmallBlocks();
         testConversion();
         testDeviceChanges();
         testFiveMinutes();
         testFile();
         testFailures();
+        testNothingWritten();
         testSaving();
         testDiscarding();
         testReset();
         testOutOfOrder();
+        testClosing();
+        testSavingWhenClosing();
+        testClosingWhileMoving();
     }
 
 private:
@@ -532,6 +568,118 @@ private:
                 if (! sounds.empty())
                     expectWithinAbsoluteError (sounds.front().seconds, armedAt, 1.0e-6, "Manda sonido de antes, " + setting);
             }
+    }
+
+    void testSmallBlocks()
+    {
+        constexpr int smallBlock = 64;
+        // Unos 100 ms, con margen para el último bloque.
+        constexpr double longestSound = 0.11;
+        const auto secondsOf = [] (const VideoSound& sound) { return static_cast<double> (sound.samples.size() / 2) / sound.sampleRate; };
+
+        beginTest (utf8 ("Con bloques de 64 muestras, los trozos seguidos se juntan en un solo aviso por cada tick, sin perder ni mover ninguna muestra"));
+        for (const auto rate : { 44100.0, 48000.0, 96000.0 })
+        {
+            Rig rig;
+            rig.arm();
+            const auto converted = rate > 48000.0;
+            Device device (rig, rate, noon - 1.0, converted ? Signal (tones) : Signal (numbered), smallBlock);
+            device.playUntil (noon);
+            rig.start (1);
+            const auto setting = juce::String (rate) + " Hz";
+            constexpr int ticks = 40;
+            int wrongTicks = 0;
+            for (int i = 0; i < ticks; ++i)
+            {
+                device.playUntil (device.now() + tickSeconds, false);
+                const auto before = rig.all<VideoSound>().size();
+                rig.controller.tick();
+                if (rig.all<VideoSound>().size() != before + 1)
+                    ++wrongTicks;
+            }
+            expectEquals (wrongTicks, 0, utf8 ("Ticks que no mandan un solo aviso, de 40, ") + setting + ". Avisos en total: " + juce::String (rig.all<VideoSound>().size()));
+
+            const Track track (rig.all<VideoSound>(), noon);
+            expect (track.problem.isEmpty(), track.problem + ", " + setting);
+            expect (track.gaps.empty(), "Hay huecos, " + setting);
+            expectEquals (track.trimmed, 0, "Trozos que se pisan, " + setting);
+            if (converted)
+                expectTones (track, 0.02, 2.3, setting);
+            else
+                expectNumbered (track, juce::roundToInt (rate), juce::roundToInt ((device.now() - noon) * rate), setting);
+        }
+
+        beginTest (utf8 ("Lo acumulado, al empezar o si un tick llega tarde, sale en avisos de unos 100 ms como mucho"));
+        {
+            Rig rig;
+            rig.arm();
+            Device device (rig, 48000.0, noon - 1.0, numbered, smallBlock);
+            device.playUntil (noon + 0.3);
+            rig.start (1);
+            const auto atStart = static_cast<int> (rig.all<VideoSound>().size());
+            // Medio segundo guardado, en trozos de un tick.
+            expect (atStart >= 3 && atStart <= 12, "Al empezar manda " + juce::String (atStart) + " avisos");
+
+            device.playUntil (noon + 1.3, false);
+            rig.controller.tick();
+            const auto late = static_cast<int> (rig.all<VideoSound>().size()) - atStart;
+            expect (late >= 9 && late <= 20, "Un segundo de retraso sale en " + juce::String (late) + " avisos");
+
+            for (const auto& sound : rig.all<VideoSound>())
+                if (secondsOf (sound) > longestSound)
+                {
+                    expect (false, "Un aviso dura " + juce::String (secondsOf (sound)) + " s");
+                    break;
+                }
+            const Track track (rig.all<VideoSound>(), noon);
+            expect (track.problem.isEmpty(), track.problem);
+            expectNumbered (track, 48000, juce::roundToInt (1.3 * 48000.0), "con retraso");
+        }
+
+        beginTest (utf8 ("Un bloque perdido entre dos trozos no se junta: son dos avisos, y lo de después sigue a su hora"));
+        {
+            Rig rig;
+            rig.arm();
+            Device device (rig, 48000.0, noon, numbered, smallBlock);
+            rig.start (1);
+            device.playUntil (noon + 0.02, false);
+            const auto lostFrom = device.now();
+            device.skipUntil (lostFrom + smallBlock / 48000.0);
+            const auto resumedAt = device.now();
+            device.playUntil (noon + 0.05, false);
+            rig.controller.tick();
+
+            const auto sounds = rig.all<VideoSound>();
+            expectEquals (static_cast<int> (sounds.size()), 2);
+            if (sounds.size() == 2)
+                expectWithinAbsoluteError (sounds[1].seconds, resumedAt, 1.0e-6);
+            const Track track (sounds, noon);
+            expect (track.problem.isEmpty(), track.problem);
+            expectEquals (static_cast<int> (track.gaps.size()), 1, "Tiene que haber un solo hueco");
+            const auto resumed = static_cast<std::size_t> (juce::roundToInt ((resumedAt - noon) * 48000.0));
+            expect (track.left.size() > resumed && juce::exactlyEqual (track.left[resumed], static_cast<float> (resumed + 1)),
+                    utf8 ("Lo de después del hueco no está a su hora"));
+        }
+
+        beginTest (utf8 ("Al cambiar la frecuencia entre dos ticks, lo de antes y lo de después no se juntan"));
+        {
+            Rig rig;
+            rig.arm();
+            Device before (rig, 48000.0, noon, tones, smallBlock);
+            rig.start (1);
+            before.playUntil (noon + 1.5);
+            before.playUntil (noon + 1.53, false);
+            Device after (rig, 44100.0, before.now(), tones, smallBlock);
+            after.playUntil (after.now() + 0.03, false);
+            rig.controller.tick();
+            after.playUntil (noon + 3.0);
+
+            const Track track (rig.all<VideoSound>(), noon);
+            expect (track.problem.isEmpty(), track.problem);
+            expect (track.gaps.empty(), "Hay huecos: el sonido de un aparato va con la frecuencia del otro");
+            expectTones (track, 0.02, 1.5, "antes");
+            expectTones (track, 1.535, 2.9, utf8 ("después"));
+        }
     }
 
     void testConversion()
@@ -795,6 +943,36 @@ private:
         }
     }
 
+    void testNothingWritten()
+    {
+        beginTest (utf8 ("Si no se ha podido escribir nada, `finish` contesta solo con `failed`: no hay vídeo que ver ni queda ningún archivo, y se puede grabar otra vez"));
+        for (const auto reason : { VideoFailure::writeFailed, VideoFailure::diskFull })
+            for (const auto emptyFile : { false, true })
+            {
+                Rig rig;
+                rig.start (1);
+                rig.disk.failNextWrites (2, reason); // también al repetirlo sin la reserva
+                rig.write (1, 0, "perdido");
+                // Con el disco lleno, el archivo se llega a crear.
+                if (emptyFile)
+                    expect (rig.file.file().create().wasOk());
+                rig.events.clear();
+                rig.finish (1);
+                rig.controller.tick();
+
+                const juce::String setting (juce::String (reason == VideoFailure::diskFull ? "disco lleno" : "no deja escribir")
+                                            + (emptyFile ? utf8 (", con un archivo vacío") : juce::String (", sin archivo")));
+                expectEquals (rig.count<VideoReady> (1), 0, utf8 ("Dice que está listo, ") + setting);
+                expectEquals (rig.count<VideoFailed> (1), 1, "No contesta con el fallo, " + setting);
+                expectEquals (static_cast<int> (rig.events.size()), 1, "Sobran o faltan avisos, " + setting);
+                expectEquals (rig.filesLeft(), 0, "Quedan archivos, " + setting);
+
+                rig.disk.failNextWrites (0, reason);
+                rig.record (2, utf8 ("ahora sí"));
+                expectWatchable (rig, utf8 ("ahora sí"));
+            }
+    }
+
     void testSaving()
     {
         beginTest (utf8 ("Elegir nombre y carpeta: suelta el vídeo, lo mueve en segundo plano y avisa al terminar, sin dejar otra copia"));
@@ -1041,7 +1219,333 @@ private:
         }
     }
 
+    void testClosing()
+    {
+        beginTest (utf8 ("Cerrar sin nada pendiente: se cierra sin preguntar"));
+        {
+            const auto expectClosesAtOnce = [this] (Rig& rig, const juce::String& setting)
+            {
+                rig.close();
+                expect (rig.questions.empty(), "Pregunta " + setting);
+                expectEquals (rig.quits, 1, "No se cierra " + setting);
+            };
+            Rig untouched;
+            expectClosesAtOnce (untouched, "sin haber grabado");
+            Rig armed;
+            armed.arm();
+            expectClosesAtOnce (armed, utf8 ("con el botón encendido"));
+            Rig discarded;
+            discarded.record (1, "malo");
+            discarded.discard (1);
+            expectClosesAtOnce (discarded, utf8 ("con el vídeo descartado"));
+            Rig saved;
+            saved.record (1, "bueno");
+            expectCanBeSaved (saved, "bueno");
+            expectClosesAtOnce (saved, utf8 ("con el vídeo guardado"));
+            Rig neverStarted;
+            neverStarted.disk.failNextWrites (1, VideoFailure::diskFull);
+            neverStarted.start (1);
+            expectClosesAtOnce (neverStarted, utf8 ("si no se pudo empezar a grabar"));
+        }
+
+        beginTest (utf8 ("Seguir en la app: con «Cancelar» sigue abierta, grabando o con el vídeo a la vista, y al cerrar otra vez vuelve a preguntar"));
+        for (const auto finished : { true, false })
+        {
+            Rig rig;
+            rig.start (1);
+            rig.write (1, 0, "mi ");
+            if (finished)
+                rig.finish (1);
+            for (int times = 1; times <= 2; ++times)
+            {
+                rig.close();
+                expectEquals (static_cast<int> (rig.questions.size()), times, "No pregunta una vez");
+                rig.decide (CloseChoice::cancel);
+            }
+            expect (rig.all<VideoFinishRequested>().empty(), utf8 ("Termina la grabación"));
+            expect (rig.dialogs.empty(), utf8 ("Abre el diálogo"));
+
+            if (! finished)
+            {
+                rig.write (1, 3, "solo");
+                rig.finish (1);
+                rig.controller.tick();
+                expect (rig.dialogs.empty(), utf8 ("Abre el diálogo al terminar"));
+            }
+            expectWatchable (rig, finished ? "mi " : "mi solo");
+            expectCanBeSaved (rig, finished ? "mi " : "mi solo");
+            expectEquals (rig.quits, 0, "Se cierra");
+        }
+
+        beginTest (utf8 ("Descartar al cerrar: se cierra y no queda ningún archivo del vídeo, grabando o por decidir"));
+        for (const auto finished : { true, false })
+        {
+            Rig rig;
+            rig.start (1);
+            rig.write (1, 0, "malo");
+            if (finished)
+                rig.finish (1);
+            rig.close();
+            expectEquals (rig.quits, 0, "Se cierra sin esperar la respuesta");
+            rig.decide (CloseChoice::discard);
+            expectEquals (rig.quits, 1);
+            expectEquals (rig.filesWhenQuitting, 0, "Quedan archivos al cerrarse");
+            expect (rig.dialogs.empty(), utf8 ("Abre el diálogo"));
+            expect (rig.all<VideoFinishRequested>().empty(), utf8 ("Espera al vídeo"));
+        }
+
+        beginTest (utf8 ("Mientras pregunta, se sigue grabando; si la grabación termina entonces, «Guardar» abre el diálogo directamente"));
+        {
+            Rig rig;
+            rig.arm();
+            Device device (rig, 48000.0, noon - 1.0, numbered);
+            device.playUntil (noon);
+            rig.start (1);
+            rig.write (1, 0, "mi ");
+            rig.close();
+            device.playUntil (noon + 1.0);
+            rig.write (1, 3, "solo");
+            const Track track (rig.all<VideoSound>(), noon);
+            expect (track.problem.isEmpty(), track.problem);
+            expectNumbered (track, 48000, 48000, "mientras pregunta");
+            rig.finish (1);
+            rig.controller.tick();
+            expect (rig.dialogs.empty(), utf8 ("Abre el diálogo antes de contestar"));
+
+            rig.decide (CloseChoice::save);
+            expect (rig.all<VideoFinishRequested>().empty(), utf8 ("Pide terminar un vídeo ya terminado"));
+            expectSavesAndCloses (rig, "mi solo");
+        }
+    }
+
+    void testSavingWhenClosing()
+    {
+        beginTest (utf8 ("Guardar al cerrar con un vídeo por decidir: elige nombre y carpeta, y se cierra con el vídeo guardado"));
+        {
+            Rig rig;
+            rig.record (1, "mi solo");
+            rig.close();
+            expect (rig.dialogs.empty(), utf8 ("Abre el diálogo antes de contestar"));
+            rig.decide (CloseChoice::save);
+            expect (rig.all<VideoFinishRequested>().empty(), utf8 ("Pide terminar un vídeo ya terminado"));
+            expectSavesAndCloses (rig, "mi solo");
+        }
+
+        beginTest (utf8 ("Guardar al cerrar mientras graba: pide terminar, espera al vídeo y se cierra al guardarlo, aunque se tarde en contestar y en elegir la carpeta"));
+        {
+            Rig rig;
+            rig.start (1);
+            rig.write (1, 0, "mi ");
+            rig.close();
+            rig.seconds += 60.0; // el plazo es para la página, no para quien contesta
+            rig.controller.tick();
+            rig.decide (CloseChoice::save);
+            expectEquals (static_cast<int> (rig.all<VideoFinishRequested>().size()), 1);
+            rig.seconds += 9.9;
+            rig.controller.tick();
+            expect (rig.dialogs.empty(), utf8 ("Abre el diálogo sin el vídeo terminado"));
+            rig.write (1, 3, "solo");
+            rig.finish (1);
+            rig.controller.tick();
+            rig.seconds += 3600.0;
+            rig.controller.tick();
+            expectEquals (static_cast<int> (rig.all<VideoFinishRequested>().size()), 1);
+            expectSavesAndCloses (rig, "mi solo");
+        }
+
+        beginTest (utf8 ("Si la página no responde en 10 segundos, la app sigue abierta; si el vídeo termina después, se ve y no se cierra sola"));
+        {
+            Rig rig;
+            rig.start (1);
+            rig.write (1, 0, "mi solo");
+            rig.close();
+            rig.decide (CloseChoice::save);
+            rig.seconds += 10.1;
+            rig.controller.tick();
+            expectEquals (rig.quits, 0, utf8 ("Se cierra sin el vídeo"));
+            rig.close();
+            expectEquals (static_cast<int> (rig.questions.size()), 2, utf8 ("No se puede volver a intentar"));
+            rig.decide (CloseChoice::cancel);
+
+            rig.finish (1);
+            rig.controller.tick();
+            expect (rig.dialogs.empty(), utf8 ("Abre el diálogo tarde"));
+            expectWatchable (rig, "mi solo");
+            expectCanBeSaved (rig, "mi solo");
+            expectEquals (rig.quits, 0, utf8 ("Se cierra al guardar más tarde"));
+        }
+
+        beginTest (utf8 ("Si cancela la elección o no se puede guardar, la app sigue abierta con el vídeo a la vista; guardarlo después no la cierra, y se puede volver a cerrar"));
+        for (const auto cancelled : { true, false })
+            for (const auto closeAgain : { true, false })
+            {
+                Rig rig;
+                rig.start (1);
+                rig.write (1, 0, "mi solo");
+                rig.close();
+                rig.decide (CloseChoice::save);
+                rig.finish (1);
+                rig.controller.tick();
+                const auto notAFolder = rig.folders.root.getChildFile ("archivo");
+                expect (notAFolder.replaceWithText ("contenido"));
+                rig.answer (cancelled ? std::nullopt : std::optional (notAFolder.getChildFile ("solo.mp4")));
+                rig.finishBackground();
+
+                expectEquals (rig.quits, 0, "Se cierra sin guardarlo");
+                expectEquals (rig.count<VideoSaveCancelled> (1), cancelled ? 1 : 0);
+                expectEquals (rig.count<VideoSaveFailed> (1), cancelled ? 0 : 1);
+                expectWatchable (rig, "mi solo");
+                if (closeAgain)
+                {
+                    rig.close();
+                    expectEquals (static_cast<int> (rig.questions.size()), 2, "No vuelve a preguntar");
+                    rig.decide (CloseChoice::save);
+                    expectSavesAndCloses (rig, "mi solo", 2);
+                }
+                else
+                {
+                    expectCanBeSaved (rig, "mi solo");
+                    expectEquals (rig.quits, 0, utf8 ("Se cierra al guardar desde la página"));
+                }
+            }
+
+        beginTest (utf8 ("Con una grabación fallida también pregunta, y «Guardar» conserva lo que se pudo escribir, sin terminar o por decidir"));
+        for (const auto finished : { true, false })
+        {
+            Rig rig;
+            rig.start (1);
+            rig.write (1, 0, "antes");
+            rig.disk.failNextWrites (1, VideoFailure::writeFailed);
+            rig.write (1, 5, "perdido");
+            if (finished)
+                rig.finish (1);
+            rig.close();
+            expectEquals (static_cast<int> (rig.questions.size()), 1, "No pregunta");
+            rig.decide (CloseChoice::save);
+            if (! finished)
+            {
+                expectEquals (static_cast<int> (rig.all<VideoFinishRequested>().size()), 1);
+                rig.finish (1);
+                rig.controller.tick();
+            }
+            expectSavesAndCloses (rig, "antes");
+        }
+
+        beginTest (utf8 ("Si al terminar no hay vídeo que guardar, la app sigue abierta, y el vídeo siguiente no se guarda solo"));
+        for (const auto* ending : { "sin nada escrito", "descartado", "recargada" })
+        {
+            const auto setting = juce::String (", ") + ending;
+            Rig rig;
+            rig.start (1);
+            rig.disk.failNextWrites (1, VideoFailure::writeFailed);
+            rig.write (1, 0, "perdido");
+            rig.close();
+            expectEquals (static_cast<int> (rig.questions.size()), 1, "No pregunta" + setting);
+            rig.decide (CloseChoice::save);
+            if (juce::String (ending) == "sin nada escrito")
+                rig.finish (1);
+            else if (juce::String (ending) == "descartado")
+                rig.discard (1);
+            else
+                rig.controller.handle (ResetVideo {});
+            rig.controller.tick();
+            expectEquals (rig.quits, 0, "Se cierra sin guardar nada" + setting);
+
+            rig.record (2, "otro");
+            rig.controller.tick();
+            expect (rig.dialogs.empty(), utf8 ("Abre el diálogo") + setting);
+            expectWatchable (rig, "otro");
+            rig.discard (2);
+            rig.close();
+            expectEquals (static_cast<int> (rig.questions.size()), 1, "Pregunta sin nada pendiente" + setting);
+            expectEquals (rig.quits, 1, "No se puede cerrar" + setting);
+        }
+
+        beginTest (utf8 ("Pulsar cerrar otra vez no abre otra pregunta ni otro diálogo, en ningún momento del cierre"));
+        {
+            Rig rig;
+            rig.start (1);
+            rig.write (1, 0, "mi solo");
+            rig.close();
+            const auto closeAgain = [&] (const juce::String& when)
+            {
+                rig.close();
+                expectEquals (static_cast<int> (rig.questions.size()), 1, "Otra pregunta " + when);
+                expectEquals (rig.quits, 0, "Se cierra " + when);
+            };
+            closeAgain ("con la pregunta abierta");
+            rig.decide (CloseChoice::save);
+            closeAgain (utf8 ("mientras espera al vídeo"));
+            expectEquals (static_cast<int> (rig.all<VideoFinishRequested>().size()), 1);
+            rig.finish (1);
+            rig.controller.tick();
+            closeAgain (utf8 ("con el diálogo abierto"));
+            expectEquals (static_cast<int> (rig.dialogs.size()), 1);
+            rig.answer (rig.folders.destination.getChildFile ("solo.mp4"));
+            closeAgain (utf8 ("mientras se mueve"));
+            rig.finishBackground();
+            expectEquals (rig.quits, 1);
+        }
+    }
+
+    void testClosingWhileMoving()
+    {
+        beginTest (utf8 ("Cerrar mientras el vídeo se mueve a su sitio: no pregunta, espera a que acabe y entonces se cierra, también si la página se recarga"));
+        for (const auto reloaded : { false, true })
+        {
+            Rig rig;
+            rig.record (1, "mi solo");
+            const auto chosen = rig.folders.destination.getChildFile ("solo.mp4");
+            rig.save (1);
+            rig.answer (chosen);
+            if (reloaded)
+                rig.controller.handle (ResetVideo {});
+            rig.close();
+            rig.seconds += 60.0; // a otro disco puede tardar
+            rig.controller.tick();
+            expect (rig.questions.empty(), "Pregunta por algo ya decidido");
+            expectEquals (rig.quits, 0, utf8 ("Se cierra a mitad de la copia"));
+
+            rig.finishBackground();
+            expectEquals (rig.quits, 1);
+            expectEquals (rig.filesWhenQuitting, 0, "Queda otra copia");
+            expectEquals (chosen.loadFileAsString(), juce::String ("mi solo"));
+        }
+
+        beginTest (utf8 ("Si al final no se ha podido mover, la app sigue abierta con el vídeo a la vista, y guardarlo después no la cierra"));
+        {
+            Rig rig;
+            rig.record (1, "mi solo");
+            const auto notAFolder = rig.folders.root.getChildFile ("archivo");
+            expect (notAFolder.replaceWithText ("contenido"));
+            rig.save (1);
+            rig.answer (notAFolder.getChildFile ("solo.mp4"));
+            rig.close();
+            rig.finishBackground();
+            expectEquals (rig.count<VideoSaveFailed> (1), 1);
+            expectWatchable (rig, "mi solo");
+            expectCanBeSaved (rig, "mi solo");
+            expect (rig.questions.empty(), "Pregunta por algo ya decidido");
+            expectEquals (rig.quits, 0, "Se cierra sin guardarlo");
+        }
+    }
+
     //==============================================================================
+    /** Con el diálogo de guardar recién abierto: al elegir, mueve el vídeo y solo entonces se cierra. */
+    void expectSavesAndCloses (Rig& rig, const juce::String& content, int dialogsSoFar = 1)
+    {
+        const auto chosen = rig.folders.destination.getChildFile ("al cerrar.mp4");
+        expectEquals (static_cast<int> (rig.dialogs.size()), dialogsSoFar, utf8 ("No abre el diálogo una vez"));
+        expectEquals (rig.quits, 0, "Se cierra antes de elegir");
+        rig.answer (chosen);
+        rig.controller.tick();
+        expectEquals (rig.quits, 0, "Se cierra antes de moverlo");
+        rig.finishBackground();
+        expectEquals (rig.quits, 1, "No se cierra al guardarlo");
+        expectEquals (rig.filesWhenQuitting, 0, "Queda otra copia");
+        expectEquals (chosen.loadFileAsString(), content);
+    }
+
     /** El sonido tiene `count` muestras o alguna más del último bloque, y son las que sonaron desde la número `first`. */
     void expectNumbered (const Track& track, int first, int count, const juce::String& setting)
     {
