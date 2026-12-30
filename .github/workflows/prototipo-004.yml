@@ -68,6 +68,12 @@ jobs:
           mkdir salida && cd salida
           app="../build/PruebaVideo_artefacts/Release/Trastazo Prueba Video"
           if [ "$RUNNER_OS" = macOS ]; then app="$app.app/Contents/MacOS/Trastazo Prueba Video"; else app="$app.exe"; fi
+          if [ "$RUNNER_OS" = macOS ]; then
+            "$app" --automatica --conservar & sleep 25; screencapture -x -t jpg pantalla.jpg || true; wait $! || true
+            sips -Z 900 -s formatOptions 40 pantalla.jpg >/dev/null || true
+            echo "IMAGEN 1 $(base64 -i pantalla.jpg | tr -d '\n')"
+            cp resultado.txt resultado-conservar.txt
+          fi
           "$app" --automatica || codigo=$?
           cat resultado.txt
           ls -l prueba-video || true

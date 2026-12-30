@@ -135,18 +135,19 @@ std::optional<WebBrowserComponent::Resource> servir (const String& ruta)
 class Principal final : public Component, private Timer
 {
 public:
-    Principal (SoundController& c, AudioEngine& e, AudioDevices& d, bool automatica)
+    Principal (SoundController& c, AudioEngine& e, AudioDevices& d, bool automatica, bool conservar)
         : control (c), motor (e), aparatos (d), solo (automatica),
           segundosSin (automatica ? 5 : 60), segundosGrabando (automatica ? 20 : 300),
           web (opciones()
                    .withKeepPageLoadedWhenBrowserIsHidden()
                    .withNativeIntegrationEnabled()
                    .withResourceProvider (servir)
+                   .withUserScript (conservar ? "window.conservarDibujo = true;" : "")
                    .withUserScript (String::fromUTF8 (PruebaData::grabar_js, PruebaData::grabar_jsSize))
                    .withEventListener ("soundCommand", [this] (const var& v) { if (const auto orden = parseCommand (v)) control.handle (*orden); })
                    .withEventListener ("medida", [this] (const var& v) { medir (v); })
                    .withEventListener ("ejemploListo", [this] (const var&) { arrancar(); })
-                   .withEventListener ("copia", [this] (const var& v) { copia = "brillo " + String ((double) v["brillo"], 1) + ", " + v["colores"].toString() + " colores"; })
+                   .withEventListener ("copia", [this] (const var& v) { copia = v["texto"].toString(); })
                    .withEventListener ("camara", [this] (const var& v) { camaraLista (v); })
                    .withEventListener ("grabacionEmpezada", [this] (const var& v) { grabacionEmpezada (v); })
                    .withEventListener ("grabacionFallida", [this] (const var& v) { fallar (v["error"].toString()); })
@@ -401,7 +402,7 @@ public:
 
 struct Piezas
 {
-    explicit Piezas (bool automatica) : ventana (new Principal (control, motor, aparatos, automatica)) { control.start(); }
+    Piezas (bool automatica, bool conservar) : ventana (new Principal (control, motor, aparatos, automatica, conservar)) { control.start(); }
 
     SoundBank sonidos { SoundData::default_sf3, SoundData::default_sf3Size };
     AudioEngine motor { AudioEngine::systemClock, [this] { return std::make_unique<BankSynth> (sonidos); } };
@@ -418,7 +419,7 @@ class Aplicacion final : public JUCEApplication
 public:
     const String getApplicationName() override { return "Trastazo Prueba Video"; }
     const String getApplicationVersion() override { return "0.1.0"; }
-    void initialise (const String& orden) override { piezas = std::make_unique<Piezas> (orden.contains ("--automatica")); }
+    void initialise (const String& orden) override { piezas = std::make_unique<Piezas> (orden.contains ("--automatica"), orden.contains ("--conservar")); }
     void shutdown() override { piezas.reset(); }
 
 private:

@@ -6,10 +6,20 @@
   const emitir = (evento, datos) => window.__JUCE__.backend.emitEvent(evento, datos);
 
   let autopista = null;
+  /** Órdenes de dibujo de la autopista desde la última copia. */
+  let dibujos = 0;
   const pedirContexto = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (tipo, ...resto) {
+    if (tipo === 'webgl2' && window.conservarDibujo) resto = [{ ...resto[0], preserveDrawingBuffer: true }];
     const contexto = pedirContexto.call(this, tipo, ...resto);
-    if (tipo === 'webgl2' && contexto) autopista = this;
+    if (tipo === 'webgl2' && contexto) {
+      autopista = this;
+      const dibujar = contexto.drawElements;
+      contexto.drawElements = function (...datos) {
+        dibujos++;
+        dibujar.apply(this, datos);
+      };
+    }
     return contexto;
   };
 
@@ -87,6 +97,54 @@
     return descripcion;
   }
 
+  /** Colores distintos en el centro. Una copia vacía tiene uno. */
+  function contarColores(datos) {
+    const colores = new Set();
+    for (let i = 0; i < datos.length; i += 404) colores.add((datos[i] << 16) | (datos[i + 1] << 8) | datos[i + 2]);
+    return colores.size;
+  }
+
+  /** Prueba varias formas de copiar la autopista, para saber cuál falla. */
+  function diagnosticar(lienzo, dibujo) {
+    const leer = (contexto) => {
+      const { width, height } = contexto.canvas;
+      return contarColores(contexto.getImageData(width / 4, height / 4, width / 2, height / 2).data);
+    };
+    const copiar = (opciones) => {
+      const otro = document.createElement('canvas');
+      otro.width = 480;
+      otro.height = 240;
+      const contexto = otro.getContext('2d', opciones);
+      contexto.drawImage(autopista, 0, 0, 480, 240);
+      return leer(contexto);
+    };
+    const gl = pedirContexto.call(autopista, 'webgl2');
+    const datos = { dibujos, perdido: gl.isContextLost(), tamano: `${autopista.width}x${autopista.height}` };
+    datos.grafica = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+    const ancho = Math.floor(autopista.width / 2);
+    const alto = Math.floor(autopista.height / 2);
+    const puntos = new Uint8Array(ancho * alto * 4);
+    gl.readPixels(ancho / 2, alto / 2, ancho, alto, gl.RGBA, gl.UNSIGNED_BYTE, puntos);
+    datos.webgl = contarColores(puntos);
+    datos.lienzo = leer(dibujo);
+    datos.nuevo = copiar({});
+    datos.memoria = copiar({ willReadFrequently: true });
+    datos.url = autopista.toDataURL('image/jpeg').length;
+    createImageBitmap(autopista)
+      .then((mapa) => {
+        const otro = document.createElement('canvas');
+        otro.width = 480;
+        otro.height = 240;
+        const contexto = otro.getContext('2d');
+        contexto.drawImage(mapa, 0, 0, 480, 240);
+        datos.mapa = leer(contexto);
+      })
+      .catch((error) => {
+        datos.mapa = String(error);
+      })
+      .finally(() => emitir('copia', { texto: JSON.stringify(datos) }));
+  }
+
   function empezar() {
     if (!autopista?.isConnected) throw new Error('No hay autopista a la vista');
     const lienzo = document.createElement('canvas');
@@ -110,17 +168,8 @@
       ultima = ahora;
       dibujo.drawImage(autopista, 0, 0, lienzo.width, lienzo.height);
       copiadas++;
-      if (copiadas === 60) {
-        // Para saber si la autopista llega al lienzo: una copia vacía es toda negra.
-        const { data } = dibujo.getImageData(lienzo.width / 4, lienzo.height / 4, lienzo.width / 2, lienzo.height / 2);
-        let suma = 0;
-        const colores = new Set();
-        for (let i = 0; i < data.length; i += 404) {
-          suma += data[i] + data[i + 1] + data[i + 2];
-          colores.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
-        }
-        emitir('copia', { brillo: suma / (data.length / 404) / 3, colores: colores.size });
-      }
+      if (copiadas === 60) diagnosticar(lienzo, dibujo);
+      dibujos = 0;
       if (!camara?.videoWidth) return;
       const ancho = lienzo.width * 0.24;
       const alto = (ancho * camara.videoHeight) / camara.videoWidth;
