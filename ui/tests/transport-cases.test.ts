@@ -20,7 +20,7 @@ interface TransportCase {
     playing: boolean;
     seconds: number;
     countIn: CountIn;
-    loop: { from: number; to: number; countIn: CountIn } | null;
+    loop: { from: number; to: number } | null;
     speed: number;
   };
   checks: { at: number; seconds: number; countIn: number | null; playing: boolean }[];
@@ -33,7 +33,7 @@ const CASES = JSON.parse(
 /** Lleva el reproductor a ese estado con las órdenes de la página, dadas a la hora `startsAt`. */
 function playerIn({ duration, transport }: TransportCase, now: () => number) {
   const { loop, seconds, countIn, speed, playing } = transport;
-  const player = createPlayer(now, duration, (at) => (loop !== null && at === loop.from ? loop.countIn : countIn));
+  const player = createPlayer(now, duration, () => countIn);
   player.setCountInEnabled(true);
   player.setSpeed(speed);
   if (loop) player.setLoop(loop.from, loop.to);

@@ -122,7 +122,6 @@ struct Loop
 {
     double from = 0.0;
     double to = 0.0;
-    CountIn countIn;
 };
 
 struct Ready {};

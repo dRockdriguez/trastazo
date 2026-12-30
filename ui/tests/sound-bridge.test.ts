@@ -49,7 +49,7 @@ const SONG_COMMANDS: SoundCommand[] = [
     playing: true,
     seconds: 8.25,
     countIn: { beats: 2.5, secondsPerBeat: 0.5, total: 4 },
-    loop: { from: 4, to: 10, countIn: { beats: 3, secondsPerBeat: 0.25, total: 3 } },
+    loop: { from: 4, to: 10 },
     speed: 0.75,
   },
   {

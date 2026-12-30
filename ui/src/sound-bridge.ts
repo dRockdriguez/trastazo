@@ -111,7 +111,8 @@ export interface Transport {
   /** Punto de la canción en `startsAt`. */
   seconds: number;
   countIn: CountIn;
-  loop: { from: number; to: number; countIn: CountIn } | null;
+  /** Las vueltas no llevan cuenta: `countIn` es solo la de antes de empezar. */
+  loop: { from: number; to: number } | null;
   /** 1 es el 100 %. */
   speed: number;
 }
