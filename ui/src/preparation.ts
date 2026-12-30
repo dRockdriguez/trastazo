@@ -97,9 +97,11 @@ export function createPreparation(
   }
 
   function showScore(score: Score, title: string, track: number | null): void {
-    const selectedTrackArea = document.createElement('div');
+    const details = document.createElement('section');
+    details.setAttribute('aria-label', 'Pista que tocas');
     const select = (index: number) => {
-      selectedTrackArea.replaceChildren(createTrackDetails(score, index));
+      showTrackDetails(details, score, index);
+      rows[index]!.element.append(details);
       showMissing('');
       actions.selectTrack(index);
     };
@@ -115,7 +117,6 @@ export function createPreparation(
       createElementWithText('h1', title),
       createElementWithText('p', score.artist.trim() || UNKNOWN_ARTIST),
       tracks,
-      selectedTrackArea,
     );
     showMissing(
       score.tracks.every(({ kind }) => kind === 'other')
@@ -171,31 +172,25 @@ function noticeText(fileName: string, hasOpenScore: boolean): string {
 }
 
 function createTrackRow(track: Track, onSelect: () => void): { element: HTMLLIElement; option: HTMLInputElement } {
-  const { element: label, control } = createLabeledControl('radio', 'Tocar', `Tocar ${track.name}`);
+  // Toda la fila es la etiqueta: pulsar en cualquier parte elige la pista.
+  const { element: label, control } = createLabeledControl('radio', '', `Tocar ${track.name}`);
   control.name = 'played-track';
   control.disabled = track.kind === 'other';
   control.addEventListener('change', onSelect);
 
+  label.append(createElementWithText('strong', track.name), ' ', createElementWithText('span', track.instrument));
   const row = document.createElement('li');
-  row.append(
-    createElementWithText('strong', track.name),
-    ' ',
-    createElementWithText('span', track.instrument),
-    ' ',
-    label,
-  );
+  row.append(label);
   return { element: row, option: control };
 }
 
-function createTrackDetails(score: Score, trackIndex: number): HTMLElement {
+function showTrackDetails(region: HTMLElement, score: Score, trackIndex: number): void {
   const { bars, initialTempo, tuningNames } = trackDetails(score, trackIndex);
-  const region = document.createElement('section');
-  region.setAttribute('aria-label', 'Pista que tocas');
-  region.append(
-    createElementWithText('h2', score.tracks[trackIndex]!.name),
-    createElementWithText('p', bars === 1 ? '1 compás' : `${bars} compases`),
-    createElementWithText('p', `Tempo inicial: ${initialTempo}`),
-  );
-  if (tuningNames) region.append(createElementWithText('p', `Afinación: ${tuningNames.join(' ')}`));
-  return region;
+  const data = [
+    score.tracks[trackIndex]!.instrument,
+    bars === 1 ? '1 compás' : `${bars} compases`,
+    `Tempo inicial: ${initialTempo}`,
+    ...(tuningNames ? [`Afinación: ${tuningNames.join(' ')}`] : []),
+  ];
+  region.replaceChildren(...data.map((text) => createElementWithText('p', text)));
 }
