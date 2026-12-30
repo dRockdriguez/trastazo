@@ -11,22 +11,22 @@ Solo el grupo 7 exige que David pruebe con el instrumento.
 
 ## 2. Siguiente nota y su intensidad
 
-- [ ] 2.1 Qué notas son las siguientes, en cuerdas y en batería (criterios 7, 8 y 10): solo la próxima; pasa a la siguiente al cruzar la línea, también si la anterior sigue sonando; el acorde entero, con cuerdas al aire; todos los golpes del mismo instante, con el bombo; parado justo sobre una nota, esa; después de saltar, de empezar otra vuelta de un trozo y de volver al principio, la que toca desde ahí; tras la última nota, ninguna.
-- [ ] 2.2 Intensidad y halo (criterio 9): la siguiente y las que suenan, al 100 %; las posteriores, a menos; ninguna más intensa ni con más halo que otra anterior, con semicorcheas a 160 y las tres separaciones; alrededor del 12 % al fondo.
+- [x] 2.1 Qué notas son las siguientes, en cuerdas y en batería (criterios 7, 8 y 10): solo la próxima; pasa a la siguiente al cruzar la línea, también si la anterior sigue sonando; el acorde entero, con cuerdas al aire; todos los golpes del mismo instante, con el bombo; parado justo sobre una nota, esa; después de saltar, de empezar otra vuelta de un trozo y de volver al principio, la que toca desde ahí; tras la última nota, ninguna.
+- [x] 2.2 Intensidad y halo (criterio 9): la siguiente y las que suenan, al 100 %; las posteriores, a menos; ninguna más intensa ni con más halo que otra anterior, con semicorcheas a 160 y las tres separaciones; alrededor del 12 % al fondo.
 
 ## 3. Control en el juego
 
-- [ ] 3.1 «Separación» detrás de «Velocidad», de 100 a 200 en pasos de 10 y al 150 % la primera vez, con guitarra, bajo y batería (criterios 4, 5 y 6): moverlo en marcha cambia la vista en el siguiente fotograma, sin parar ni mover la canción y sin mandar `setTransport`; cambiar la velocidad no lo cambia; se mantiene al cambiar de pista, de archivo y de pantalla. En `README.md`, una línea sobre el control.
+- [x] 3.1 «Separación» detrás de «Velocidad», de 100 a 200 en pasos de 10 y al 150 % la primera vez, con guitarra, bajo y batería (criterios 4, 5 y 6): moverlo en marcha cambia la vista en el siguiente fotograma, sin parar ni mover la canción y sin mandar `setTransport`; cambiar la velocidad no lo cambia; se mantiene al cambiar de pista, de archivo y de pantalla. En `README.md`, una línea sobre el control.
 
 ## 4. Recordarla en la app de escritorio
 
-- [ ] 4.1 `noteSpacing` en `Settings`, `SettingsStore`, `SoundProtocol` y `SoundController` (criterio 6): se guarda al cambiarlo y se recupera al volver a abrir; 150 si falta o es ilegible, sin perder los demás ajustes; 90 se queda en 100 y 250, en 200; sale en el estado; `setNoteSpacing` se lee, y se ignora si no trae un número. Ejemplos nuevos en `desktop/protocol/*.json`.
-- [ ] 4.2 En la página (criterio 6): el primer estado pone el control y la autopista en la separación guardada, sin mandar órdenes; los siguientes no lo mueven; mover el control manda `setNoteSpacing` con su valor.
+- [x] 4.1 `noteSpacing` en `Settings`, `SettingsStore`, `SoundProtocol` y `SoundController` (criterio 6): se guarda al cambiarlo y se recupera al volver a abrir; 150 si falta o es ilegible, sin perder los demás ajustes; 90 se queda en 100 y 250, en 200; sale en el estado; `setNoteSpacing` se lee, y se ignora si no trae un número. Ejemplos nuevos en `desktop/protocol/*.json`.
+- [x] 4.2 En la página (criterio 6): el primer estado pone el control y la autopista en la separación guardada, sin mandar órdenes; los siguientes no lo mueven; mover el control manda `setNoteSpacing` con su valor.
 
 ## 5. Resalte y leyenda
 
-- [ ] 5.1 Dibujo del resalte (criterios 7 y 8): borde blanco grueso y más halo en nota pisada, nota muerta, cuerda al aire y las cinco formas de batería, sin cambiar el tamaño de la nota ni tapar su número. Es aspecto y no lleva test previo: se comprueba en el navegador.
-- [ ] 5.2 Leyenda (criterio 12): una entrada nueva que explica el resalte en la lista de guitarra y bajo y otra en la de batería.
+- [x] 5.1 Dibujo del resalte (criterios 7 y 8): borde blanco grueso y más halo en nota pisada, nota muerta, cuerda al aire y las cinco formas de batería, sin cambiar el tamaño de la nota ni tapar su número. Es aspecto y no lleva test previo: se comprueba en el navegador.
+- [x] 5.2 Leyenda (criterio 12): una entrada nueva que explica el resalte en la lista de guitarra y bajo y otra en la de batería.
 
 ## 6. Comprobación en la app
 

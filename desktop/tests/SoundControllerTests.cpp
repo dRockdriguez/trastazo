@@ -134,6 +134,18 @@ private:
             }
         }
 
+        beginTest (utf8 ("La separación no se guarda en cada movimiento, sino medio segundo después del último"));
+        {
+            FakeMac mac (*this);
+            mac.openApp();
+            mac.send (SetNoteSpacing { 160 });
+            expectEquals (savedAt (mac, 0.3).noteSpacing, 150);
+            mac.send (SetNoteSpacing { 180 });
+            expectEquals (savedAt (mac, 0.6).noteSpacing, 150, "Se guarda sin esperar al último movimiento");
+            expectEquals (savedAt (mac, 0.78).noteSpacing, 150, "Se guarda antes de tiempo");
+            expectEquals (savedAt (mac, 0.82).noteSpacing, 180, "No se guarda");
+        }
+
         beginTest (utf8 ("Volver a abrirla: la separación está al 180 %, como se dejó, aunque se cierre enseguida"));
         {
             FakeMac mac (*this);

@@ -33,6 +33,8 @@ export interface VisibleHit {
   lane: number | null;
   color: string;
   shape: HitShape;
+  /** Es lo próximo que hay que tocar, solo o con los demás golpes del mismo instante. */
+  next: boolean;
 }
 
 export interface DrumScene {
@@ -53,10 +55,12 @@ export function createDrumScene(events: DrumEvent[]): DrumScene {
   return {
     at(seconds, visibleSeconds) {
       const visibleHits: VisibleHit[] = [];
-      for (let i = firstIndexWhere(hits, ({ start }) => start >= seconds - ROUNDING_MARGIN); i < hits.length; i++) {
+      const first = firstIndexWhere(hits, ({ start }) => start >= seconds - ROUNDING_MARGIN);
+      const nextStart = hits[first]?.start;
+      for (let i = first; i < hits.length; i++) {
         const { start, ...hit } = hits[i]!;
         if (start > seconds + visibleSeconds) break;
-        visibleHits.push({ timeLeft: start - seconds, ...hit });
+        visibleHits.push({ timeLeft: start - seconds, ...hit, next: start === nextStart });
       }
       return visibleHits;
     },

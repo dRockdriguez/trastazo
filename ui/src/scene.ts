@@ -22,6 +22,8 @@ export interface VisibleNote {
   open: boolean;
   /** El mismo número en todas las notas de un acorde, o null si es una nota suelta. */
   group: number | null;
+  /** Es lo próximo que hay que tocar, sola o con el resto de su acorde. */
+  next: boolean;
 }
 
 export interface HighwayScene {
@@ -59,11 +61,13 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
   return {
     at(seconds, lowOnTop, visibleSeconds) {
       const visibleNotes: VisibleNote[] = [];
+      let nextStart: number | null = null;
       for (let i = firstIndexWhere(notes, (note) => note.latestEnd >= seconds); i < notes.length; i++) {
         const { start, end, hasTail, string, color, fret, text, open, group } = notes[i]!;
         if (start > seconds + visibleSeconds) break;
         // La que acaba justo cuando empieza otra ya no se ve: solo cuenta lo que toca ahora.
         if (start < seconds && end <= seconds + TIME_MARGIN) continue;
+        if (start >= seconds - TIME_MARGIN) nextStart ??= start;
         visibleNotes.push({
           timeLeft: start - seconds,
           tail: hasTail ? end - Math.max(start, seconds) : 0,
@@ -74,6 +78,7 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
           text,
           open,
           group,
+          next: start === nextStart,
         });
       }
       return visibleNotes;

@@ -113,6 +113,22 @@ describe('Los golpes se acercan a la línea', () => {
   });
 });
 
+describe('Siguiente golpe resaltado', () => {
+  const events = [hit(2, 'kick'), hit(2, 'hiHat'), hit(2, 'snare'), hit(2.25, 'hiHat')];
+  const highlighted = (seconds: number) =>
+    view(events, seconds).filter(({ next }) => next).map(({ piece, timeLeft }) => [piece, timeLeft]);
+
+  it('Golpes a la vez: se resaltan los tres, con el bombo, y el segundo charles no', () => {
+    expect(highlighted(1.5)).toEqual([['kick', near(0.5)], ['hiHat', near(0.5)], ['snare', near(0.5)]]);
+  });
+
+  it('Parado sobre unos golpes, son esos; al cruzar la línea, el siguiente, y tras el último, ninguno', () => {
+    expect(highlighted(2)).toEqual([['kick', near(0)], ['hiHat', near(0)], ['snare', near(0)]]);
+    expect(highlighted(2.01)).toEqual([['hiHat', near(0.24)]]);
+    expect(highlighted(2.26)).toEqual([]);
+  });
+});
+
 describe('Carriles en uso', () => {
   it('Carril que se toca enseguida: con la caja a 1 segundo y el ride a 2, solo se enciende la caja', () => {
     expect(lanesInUse(view([hit(1, 'snare'), hit(2, 'ride')], 0))).toEqual(new Set([2]));

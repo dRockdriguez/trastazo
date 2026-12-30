@@ -44,6 +44,10 @@ const DRUM_ENTRIES: Entry[] = [
       '<path d="M2 14H46" stroke="#e6f7ff" stroke-width="2"/><ellipse cx="24" cy="14" rx="14" ry="9" fill="none" stroke="#fff" stroke-width="2"/>',
     text: 'Línea: golpea cuando llegue aquí',
   },
+  {
+    drawing: `<rect x="7.5" y="5.5" width="33" height="17" fill="${laneColor('snare')}" stroke="#fff" stroke-width="3"/>`,
+    text: 'Borde blanco: los próximos golpes',
+  },
   BAR_LINE,
 ];
 
@@ -64,6 +68,10 @@ const STRING_ENTRIES: Entry[] = [
     text: 'Hueco: toca cuando la nota llegue aquí',
   },
   { drawing: symbol('3 4 5', '#ffc94d'), text: 'Trastes donde va la mano' },
+  {
+    drawing: `<rect x="7" y="2" width="34" height="24" fill="#122a4d" stroke="#fff" stroke-width="3"/><rect x="10.5" y="5.5" width="27" height="17" fill="none" stroke="${NOTE_COLOR}" stroke-width="4"/>${symbol('5')}`,
+    text: 'Borde blanco: lo siguiente que toca',
+  },
   BAR_LINE,
 ];
 

@@ -362,16 +362,22 @@ export function countIn(): string | null {
   return element && isVisible(element) ? textOf(element) : null;
 }
 
-export function speed(): HTMLInputElement {
-  const control = root.querySelector<HTMLInputElement>('input[type="range"][aria-label="Velocidad"]');
-  if (!control || !isVisible(control)) throw new Error('No se ve el control de la velocidad');
-  return control;
+function slider(name: string): HTMLInputElement {
+  return visible<HTMLInputElement>('input[type="range"]', name);
 }
 
-export function chooseSpeed(percentage: number): void {
-  const control = speed();
+function chooseOn(control: HTMLInputElement, percentage: number): void {
   control.value = String(percentage);
   control.dispatchEvent(new Event('input', { bubbles: true }));
   control.dispatchEvent(new Event('change', { bubbles: true }));
   frame();
 }
+
+export const speed = () => slider('Velocidad');
+export const chooseSpeed = (percentage: number) => chooseOn(speed(), percentage);
+
+export const spacing = () => slider('Separación entre notas');
+export const chooseSpacing = (percentage: number) => chooseOn(spacing(), percentage);
+
+/** La separación con que se pinta la autopista, de cualquier instrumento: 1 es el 100 %. */
+export const drawnSeparation = () => currentView().separation;

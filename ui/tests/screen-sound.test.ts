@@ -3,10 +3,12 @@ import type { DeviceChoice, Notice, Option, PluginOption, SoundState } from '../
 import {
   accessibleName,
   button,
+  chooseSpacing,
   click,
   correctClock,
   createFakeDesktopApp,
   disableCountIn,
+  drawnSeparation,
   elapse,
   findButton,
   findVisible,
@@ -23,7 +25,9 @@ import {
   root,
   seconds,
   select,
+  spacing,
   startApp,
+  view,
   visible,
   type FakeDesktopApp,
 } from './screen-helpers';
@@ -65,6 +69,7 @@ const IN_USE: SoundState = {
   volume: 50,
   masterVolume: 100,
   metronomeVolume: 50,
+  noteSpacing: 150,
   tracksPanelOpen: true,
   notices: [],
 };
@@ -718,6 +723,56 @@ describe('3.5 Panel de pistas recordado', () => {
     expect(panel().open).toBe(true);
     await pendingToggles();
     expect(app.commands()).toEqual([{ type: 'setTracksPanelOpen', open: true }]);
+  });
+});
+
+describe('Separación recordada', () => {
+  it('Volver a abrirla: el control y la autopista salen al 180 %, y no se manda ninguna orden', async () => {
+    const app = startInDesktopApp({ noteSpacing: 180 });
+    await chooseSong();
+    play();
+
+    expect(spacing().value).toBe('180');
+    expect(drawnSeparation()).toBeCloseTo(1.8, 6);
+    expect(app.commands()).toEqual([]);
+  });
+
+  it('solo cuenta el primer estado: los siguientes no mueven el control, y moverlo manda su valor', async () => {
+    const app = startInDesktopApp({ noteSpacing: 180 });
+    await chooseSong();
+    play();
+
+    app.sendState({ noteSpacing: 120 });
+    expect(spacing().value).toBe('180');
+    expect(drawnSeparation()).toBeCloseTo(1.8, 6);
+
+    chooseSpacing(130);
+    app.sendState({ noteSpacing: 180 });
+    expect(spacing().value).toBe('130');
+    expect(drawnSeparation()).toBeCloseTo(1.3, 6);
+    expect(app.commands()).toEqual([{ type: 'setNoteSpacing', spacing: 130 }]);
+  });
+
+  it('Mover el control con la canción en marcha: cambia lo que se ve y la canción sigue, sin órdenes al motor', async () => {
+    const app = startInDesktopApp({ noteSpacing: 100 });
+    await openRepeats();
+    select('Guitarra');
+    disableCountIn();
+    click('Reproducir');
+    elapse(5);
+    const farthest = () => Math.max(...view().notes.map(({ timeLeft }) => timeLeft));
+    expect(farthest()).toBeGreaterThan(3);
+    const songCommands = app.songCommands().length;
+
+    chooseSpacing(200);
+
+    expect(drawnSeparation()).toBeCloseTo(2, 6);
+    expect(farthest()).toBeLessThanOrEqual(2);
+    expect(seconds()).toBeCloseTo(5, 3);
+    elapse(1);
+    expect(seconds()).toBeCloseTo(6, 3);
+    expect(findButton('Pausar')).toBeDefined();
+    expect(app.songCommands()).toHaveLength(songCommands);
   });
 });
 

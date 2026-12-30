@@ -1,6 +1,6 @@
 import { createDrumScene } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
-import { createButton, createPercentageSlider, createToggle } from './elements';
+import { createButton, createPercentageSlider, createToggle, type PercentageSlider } from './elements';
 import { createScene, visibleBoundaries } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
@@ -49,11 +49,13 @@ type ViewAt = (seconds: number) => View;
 
 /**
  * `tracksPanel` se ve encima de la autopista, enfrente de la leyenda.
+ * `noteSpacing` dice cuánto se separan las notas y va detrás de la velocidad.
  * `metronome` va con los demás controles, y es null en el navegador, sin la app de escritorio.
  */
 export function createPlaybackPanel(
   environment: Environment,
   tracksPanel: HTMLElement,
+  noteSpacing: PercentageSlider,
   metronome: HTMLElement | null,
 ): PlaybackPanel {
   const minimap = createMinimap({ seek: seekToBar, setLoop });
@@ -88,7 +90,7 @@ export function createPlaybackPanel(
     song?.player.setCountInEnabled(countInEnabled);
   });
   const speed = createPercentageSlider(
-    { text: 'Velocidad', accessibleName: 'Velocidad', min: 50, step: 5, value: 100 },
+    { text: 'Velocidad', accessibleName: 'Velocidad', min: 50, max: 100, step: 5, value: 100 },
     (percentage) => song?.player.setSpeed(percentage / 100),
   );
   const bar = document.createElement('p');
@@ -103,6 +105,7 @@ export function createPlaybackPanel(
     countInButton,
     ...(metronome ? [metronome] : []),
     speed.element,
+    noteSpacing.element,
     bar,
     clearLoopButton,
   );
@@ -114,7 +117,7 @@ export function createPlaybackPanel(
 
   let lowOnTop = false;
   /** Cuánto se separan las notas en la autopista: 1 es el 100 %. */
-  const separation = 1.5;
+  const currentSeparation = () => noteSpacing.control.valueAsNumber / 100;
   let countInEnabled = true;
   let song: Song | null = null;
   let viewAt: ViewAt | null = null;
@@ -182,17 +185,22 @@ export function createPlaybackPanel(
       const events = timeline.drumEvents(trackIndex);
       minimap.show(barBoundaries, events);
       const scene = createDrumScene(events);
-      return (seconds) => ({
-        kind: 'drums',
-        hits: scene.at(seconds, visibleSeconds(separation)),
-        barBoundaries: visibleBoundaries(barBoundaries, seconds, visibleSeconds(separation)),
-        separation,
-      });
+      return (seconds) => {
+        const separation = currentSeparation();
+        const visible = visibleSeconds(separation);
+        return {
+          kind: 'drums',
+          hits: scene.at(seconds, visible),
+          barBoundaries: visibleBoundaries(barBoundaries, seconds, visible),
+          separation,
+        };
+      };
     }
     const events = timeline.events(trackIndex);
     minimap.show(barBoundaries, events);
     const scene = createScene(events, strings.length);
     return (seconds) => {
+      const separation = currentSeparation();
       const visible = visibleSeconds(separation);
       const notes = scene.at(seconds, lowOnTop, Math.max(visible, HAND_SECONDS));
       const within = (limit: number) => notes.filter(({ timeLeft }) => timeLeft <= limit);

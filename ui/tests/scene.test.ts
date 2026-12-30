@@ -191,6 +191,38 @@ describe('Acordes', () => {
   });
 });
 
+describe('Siguiente nota resaltada', () => {
+  /** Las notas resaltadas en ese segundo, por su traste. */
+  const highlighted = (events: NoteEvent[], seconds: number) =>
+    view(events, seconds).filter(({ next }) => next).map(({ fret }) => fret);
+
+  it('Pasa a la siguiente al llegar a la línea, aunque la anterior siga sonando, y tras la última no hay ninguna', () => {
+    const events = [note({ start: 2, duration: 1, fret: 5 }), note({ start: 2.5, fret: 7 }), note({ start: 3, fret: 8 })];
+
+    expect(highlighted(events, 1.9)).toEqual([5]);
+    expect(highlighted(events, 2.01)).toEqual([7]);
+    expect(view(events, 2.01).map(({ fret }) => fret)).toEqual([5, 7, 8]);
+    expect(highlighted(events, 3.01)).toEqual([]);
+  });
+
+  it('Acorde: se resaltan sus tres notas, también la cuerda al aire, y la suelta de detrás no', () => {
+    const events = [
+      note({ start: 2, string: 1, fret: 0 }),
+      note({ start: 2, string: 2, fret: 7 }),
+      note({ start: 2, string: 3, fret: 9 }),
+      note({ start: 2.25, string: 4, fret: 5 }),
+    ];
+
+    expect(highlighted(events, 1.5)).toEqual([0, 7, 9]);
+  });
+
+  it('Parado sobre una nota: esa es la resaltada, aunque el redondeo la deje un pelo por detrás', () => {
+    expect(highlighted([note({ start: 2, fret: 5 }), note({ start: 2.5, fret: 7 })], 2)).toEqual([5]);
+    // 0,1 + 0,2 da 0,30000000000000004.
+    expect(highlighted([note({ start: 0.3, fret: 5 }), note({ start: 0.8, fret: 7 })], 0.1 + 0.2)).toEqual([5]);
+  });
+});
+
 describe('Qué se ilumina', () => {
   type NoteData = { timeLeft: number; string?: number; fret?: number; group?: number };
   const visibleNotes = (...notes: NoteData[]): VisibleNote[] =>
@@ -205,6 +237,7 @@ describe('Qué se ilumina', () => {
       color: '#ffffff',
       text: String(fret),
       open: fret === 0,
+      next: false,
     }));
 
   it('las cuerdas en uso son las que suenan o se tocan en el próximo segundo y medio', () => {
