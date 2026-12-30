@@ -46,6 +46,22 @@ describe('Las notas se acercan a la línea', () => {
     expect(texts(2 + duration + 0.01)).toEqual([]);
   });
 
+  it('dos notas seguidas: al empezar la segunda ya no se ve la primera, tampoco con errores de redondeo', () => {
+    for (const duration of [0.25, 0.1, 60 / 97 / 4, 60 / 110, 60 / 173]) {
+      for (let i = 1; i < 50; i++) {
+        const events = [note({ start: i * duration, duration, fret: 5 }), note({ start: (i + 1) * duration, duration, fret: 7 })];
+
+        expect(view(events, (i + 1) * duration).map(({ text }) => text)).toEqual(['7']);
+      }
+    }
+  });
+
+  it('Acorde: mientras suena se ven los números de todas sus notas', () => {
+    const events = [note({ start: 2, string: 1, fret: 3 }), note({ start: 2, string: 2, fret: 5 })];
+
+    expect(view(events, 2.2).map(({ text }) => text)).toEqual(['3', '5']);
+  });
+
   it('está en la línea en su instante', () => {
     const events = [note({ start: 2, duration: 0.25 })];
 
@@ -189,7 +205,8 @@ describe('Qué se ilumina', () => {
       string,
       fret,
       group,
-      tail: 0,
+      // Las que ya se han tocado se mantienen.
+      tail: timeLeft < 0 ? 1 : 0,
       level: string - 1,
       color: '#ffffff',
       text: String(fret),
@@ -257,8 +274,8 @@ describe('Qué se ilumina', () => {
     for (const seconds of [0.9, 1, 1.02, 1.4, 1.5]) {
       expect(handZone(scene.at(seconds, false)), `segundo ${seconds}`).toMatchObject({ from: 12 });
     }
-    // Cuando deja de sonar la última nota del 12, lo próximo es el 13.
-    expect(handZone(scene.at(1.72, false))).toMatchObject({ from: 13 });
+    // Pasada la última nota del 12, lo próximo es el 13.
+    expect(handZone(scene.at(1.52, false))).toMatchObject({ from: 13 });
     expect(handZone(scene.at(3, false))).toMatchObject({ from: 3 });
   });
 });

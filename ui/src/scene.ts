@@ -6,6 +6,9 @@ export const VISIBLE_SECONDS = 3;
 /** Las notas que duran más de 0,3 segundos llevan estela. El margen absorbe los errores de redondeo. */
 const MAX_DURATION_WITHOUT_TAIL = 0.3 + 1e-6;
 
+/** Absorbe los errores de redondeo al comparar instantes. */
+const TIME_MARGIN = 1e-6;
+
 export interface VisibleNote {
   /** Segundos hasta la línea: 0 es la línea, y es negativo mientras suena. */
   timeLeft: number;
@@ -62,7 +65,8 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
       for (let i = firstIndexWhere(notes, (note) => note.latestEnd >= seconds); i < notes.length; i++) {
         const { start, end, hasTail, string, color, fret, text, open, group } = notes[i]!;
         if (start > seconds + VISIBLE_SECONDS) break;
-        if (end < seconds) continue;
+        // La que acaba justo cuando empieza otra ya no se ve: solo cuenta lo que toca ahora.
+        if (start < seconds && end <= seconds + TIME_MARGIN) continue;
         visibleNotes.push({
           timeLeft: start - seconds,
           tail: hasTail ? end - Math.max(start, seconds) : 0,
@@ -108,7 +112,10 @@ export interface HandZone {
 export function handZone(notes: VisibleNote[]): HandZone | null {
   const nextIn = notes.find(({ timeLeft, open }) => timeLeft > 0 && !open)?.timeLeft ?? Infinity;
   // Una nota que se mantiene mientras se tocan otras, como un bajo bajo una melodía, no dice dónde está la mano.
-  const allNotes = notes.filter(({ open, timeLeft, tail }) => !open && (timeLeft > 0 || tail <= nextIn + 1e-6));
+  // Una corta ya tocada tampoco: la mano va hacia lo próximo.
+  const allNotes = notes.filter(
+    ({ open, timeLeft, tail }) => !open && (timeLeft >= 0 || tail > 0) && (timeLeft > 0 || tail <= nextIn + TIME_MARGIN),
+  );
   // La mano está en lo último que se ha tocado. Si no suena nada, en lo próximo.
   const lastAttack = allNotes.filter(({ timeLeft }) => timeLeft <= 0).at(-1)?.timeLeft;
   const fretted = lastAttack === undefined ? allNotes : allNotes.filter(({ timeLeft }) => timeLeft >= lastAttack);
