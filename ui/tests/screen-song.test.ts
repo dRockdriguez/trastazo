@@ -222,7 +222,7 @@ describe('Cada orden del juego manda su estado al motor', () => {
     {
       name: 'marcar un trozo',
       order: () => drag(8.5, 11.5, REPEATS_DURATION),
-      changes: { seconds: 8, loop: { from: near(8), to: near(12), countIn: NO_COUNT_IN } },
+      changes: { seconds: 8, loop: { from: near(8), to: near(12) } },
     },
     { name: 'cambiar la velocidad', order: () => chooseSpeed(70), changes: { speed: 0.7 } },
     { name: 'activar la cuenta atrás', order: () => click('Cuenta atrás'), changes: {} },

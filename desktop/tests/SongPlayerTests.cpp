@@ -410,7 +410,7 @@ private:
         {
             // A 8000 Hz, para que diez minutos de canción se calculen enseguida. 1 ms son 8 muestras.
             const auto rig = Rig::withNotes ({ track ({ { 4.0, 0.5, 60, 100 }, { 10.0, 0.5, 61, 100 } }) }, irregular, 8000.0);
-            rig->player.send (playLoop (1000.0, 4.0, { 4.0, 10.0, noCountIn }));
+            rig->player.send (playLoop (1000.0, 4.0, { 4.0, 10.0 }));
             rig->runUntil (1599.9);
 
             expectEquals (rig->synths.count (Call::Kind::noteOn), 100);
@@ -425,7 +425,7 @@ private:
         beginTest ("Al dar la vuelta se apaga lo que sonaba");
         {
             const auto rig = Rig::withNotes ({ track ({ { 4.5, 8.0, 60, 100 } }) });
-            rig->player.send (playLoop (1000.0, 4.0, { 4.0, 5.0, noCountIn }));
+            rig->player.send (playLoop (1000.0, 4.0, { 4.0, 5.0 }));
             rig->runUntil (1003.0);
             for (const auto start : { 1000.0, 1001.0, 1002.0 })
             {
@@ -439,7 +439,7 @@ private:
         for (const auto& sizes : { regular, irregular })
         {
             const auto rig = Rig::withNotes ({ track ({ { 3.9996, 0.2, 60, 100 }, { 4.9996, 0.2, 61, 100 } }) }, sizes);
-            rig->player.send (playLoop (1000.0, 4.0, { 4.0, 5.0, noCountIn }));
+            rig->player.send (playLoop (1000.0, 4.0, { 4.0, 5.0 }));
             rig->runUntil (1002.9);
             for (const auto start : { 1000.0, 1001.0, 1002.0 })
                 expectEquals (rig->keysAt (rig->sampleAt (start + 0.1)), 1, "Falta la primera o sobra la del final");
@@ -447,24 +447,26 @@ private:
             expectClean (*rig);
         }
 
-        beginTest ("Vueltas con cuenta: la primera nota suena al acabar la cuenta, y mientras tanto ninguna");
+        beginTest (utf8 ("Vueltas con cuenta: solo se cuenta antes de la primera, y las demás empiezan al acabar la anterior"));
         {
             const auto rig = Rig::withNotes ({ track ({ { 4.0, 0.5, 60, 100 }, { 9.5, 2.0, 61, 100 }, { 10.0, 0.5, 62, 100 } }) });
             rig->player.setMetronomeVolume (0.0f);
-            rig->player.send ({ 1000.1, true, 4.0, fourBeats, Loop { 4.0, 10.0, fourBeats }, 1.0 });
+            rig->player.send ({ 1000.1, true, 4.0, fourBeats, Loop { 4.0, 10.0 }, 1.0 });
             rig->runUntil (1012.0);
             expectEquals (rig->peak (1000.05, 1002.099), 0.0f, "Suena algo durante la cuenta");
             expectNote (*rig, 60, 1002.1, 1002.6);
             expectEquals (rig->keysAt (rig->sampleAt (1008.0)), 2);
-            expectEquals (rig->peak (1008.12, 1010.099), 0.0f, "Suena algo durante la cuenta");
-            expectNote (*rig, 60, 1010.1, 1010.6);
+            // Los primeros 10 ms se mezclan con la caída de lo que se corta: se mira después.
+            expectEquals (rig->keysAt (rig->sampleAt (1008.111)), 1, "No empieza al acabar la vuelta anterior");
+            expectEquals (rig->keysAt (rig->sampleAt (1008.599)), 1);
+            expectEquals (rig->keysAt (rig->sampleAt (1008.601)), 0);
             expectClean (*rig);
         }
 
         beginTest ("Quitar el trozo en marcha no corta ni repite nada, y suena lo que sigue");
         {
             const auto rig = Rig::withNotes ({ track ({ { 4.0, 3.0, 60, 100 }, { 6.0, 0.5, 61, 100 } }) });
-            rig->player.send (playLoop (1000.0, 4.0, { 4.0, 6.0, noCountIn }));
+            rig->player.send (playLoop (1000.0, 4.0, { 4.0, 6.0 }));
             rig->runUntil (1001.0);
             const auto silences = rig->synths.count (Call::Kind::silence);
             rig->player.send (play (1001.5, 5.5));
@@ -529,7 +531,7 @@ private:
         for (const auto& sizes : { regular, irregular })
         {
             const auto rig = Rig::withNotes ({ changingGuitar() }, sizes);
-            rig->player.send (playLoop (1000.0, 2.0, { 2.0, 6.0, noCountIn }));
+            rig->player.send (playLoop (1000.0, 2.0, { 2.0, 6.0 }));
             rig->runUntil (1011.9);
             Notes expected;
             for (int pass = 0; pass < 3; ++pass)
@@ -907,7 +909,7 @@ private:
         beginTest (utf8 ("En un trozo suena el clic de su principio en cada vuelta, y no el del compás siguiente"));
         {
             const auto rig = Rig::withClicks ({ { 4.0, true }, { 4.5, false }, { 5.0, true } });
-            rig->player.send (playLoop (1000.1, 4.0, { 4.0, 5.0, noCountIn }));
+            rig->player.send (playLoop (1000.1, 4.0, { 4.0, 5.0 }));
             rig->runUntil (1002.0);
             expectClicks (*rig, { { 1000.1, true }, { 1000.6, false }, { 1001.1, true }, { 1001.6, false } });
         }
@@ -976,16 +978,27 @@ private:
             expectClicks (*rig, { { 1000.1, true }, { 1000.6, false }, { 1001.1, false }, { 1001.6, false } });
         }
 
-        beginTest (utf8 ("Cada vuelta de un trozo: 4 clics de cuenta antes, y ninguno durante el trozo"));
+        beginTest (utf8 ("Vueltas de un trozo: 4 clics de cuenta antes de la primera y ninguno más"));
         {
             const auto rig = Rig::withClicks (clicksUntil (24.0));
             rig->player.setMetronomeOn (false);
-            rig->player.send ({ 1000.1, true, 4.0, fourBeats, Loop { 4.0, 10.0, fourBeats }, 1.0 });
+            rig->player.send ({ 1000.1, true, 4.0, fourBeats, Loop { 4.0, 10.0 }, 1.0 });
             rig->runUntil (1024.0);
-            std::vector<Heard> expected;
-            for (int pass = 0; pass < 3; ++pass)
-                for (int beat = 0; beat < 4; ++beat)
-                    expected.push_back ({ 1000.1 + 8.0 * pass + 0.5 * beat, beat == 0 });
+            expectClicks (*rig, { { 1000.1, true }, { 1000.6, false }, { 1001.1, false }, { 1001.6, false } });
+            expectClean (*rig);
+        }
+
+        beginTest (utf8 ("Cien vueltas tras la cuenta, con el metrónomo encendido: cada clic de la canción, a su hora"));
+        {
+            // A 8000 Hz, como las cien vueltas de las notas.
+            auto rig = std::make_unique<Rig> (irregular, 8000.0);
+            rig->open();
+            rig->player.load ({ 24.0, {}, clicksUntil (24.0) });
+            rig->player.send ({ 1000.0, true, 4.0, fourBeats, Loop { 4.0, 10.0 }, 1.0 });
+            rig->runUntil (1601.9);
+            std::vector<Heard> expected { { 1000.0, true }, { 1000.5, false }, { 1001.0, false }, { 1001.5, false } };
+            for (int beat = 0; beat < 100 * 12; ++beat)
+                expected.push_back ({ 1002.0 + 0.5 * beat, (8 + beat % 12) % 4 == 0 });
             expectClicks (*rig, expected);
             expectClean (*rig);
         }

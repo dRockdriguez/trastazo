@@ -76,7 +76,8 @@ private:
         Route() = default;
         Route (const SetTransport& stateToUse, double duration);
 
-        const CountIn& countIn (double pass) const { return pass > 0.0 ? state.loop->countIn : state.countIn; }
+        /** Solo cuenta la vuelta 0: las demás empiezan al acabar la anterior. */
+        CountIn countIn (double pass) const { return pass > 0.0 ? CountIn {} : state.countIn; }
         double from (double pass) const { return pass > 0.0 ? state.loop->from : state.seconds; }
         double passStart (double pass) const;
         double passLength() const;

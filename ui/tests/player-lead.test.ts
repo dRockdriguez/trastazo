@@ -238,12 +238,12 @@ describe('Cada orden da su estado completo para el motor', () => {
     {
       name: 'marcar un trozo con la canción fuera',
       order: () => player.setLoop(8, 12),
-      changes: { seconds: 8, loop: { from: 8, to: 12, countIn: NO_COUNT_IN } },
+      changes: { seconds: 8, loop: { from: 8, to: 12 } },
     },
     {
       name: 'marcar un trozo con la canción dentro',
       order: () => player.setLoop(2, 12),
-      changes: { loop: { from: 2, to: 12, countIn: NO_COUNT_IN } },
+      changes: { loop: { from: 2, to: 12 } },
     },
     { name: 'cambiar la velocidad', order: () => player.setSpeed(0.5), changes: { speed: 0.5 } },
     { name: 'activar la cuenta atrás', order: () => player.setCountInEnabled(true), changes: {} },
@@ -263,7 +263,7 @@ describe('Cada orden da su estado completo para el motor', () => {
     expect(sent).toEqual([{ ...STOPPED, startsAt: clock + LEAD, seconds: 2 }]);
   });
 
-  it('la cuenta completa al reproducir, y la de cada vuelta con el compás del principio del trozo', () => {
+  it('la cuenta completa al reproducir, y el trozo sin cuenta propia', () => {
     player.setLoop(12, 18);
     player.setCountInEnabled(true);
     player.seek(6);
@@ -277,7 +277,7 @@ describe('Cada orden da su estado completo para el motor', () => {
         playing: true,
         seconds: 6,
         countIn: { beats: 4, secondsPerBeat: 0.5, total: 4 },
-        loop: { from: 12, to: 18, countIn: { beats: 6, secondsPerBeat: 0.25, total: 6 } },
+        loop: { from: 12, to: 18 },
         speed: 1,
       },
     ]);
@@ -301,7 +301,7 @@ describe('Cada orden da su estado completo para el motor', () => {
     ]);
   });
 
-  it('desactivar la cuenta no corta la empezada, pero quita la de las vueltas', () => {
+  it('desactivar la cuenta no corta la empezada', () => {
     player.setLoop(4, 10);
     player.setCountInEnabled(true);
     elapse(LEAD);
@@ -310,7 +310,7 @@ describe('Cada orden da su estado completo para el motor', () => {
 
     expect(sent).toHaveLength(1);
     expect(sent[0]!.countIn).toEqual({ beats: 2.75, secondsPerBeat: 0.5, total: 4 });
-    expect(sent[0]!.loop).toEqual({ from: 4, to: 10, countIn: NO_COUNT_IN });
+    expect(sent[0]!.loop).toEqual({ from: 4, to: 10 });
   });
 
   it('con la canción terminada, saltar la deja parada', () => {
@@ -351,20 +351,13 @@ describe('El motor, con los estados recibidos, va por el mismo punto', () => {
    */
   function engineAt(transport: Transport, at: number) {
     let engineClock = transport.startsAt;
-    let starting = false;
     const { loop, countIn } = transport;
-    const engine = createPlayer(
-      () => engineClock,
-      DURATION,
-      () => (starting || loop === null ? countIn : loop.countIn),
-    );
+    const engine = createPlayer(() => engineClock, DURATION, () => countIn);
     engine.setSpeed(transport.speed);
     if (loop) engine.setLoop(loop.from, loop.to);
     engine.seek(transport.seconds);
     engine.setCountInEnabled(true);
-    starting = true;
     if (transport.playing) engine.play();
-    starting = false;
     engineClock = at;
     return { seconds: engine.seconds(), isPlaying: engine.isPlaying(), countIn: engine.countIn() };
   }

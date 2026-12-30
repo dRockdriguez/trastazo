@@ -61,7 +61,7 @@
       "playing": false,
       "seconds": 9,
       "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
-      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "loop": { "from": 4, "to": 10 },
       "speed": 1
     },
     "checks": [
@@ -96,7 +96,7 @@
       "playing": true,
       "seconds": 4,
       "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
-      "loop": { "from": 4, "to": 10, "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 } },
+      "loop": { "from": 4, "to": 10 },
       "speed": 1
     },
     "checks": [
@@ -117,7 +117,7 @@
       "playing": true,
       "seconds": 1,
       "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
-      "loop": { "from": 4, "to": 10, "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 } },
+      "loop": { "from": 4, "to": 10 },
       "speed": 1
     },
     "checks": [
@@ -137,7 +137,7 @@
       "playing": true,
       "seconds": 18,
       "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
-      "loop": { "from": 18, "to": 24, "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 } },
+      "loop": { "from": 18, "to": 24 },
       "speed": 1
     },
     "checks": [
@@ -155,7 +155,7 @@
       "playing": true,
       "seconds": 4,
       "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
-      "loop": { "from": 4, "to": 10, "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 } },
+      "loop": { "from": 4, "to": 10 },
       "speed": 1
     },
     "checks": [
@@ -212,7 +212,7 @@
     ]
   },
   {
-    "name": "Cada vuelta con su cuenta atrás",
+    "name": "Solo la primera vuelta lleva cuenta atrás",
     "duration": 24,
     "transport": {
       "type": "setTransport",
@@ -220,24 +220,21 @@
       "playing": true,
       "seconds": 4,
       "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 },
-      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "loop": { "from": 4, "to": 10 },
       "speed": 1
     },
     "checks": [
       { "at": 1000, "seconds": 4, "countIn": 4, "playing": true },
       { "at": 1002, "seconds": 4, "countIn": null, "playing": true },
       { "at": 1007.5, "seconds": 9.5, "countIn": null, "playing": true },
-      { "at": 1008, "seconds": 4, "countIn": 4, "playing": true },
-      { "at": 1008.5, "seconds": 4, "countIn": 3, "playing": true },
-      { "at": 1009.75, "seconds": 4, "countIn": 1, "playing": true },
-      { "at": 1010, "seconds": 4, "countIn": null, "playing": true },
-      { "at": 1011, "seconds": 5, "countIn": null, "playing": true },
-      { "at": 1016, "seconds": 4, "countIn": 4, "playing": true },
-      { "at": 1018, "seconds": 4, "countIn": null, "playing": true }
+      { "at": 1008, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1009, "seconds": 5, "countIn": null, "playing": true },
+      { "at": 1014, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1015, "seconds": 5, "countIn": null, "playing": true }
     ]
   },
   {
-    "name": "Cien vueltas con cuenta atrás",
+    "name": "Cien vueltas después de la cuenta atrás",
     "duration": 24,
     "transport": {
       "type": "setTransport",
@@ -245,18 +242,18 @@
       "playing": true,
       "seconds": 4,
       "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 },
-      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "loop": { "from": 4, "to": 10 },
       "speed": 1
     },
     "checks": [
-      { "at": 1792, "seconds": 4, "countIn": 4, "playing": true },
-      { "at": 1793, "seconds": 4, "countIn": 2, "playing": true },
-      { "at": 1794, "seconds": 4, "countIn": null, "playing": true },
-      { "at": 1799.5, "seconds": 9.5, "countIn": null, "playing": true }
+      { "at": 1601.5, "seconds": 9.5, "countIn": null, "playing": true },
+      { "at": 1602, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1603, "seconds": 5, "countIn": null, "playing": true },
+      { "at": 1607.5, "seconds": 9.5, "countIn": null, "playing": true }
     ]
   },
   {
-    "name": "Reproducir dentro del trozo sin cuenta y dar la vuelta con ella",
+    "name": "Reproducir dentro del trozo y dar la vuelta",
     "duration": 24,
     "transport": {
       "type": "setTransport",
@@ -264,15 +261,15 @@
       "playing": true,
       "seconds": 8,
       "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
-      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "loop": { "from": 4, "to": 10 },
       "speed": 1
     },
     "checks": [
       { "at": 1001.5, "seconds": 9.5, "countIn": null, "playing": true },
-      { "at": 1002, "seconds": 4, "countIn": 4, "playing": true },
-      { "at": 1003, "seconds": 4, "countIn": 2, "playing": true },
-      { "at": 1004, "seconds": 4, "countIn": null, "playing": true },
-      { "at": 1005, "seconds": 5, "countIn": null, "playing": true }
+      { "at": 1002, "seconds": 4, "countIn": null, "playing": true },
+      { "at": 1003, "seconds": 5, "countIn": null, "playing": true },
+      { "at": 1005, "seconds": 7, "countIn": null, "playing": true },
+      { "at": 1008, "seconds": 4, "countIn": null, "playing": true }
     ]
   },
   {
@@ -316,7 +313,7 @@
     ]
   },
   {
-    "name": "Trozo con cuenta atrás al 75 %",
+    "name": "Trozo al 75 %",
     "duration": 24,
     "transport": {
       "type": "setTransport",
@@ -324,16 +321,16 @@
       "playing": true,
       "seconds": 8,
       "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
-      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "loop": { "from": 4, "to": 10 },
       "speed": 0.75
     },
     "checks": [
       { "at": 1002, "seconds": 9.5, "countIn": null, "playing": true },
-      { "at": 1004, "seconds": 4, "countIn": 2, "playing": true },
-      { "at": 1006, "seconds": 4.5, "countIn": null, "playing": true },
-      { "at": 1008, "seconds": 6, "countIn": null, "playing": true },
-      { "at": 1014, "seconds": 4, "countIn": 3, "playing": true },
-      { "at": 1016, "seconds": 4, "countIn": null, "playing": true }
+      { "at": 1004, "seconds": 5, "countIn": null, "playing": true },
+      { "at": 1006, "seconds": 6.5, "countIn": null, "playing": true },
+      { "at": 1008, "seconds": 8, "countIn": null, "playing": true },
+      { "at": 1014, "seconds": 6.5, "countIn": null, "playing": true },
+      { "at": 1016, "seconds": 8, "countIn": null, "playing": true }
     ]
   },
   {
@@ -345,7 +342,7 @@
       "playing": true,
       "seconds": 12,
       "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
-      "loop": { "from": 4, "to": 10, "countIn": { "beats": 4, "secondsPerBeat": 0.5, "total": 4 } },
+      "loop": { "from": 4, "to": 10 },
       "speed": 1
     },
     "checks": [
@@ -364,7 +361,7 @@
       "playing": true,
       "seconds": 10,
       "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 },
-      "loop": { "from": 4, "to": 10, "countIn": { "beats": 0, "secondsPerBeat": 0, "total": 0 } },
+      "loop": { "from": 4, "to": 10 },
       "speed": 1
     },
     "checks": [
