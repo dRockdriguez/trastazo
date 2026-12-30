@@ -60,5 +60,5 @@ Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código 
 
 ## 9. Pruebas de David
 
-- [ ] 9.1 **David, con el instrumento:** una canción con guitarra y otra con bajo; las marcas coinciden con lo tocado y salen sin retraso molesto (criterios 3 y 11).
-- [ ] 9.2 **David, con el instrumento:** 5 minutos con ToneGrid, 0 cortes y la autopista a 59 imágenes por segundo o más (criterio 12).
+- [x] 9.1 **David, con el instrumento:** una canción con guitarra y otra con bajo; las marcas coinciden con lo tocado y salen sin retraso molesto (criterios 3 y 11).
+- [x] 9.2 **David, con el instrumento:** 5 minutos con ToneGrid, 0 cortes y la autopista a 59 imágenes por segundo o más (criterio 12).

@@ -49,8 +49,8 @@ Lo que se sabe: el prototipo `prototipos/001-deteccion-notas` cumple los límite
 | T2 | Grupos 1-4: detector, medida, juez y motor | S1-S4, S6, S7, S9 | delegada (C++, en paralelo con T3) | hecha | `ae407ad`; 97,1 % notas, 90,9 % acordes |
 | T3 | Grupos 5.2, 6 y 7: puente, qué se comprueba y marcas | S1, S5, S6, S8, S10 | delegada (UI, en paralelo con T2) | hecha | `12c0073`; 798 tests en verde |
 | T4 | Tarea 5.1: protocolo en el motor | S8 | delegada | en curso | |
-| T5 | Grupo 8: comprobación, revisiones y pull request | S1-S10 | en línea | pendiente | |
-| T6 | Grupo 9: pruebas de David | S11, S12 | David | pendiente | |
+| T5 | Grupo 8: comprobación, revisiones y pull request | S1-S10 | en línea | hecha | PR #52 fusionado |
+| T6 | Grupo 9: pruebas de David | S11, S12 | David | hecha | casillas 11 y 12 marcadas; issue #43 cerrada |
 
 El detalle de cada grupo está en `openspec/changes/reconocer-notas/tasks.md`.
 
