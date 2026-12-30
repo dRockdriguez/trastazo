@@ -55,6 +55,7 @@ set(core_sources
     src/Transport.cpp
     src/VideoFile.cpp
     src/VideoProtocol.cpp
+    src/VideoServer.cpp
     src/WindowsRules.cpp)
 
 # La página ya compilada va dentro del ejecutable.
