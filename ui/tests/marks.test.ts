@@ -34,6 +34,22 @@ describe('Las marcas se borran al volver atrás', () => {
     expect(at(0)).toEqual([]);
   });
 
+  it('saltar en marcha: borra la de la nota del destino aunque el primer fotograma ya la haya pasado', () => {
+    const { marks, at } = createChecked();
+    at(1.3);
+    marks.receive({ target: 7, marks: [[0, true]] });
+
+    expect(at(1.016)).toEqual([]);
+  });
+
+  it('un reloj que se corrige unos milisegundos no es un salto: la marca sigue', () => {
+    const { marks, at } = createChecked();
+    at(1.05);
+    marks.receive({ target: 7, marks: [[0, true]] });
+
+    expect(at(1.045)).toEqual([[1, true]]);
+  });
+
   it('Vuelta de un trozo: las notas no llevan marca hasta que vuelven a pasar por la línea', () => {
     const { marks, at } = createChecked();
     at(2.2);

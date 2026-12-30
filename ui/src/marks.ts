@@ -5,6 +5,10 @@ import type { NoteEvent } from './timeline';
 const MIN_SECONDS = 0.5;
 /** Un resultado de una nota que está más por delante que esto es de la vuelta anterior. */
 const MAX_EARLY_SECONDS = 0.05;
+/** Retroceder menos que esto es una corrección del reloj, no un salto. */
+const CLOCK_JITTER_SECONDS = 0.02;
+/** Al saltar en marcha, el primer fotograma ya ha pasado el destino: se borra también lo de justo antes. */
+const LANDING_SECONDS = 0.1;
 
 /** Las notas de un instante que se comprueban juntas y llevan una sola marca. */
 export interface CheckedGroup {
@@ -77,9 +81,9 @@ export function createMarks(): Marks {
       latest = 0;
     },
     at(seconds) {
-      const wentBack = seconds < latest;
+      const wentBack = seconds < latest - CLOCK_JITTER_SECONDS;
       for (const [index, { start, until }] of marks) {
-        if (seconds >= until || (wentBack && start >= seconds)) marks.delete(index);
+        if (seconds >= until || (wentBack && start >= seconds - LANDING_SECONDS)) marks.delete(index);
       }
       latest = seconds;
       return [...marks.values()];

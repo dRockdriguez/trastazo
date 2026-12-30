@@ -62,3 +62,4 @@ El detalle de cada grupo está en `openspec/changes/reconocer-notas/tasks.md`.
 - Ruta: T2 y T3 se delegan en paralelo (unidades grandes, sin archivos compartidos). En cada una el mismo agente hace rojo y verde, porque `tester` e `implementador` no existen en este entorno.
 - Entrega: un solo pull request (una issue, un tema), aunque pasa de 400 líneas.
 - Riesgo: ítem 4 (hilo de análisis y callback de audio). Revisan `revisor`, `revisor-audio` y `evaluador-deteccion`.
+- `revisor`: S6 fallaba al saltar en marcha; corregido con test (RED y GREEN observados). Revisión nativa no disponible: `lens_context_budget_exceeded`.

@@ -9,7 +9,7 @@ Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código 
 
 ## 0. Preparar
 
-- [ ] 0.1 `brew install cmake` (no está en este Mac) y `cd ui && npm ci && npm run build`. Prueba: la orden C++ pasa antes de tocar nada.
+- [x] 0.1 `brew install cmake` (no está en este Mac) y `cd ui && npm ci && npm run build`. Prueba: la orden C++ pasa antes de tocar nada.
 
 ## 1. Detector (`NoteDetector`, `NoteDetectorTests.cpp`; señales sintéticas)
 
@@ -39,19 +39,19 @@ Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código 
 ## 5. Protocolo
 
 - [x] 5.1 `setCheckedNotes` y `noteMarks` en `SoundProtocol`, `SoundController` y `Bridge` (criterio 8), con ejemplos en `desktop/protocol/`: se ignora si está mal formado; `loadSong` lo vacía; nada con la guitarra apagada. Prueba: C++.
-- [ ] 5.2 Lo mismo en `sound-bridge.ts`. Prueba: UI(sound-bridge.test.ts).
+- [x] 5.2 Lo mismo en `sound-bridge.ts`. Prueba: UI(sound-bridge.test.ts).
 
 ## 6. Qué se comprueba
 
-- [ ] 6.1 `key` y `unpicked` en `note-reader.ts` y `timeline.ts` (criterios 1 y 5): muertas, hammer-on, pull-off, ligado de mano izquierda, slide ligado sin marca; slide con repique sí; afinación y cejilla. Prueba: UI(score-reader.test.ts) y UI(timeline.test.ts).
-- [ ] 6.2 Envío desde `playback-panel.ts` (criterios 5 y 8): grupos por instante; batería vacío; navegador nada; al cambiar de pista o archivo, `target` nuevo. Prueba: UI(screen-sound.test.ts).
+- [x] 6.1 `key` y `unpicked` en `note-reader.ts` y `timeline.ts` (criterios 1 y 5): muertas, hammer-on, pull-off, ligado de mano izquierda, slide ligado sin marca; slide con repique sí; afinación y cejilla. Prueba: UI(score-reader.test.ts) y UI(timeline.test.ts).
+- [x] 6.2 Envío desde `playback-panel.ts` (criterios 5 y 8): grupos por instante; batería vacío; navegador nada; al cambiar de pista o archivo, `target` nuevo. Prueba: UI(screen-sound.test.ts).
 
 ## 7. Marcas
 
-- [ ] 7.1 `marks.ts` (criterio 6): borrar al retroceder, incluida la nota del punto; vuelta de trozo; resultado atrasado; otro `target`; guitarra apagada. Prueba: UI(marks.test.ts).
-- [ ] 7.2 La vista lleva las marcas (criterios 1, 5 y 8): una por acorde, al menos 0,5 s, nada en batería ni navegador. Prueba: UI(screen-sound.test.ts).
-- [ ] 7.3 Leyenda con ✓ y ✗ solo en la app de escritorio (criterios 8 y 10). Prueba: UI(screen-legend.test.ts).
-- [ ] 7.4 Dibujo de ✓ y ✗ en `highway.ts`, sobre la línea, sin verde ni rojo. Aspecto, sin test previo: se comprueba en el navegador dando marcas de prueba.
+- [x] 7.1 `marks.ts` (criterio 6): borrar al retroceder, incluida la nota del punto; vuelta de trozo; resultado atrasado; otro `target`; guitarra apagada. Prueba: UI(marks.test.ts).
+- [x] 7.2 La vista lleva las marcas (criterios 1, 5 y 8): una por acorde, al menos 0,5 s, nada en batería ni navegador. Prueba: UI(screen-sound.test.ts).
+- [x] 7.3 Leyenda con ✓ y ✗ solo en la app de escritorio (criterios 8 y 10). Prueba: UI(screen-legend.test.ts).
+- [x] 7.4 Dibujo de ✓ y ✗ en `highway.ts`, sobre la línea, sin verde ni rojo. Aspecto, sin test previo: se comprueba en el navegador dando marcas de prueba.
 
 ## 8. Comprobación final
 
