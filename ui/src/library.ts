@@ -2,6 +2,7 @@ import { fromBase64, toBase64 } from './base64';
 import { createButton, createElementWithText } from './elements';
 import type { Score } from './score-reader';
 import type { LibraryBridge, LibraryCommand, LibraryInstrument, LibrarySong } from './library-bridge';
+import { searchSongs, songName } from './library-list';
 import { readScore, readScoreFile, unreadableText, UNKNOWN_ARTIST } from './preparation';
 
 const INSTRUMENT_NAMES: Record<LibraryInstrument, string> = { guitar: 'Guitarra', bass: 'Bajo', drums: 'Batería' };
@@ -67,18 +68,35 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
   const songList = document.createElement('ul');
   songList.setAttribute('aria-label', 'Canciones');
 
+  const searchBox = document.createElement('input');
+  searchBox.type = 'search';
+  const searchLabel = createElementWithText('label', 'Buscar');
+  searchLabel.append(searchBox);
+  searchBox.addEventListener('input', showSongs);
+
+  /** Todas las de la biblioteca, se vean o no. */
+  let songs: LibrarySong[] = [];
+
+  function showSongs(): void {
+    songList.replaceChildren(
+      ...searchSongs(songs, searchBox.value).map((song) =>
+        createSongRow(song, () => request(song), () => removal.ask(song)),
+      ),
+    );
+  }
+
   const removal = createRemovalDialog((id) => bridge.send({ type: 'removeSong', id }));
 
   const element = document.createElement('section');
   element.className = 'library';
   element.setAttribute('aria-label', 'Biblioteca');
-  element.append(label, notice, emptyExplanation, songList, removal.element);
+  element.append(label, searchLabel, notice, emptyExplanation, songList, removal.element);
 
   bridge.onEvent((event) => {
     if (event.type === 'library') {
       emptyExplanation.hidden = event.songs.length > 0;
-      songList.replaceChildren(...event.songs.map((song) =>
-        createSongRow(song, () => request(song), () => removal.ask(song))));
+      songs = event.songs;
+      showSongs();
     } else if (event.type === 'addResult') {
       if (event.result === 'duplicate') report(`"${event.fileName}" ya está en la biblioteca.`);
       else if (event.result === 'failed') report(`No se ha podido guardar "${event.fileName}".`);
@@ -110,9 +128,6 @@ async function addCommand(file: File): Promise<LibraryCommand | null> {
     instruments: [...new Set(instruments)],
   };
 }
-
-/** El nombre con el que se ve la canción: su título o, si no tiene, el nombre del archivo. */
-const songName = ({ title, fileName }: LibrarySong) => title || fileName;
 
 /** La confirmación antes de quitar una canción. Escape la cierra, como «Cancelar». */
 function createRemovalDialog(onConfirm: (id: string) => void): {

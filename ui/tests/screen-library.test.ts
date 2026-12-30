@@ -23,6 +23,7 @@ import {
   startAppInBrowser,
   state,
   textOf,
+  visible,
 } from './screen-helpers';
 
 vi.mock('../src/highway', async () => ({ createHighway: (await import('./screen-helpers')).createFakeHighway }));
@@ -549,5 +550,53 @@ describe('Quitar una canción', () => {
     click('Quitar');
 
     expect(removeCommands(app)).toEqual([{ type: 'removeSong', id: SONG.id }]);
+  });
+});
+
+function search(text: string): void {
+  const box = visible<HTMLInputElement>('input[type="search"]', 'Buscar');
+  box.value = text;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+describe('Buscar', () => {
+  const TREE = { ...SONG, id: 'arbol', title: 'Canción del Árbol', folderId: 'rock' };
+  const RIVER = { ...SONG, id: 'rio', title: 'El río', artist: 'Peña Índigo' };
+  const FOLDERS = [{ id: 'rock', name: 'Rock' }];
+
+  function startWithFolder(): FakeLibraryApp {
+    const app = startDesktopApp();
+    app.send({ type: 'library', folders: FOLDERS, songs: [TREE, RIVER] });
+    return app;
+  }
+
+  it('Con tildes y en otra carpeta: se ve con «cancion del arbol» y con «ÁRBOL», y al borrar vuelven todas', () => {
+    startWithFolder();
+
+    for (const text of ['cancion del arbol', 'ÁRBOL']) {
+      search(text);
+      expect(songRows()).toEqual([expect.stringContaining('Canción del Árbol')]);
+    }
+
+    search('');
+    expect(songRows()).toHaveLength(2);
+  });
+
+  it('al llegar la biblioteca otra vez se sigue viendo solo lo que se busca', () => {
+    const app = startWithFolder();
+    search('indigo');
+
+    app.send({ type: 'library', folders: FOLDERS, songs: [TREE, { ...RIVER, timesPlayed: 2 }] });
+
+    expect(songRows()).toEqual([expect.stringContaining('El río')]);
+  });
+
+  it('sin coincidencias no se ve ninguna canción ni la explicación de la biblioteca vacía', () => {
+    startWithFolder();
+
+    search('zzz');
+
+    expect(songRows()).toEqual([]);
+    expect(emptyExplanations()).toHaveLength(0);
   });
 });
