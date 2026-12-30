@@ -44,6 +44,7 @@ set(core_sources
     src/JsonValues.cpp
     src/JuceAudioDevices.cpp
     src/JucePluginHost.cpp
+    src/LibraryStore.cpp
     src/Measurements.cpp
     src/OutputTap.cpp
     src/PageServer.cpp
