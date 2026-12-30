@@ -9,4 +9,4 @@
 ## 3. Documentación y prueba
 
 - [x] 3.1 El README dice que la cuenta es solo antes de empezar.
-- [ ] 3.2 **David, con el instrumento:** practicando un bucle, el paso de una vuelta a otra se oye seguido (criterio 7).
+- [x] 3.2 **David, con el instrumento:** practicando un bucle, el paso de una vuelta a otra se oye seguido (criterio 7).
