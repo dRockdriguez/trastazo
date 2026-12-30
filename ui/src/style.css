@@ -1,49 +1,116 @@
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
+  font-family: 'Jost Variable', system-ui, sans-serif;
   line-height: 1.5;
+  --amber: #ffc94d;
+  --amber-dark: #a87d1c;
+  --ink: #0a121b;
+  --text: #eef4f9;
+  --muted: #c0d0dd;
+  --dim: #9db1c2;
+  --surface: #121f2c;
+  --control: #213140;
+  --line: #3a5064;
+  accent-color: var(--amber);
 }
 
 body {
   margin: 0;
-  background: #0a121b;
-  color: #e8f1f8;
+  background: var(--ink);
+  color: var(--text);
 }
 
-/* Tienen su propio display, que ganaría al del navegador. */
+/* Tienen su propio display, que ganaría al del navegador, también con selectores más concretos. */
 .library[hidden],
 .folders form[hidden],
 .preparation[hidden],
 .game[hidden],
 .count-in[hidden] {
-  display: none;
+  display: none !important;
 }
 
 :focus-visible {
-  outline: 3px solid;
+  outline: 3px solid #fff;
   outline-offset: 2px;
 }
 
-button {
+button,
+.open-score,
+.add-songs {
+  box-sizing: border-box;
   min-height: 44px;
   padding: 0.5rem 1rem;
-  border: 2px solid;
-  border-radius: 0.5rem;
-  background: #14202c;
-  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--control);
+  color: var(--text);
   font: inherit;
+  font-weight: 600;
   cursor: pointer;
 }
 
-button[aria-pressed='true'] {
-  border-color: #e8f1f8;
-  background: #e8f1f8;
-  color: #0a121b;
+button:hover:enabled,
+.open-score:hover,
+.add-songs:hover {
+  border-color: var(--muted);
 }
 
+/* Sin transparencia, para que se sigan leyendo. */
 button:disabled {
-  opacity: 0.45;
+  border-style: dashed;
+  background: var(--surface);
+  color: var(--dim);
   cursor: not-allowed;
+}
+
+/* Los que se encienden y apagan llevan una luz. */
+button[aria-pressed]::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  border: 2px solid var(--dim);
+  border-radius: 50%;
+  vertical-align: 0.05em;
+}
+
+button[aria-pressed='true']::before {
+  border-color: var(--amber);
+  background: var(--amber);
+  box-shadow: 0 0 0.5rem 0.125rem rgb(255 201 77 / 70%);
+}
+
+select,
+input[type='search'],
+input[type='text'] {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+select:disabled {
+  color: var(--dim);
+}
+
+input[type='radio'],
+input[type='checkbox'] {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+}
+
+input[type='range'] {
+  margin: 0;
+  cursor: pointer;
 }
 
 h1,
@@ -66,16 +133,34 @@ ul {
   outline: none;
 }
 
-/* Preparación: una columna con un apartado debajo de otro. */
+/* El local de ensayo, oscurecido para que los textos se lean. */
+.library,
+.preparation {
+  box-sizing: border-box;
+  height: 100dvh;
+  overflow: auto;
+  padding: 1.5rem max(2.5rem, (100% - 84rem) / 2) 1.25rem;
+  background:
+    linear-gradient(rgb(4 9 15 / 25%), rgb(4 9 15 / 0%) 45%, rgb(4 9 15 / 55%)),
+    linear-gradient(90deg, rgb(4 9 15 / 65%), rgb(4 9 15 / 50%) 65%, rgb(4 9 15 / 10%)),
+    var(--ink) url('./assets/local-de-ensayo.jpg') center / cover;
+}
+
+/* El nombre de la pantalla, abajo a la derecha. */
+.screen-name {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: right;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px #000;
+}
+
+/* Preparación: el menú de pistas, con «Tocar» siempre debajo. */
 .preparation {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  box-sizing: border-box;
-  max-width: 44rem;
-  min-height: 100dvh;
-  margin: 0 auto;
-  padding: 2rem 1rem 0;
+  gap: 1rem;
 }
 
 .preparation > button {
@@ -85,17 +170,14 @@ ul {
 .open-score,
 .add-songs {
   position: relative;
+  display: inline-flex;
+  align-items: center;
   align-self: flex-start;
-  padding: 0.625rem 1.25rem;
-  border: 2px solid;
-  border-radius: 0.5rem;
-  background: #14202c;
-  cursor: pointer;
 }
 
 .open-score:focus-within,
 .add-songs:focus-within {
-  outline: 3px solid;
+  outline: 3px solid #fff;
   outline-offset: 2px;
 }
 
@@ -111,8 +193,9 @@ ul {
 
 [role='alert']:not(:empty) {
   padding: 0.75rem 1rem;
-  border: 2px solid #ffc94d;
-  border-radius: 0.5rem;
+  border: 2px solid var(--amber);
+  border-radius: 0.375rem;
+  background: var(--surface);
 }
 
 [role='alert']:empty,
@@ -120,111 +203,131 @@ ul {
   display: none;
 }
 
+.score {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 12rem;
+  text-shadow: 0 2px 6px #000;
+}
+
 .score h1 {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   line-height: 1.25;
 }
 
 .score h1 + p {
-  color: #a9bccb;
+  color: var(--muted);
 }
 
+/* Con muchas pistas se desplaza por dentro, y "Tocar" queda fuera. */
 .score ul {
-  margin-top: 1.25rem;
-  overflow: hidden;
-  border: 1px solid #2b3d4d;
-  border-radius: 0.75rem;
-  background: #0f1b26;
-}
-
-.score li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 1rem;
-  padding: 0.5rem 1rem;
-}
-
-.score li + li {
-  border-top: 1px solid #2b3d4d;
-}
-
-.score li:has(:checked) {
-  background: #1b3040;
-}
-
-.score li strong {
-  flex: 1 1 6rem;
-  overflow-wrap: anywhere;
-}
-
-.score li span {
-  width: 6rem;
-  color: #a9bccb;
+  min-height: 0;
+  margin: 1rem 0 0 -0.75rem;
+  overflow: auto;
 }
 
 .score li label {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
   min-height: 44px;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.375rem;
   cursor: pointer;
 }
 
+/* La fila entera es la opción: el círculo no se ve, y el foco rodea la fila. */
+.score li input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.score li label:has(:focus-visible) {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+}
+
+.score li strong {
+  min-width: 0;
+  font-size: clamp(1.75rem, 6vh, 3rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.score li label:hover:not(:has(:disabled)) strong {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.score li:has(:checked) strong {
+  color: var(--amber);
+}
+
+/* El instrumento de la elegida va con sus datos. El de las que no se tocan, a su lado. */
+.score li span {
+  display: none;
+}
+
 .score li label:has(:disabled) {
-  color: GrayText;
+  color: var(--dim);
   cursor: not-allowed;
 }
 
-input[type='radio'],
-input[type='checkbox'] {
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-  margin: 0;
+.score li label:has(:disabled) strong {
+  font-size: clamp(1.25rem, 3.5vh, 1.75rem);
+}
+
+.score li label:has(:disabled) span {
+  display: inline;
 }
 
 .score section {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.5rem;
-  margin-top: 1.25rem;
+  gap: 0 0.5rem;
+  padding: 0 0.75rem 0.5rem;
+  font-weight: 500;
 }
 
-.score h2 {
-  flex-basis: 100%;
-  font-size: 1.25rem;
+.score section p + p::before {
+  content: '· ';
 }
 
-/* Biblioteca: las herramientas arriba y, debajo, las carpetas al lado de las canciones. */
+/* Biblioteca: las carpetas y las herramientas arriba y, debajo, las canciones. */
 .library {
   display: grid;
-  grid-template-columns: 12rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  grid-template-rows: auto auto minmax(14rem, 1fr) auto;
   grid-template-areas:
-    'toolbar toolbar'
+    'folders toolbar'
     'notice notice'
-    'folders catalog';
-  align-content: start;
-  gap: 1rem;
-  box-sizing: border-box;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 2rem 1rem;
+    'catalog catalog'
+    'name name';
+  gap: 0.75rem 1.5rem;
 }
 
 .toolbar {
   grid-area: toolbar;
   display: flex;
   flex-wrap: wrap;
+  align-content: start;
+  justify-content: flex-end;
   align-items: center;
-  gap: 0.75rem 1.5rem;
+  gap: 0.75rem;
+  max-width: 36rem;
 }
 
 .toolbar label:not(.add-songs),
 .mover label {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
+  text-shadow: 0 1px 4px #000;
 }
 
 /* El buscador se queda con lo que dejan los demás. */
@@ -236,33 +339,41 @@ input[type='checkbox'] {
   flex: 1;
 }
 
+.add-songs {
+  order: 1;
+}
+
 .library [role='alert'] {
   grid-area: notice;
 }
 
 .folders {
   grid-area: folders;
-}
-
-.folders,
-.folders nav,
-.folders form,
-.folders label {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   min-width: 0;
 }
 
-.folders {
-  gap: 1.5rem;
+.folders nav,
+.folders form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
-/* En columna, el campo crecería hasta llenar el hueco. */
+.folders label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  text-shadow: 0 1px 4px #000;
+}
+
 .folders input {
-  box-sizing: border-box;
-  height: 44px;
-  flex: none;
+  width: 12rem;
 }
 
 .folders nav button {
@@ -270,59 +381,64 @@ input[type='checkbox'] {
   overflow-wrap: anywhere;
 }
 
+/* La carpeta que se está viendo, en ámbar. No es un botón que se encienda. */
+.folders nav button[aria-pressed]::before {
+  content: none;
+}
+
+.folders nav button[aria-pressed='true'] {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: var(--ink);
+}
+
 .catalog {
   grid-area: catalog;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.75rem;
   min-width: 0;
+  min-height: 0;
+}
+
+.library > .screen-name {
+  grid-area: name;
 }
 
 .mover {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  align-self: flex-end;
   gap: 0.75rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--surface);
 }
 
 .mover select {
   max-width: 16rem;
 }
 
-.songs:not(:empty) {
-  border: 1px solid #2b3d4d;
-  border-radius: 0.75rem;
-  background: #0f1b26;
+.songs {
+  min-height: 0;
+  overflow: auto;
+  text-shadow: 0 1px 4px #000;
 }
 
 /* El título en una línea y los datos debajo, en columnas que se alinean entre canciones. */
 .songs li {
   display: grid;
-  grid-template-columns: auto repeat(2, minmax(0, 1fr)) repeat(3, 4.75rem) auto;
+  grid-template-columns: auto repeat(2, minmax(0, 1fr)) repeat(3, 5rem) auto;
   align-items: center;
   gap: 0 0.75rem;
-  padding: 0.5rem 0.75rem;
-}
-
-.songs li + li {
-  border-top: 1px solid #2b3d4d;
+  margin-bottom: 0.25rem;
+  padding: 0.25rem 0.75rem 0.5rem;
+  border-radius: 0.375rem;
+  background: rgb(8 15 23 / 55%);
 }
 
 .songs li:has(:checked) {
-  background: #1b3040;
-}
-
-/* Para que el fondo de una marcada no se salga de las esquinas de la lista. */
-.songs li:first-child {
-  border-radius: 0.75rem 0.75rem 0 0;
-}
-
-.songs li:last-child {
-  border-radius: 0 0 0.75rem 0.75rem;
-}
-
-.songs li:only-child {
-  border-radius: 0.75rem;
+  background: rgb(33 49 64 / 92%);
 }
 
 .songs input {
@@ -336,9 +452,18 @@ input[type='checkbox'] {
   padding-inline: 0;
   border: 0;
   background: none;
+  font-size: 1.75rem;
   font-weight: 700;
+  line-height: 1.2;
   text-align: left;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
+}
+
+.songs li:has(:checked) button:first-of-type,
+.songs li button:first-of-type:hover,
+.songs li button:first-of-type:focus-visible {
+  color: var(--amber);
 }
 
 .songs li button:last-of-type {
@@ -347,8 +472,8 @@ input[type='checkbox'] {
 }
 
 .songs span {
-  color: #a9bccb;
-  font-size: 0.875rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
   overflow-wrap: anywhere;
 }
 
@@ -357,9 +482,9 @@ input[type='checkbox'] {
   box-sizing: border-box;
   width: min(28rem, 100vw - 2rem);
   padding: 1.5rem;
-  border: 1px solid #2b3d4d;
-  border-radius: 0.75rem;
-  background: #0f1b26;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
   color: inherit;
 }
 
@@ -371,7 +496,7 @@ input[type='checkbox'] {
 }
 
 .removal::backdrop {
-  background: rgb(7 17 27 / 80%);
+  background: rgb(4 9 15 / 80%);
 }
 
 .removal h2,
@@ -382,46 +507,134 @@ input[type='checkbox'] {
 .removal h2 {
   font-size: 1.25rem;
   line-height: 1.25;
+  text-transform: uppercase;
+}
+
+/* Con Sonido, que va en su columna a la derecha, para no tapar el menú. */
+.preparation:has(.sound-corner) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+  grid-template-rows: auto auto minmax(12rem, 1fr) auto;
+  column-gap: 1.5rem;
+}
+
+.preparation:has(.sound-corner) > * {
+  grid-column: 1;
+}
+
+.preparation:has(.sound-corner) > :first-child {
+  grid-row: 1;
+  justify-self: start;
+}
+
+.preparation > [role='alert'] {
+  grid-row: 2;
+}
+
+.preparation > .score {
+  grid-row: 3;
+}
+
+.preparation:has(.sound-corner) > .sound-corner {
+  grid-area: 1 / 2 / 4 / 3;
+}
+
+.preparation:has(.sound-corner) > .start {
+  grid-area: 4 / 1 / 5 / -1;
+}
+
+/* Si no cabe todo, se desplaza por dentro. El margen deja sitio al contorno del foco. */
+.sound-corner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  margin: -5px;
+  padding: 5px;
+  overflow: auto;
+}
+
+.sound-corner > * {
+  flex: none;
+}
+
+.sound-bar {
+  display: flex;
+  align-self: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  border-radius: 0.375rem;
+  background: var(--surface);
+}
+
+.sound-bar .level span {
+  display: none;
+}
+
+.sound-corner [role='status']:empty,
+.sound[hidden] {
+  display: none;
+}
+
+.sound-corner .sound-notices {
+  padding: 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--surface);
+  font-size: 0.9375rem;
+}
+
+.sound-corner > [role='status'] {
+  padding-inline: 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--surface);
+}
+
+.sound-corner > .sound-notices {
+  padding: 0.75rem;
+}
+
+/* El foco solo dice que se está dentro del panel. */
+.sound:focus {
+  outline: none;
 }
 
 /* Sonido: una tarjeta, que solo existe en la app de escritorio. */
 .sound {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 1px solid #2b3d4d;
-  border-radius: 0.75rem;
-  background: #0f1b26;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: rgb(18 31 44 / 96%);
+  font-size: 0.9375rem;
 }
 
 .sound header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
 }
 
 .sound h2 {
-  font-size: 1.25rem;
-  line-height: 1.25;
+  font-size: 1.125rem;
+  text-transform: uppercase;
 }
 
-/* Las tres listas empiezan a la misma altura, detrás de "Entrada", "Salida" y "Plugin". */
-.sound select,
-.recording select,
-.library select,
-.library input[type='search'],
-.library input[type='text'] {
-  min-width: 0;
-  min-height: 44px;
-  padding: 0.5rem;
-  border: 2px solid #a9bccb;
-  border-radius: 0.5rem;
-  background: #14202c;
-  color: inherit;
-  font: inherit;
-  text-overflow: ellipsis;
+/* «Cerrar» se ve como un aspa, y el texto sigue siendo su nombre. */
+.sound header button {
+  min-width: 44px;
+  border-color: transparent;
+  background: none;
+  font-size: 0;
+}
+
+.sound header button::before {
+  content: '×';
+  font-size: 1.75rem;
+  line-height: 1;
 }
 
 .sound > label,
@@ -434,13 +647,12 @@ input[type='checkbox'] {
 
 .plugin {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
-.plugin label {
-  flex: 1 1 18rem;
+.plugin button {
+  margin-left: 4.75rem;
 }
 
 .sound-controls,
@@ -449,6 +661,48 @@ input[type='checkbox'] {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
+}
+
+/* En el panel: el botón y el nivel en una línea, y debajo los dos volúmenes. */
+.sound .sound-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+}
+
+.sound .guitar {
+  display: contents;
+}
+
+.sound .guitar button {
+  grid-area: 1 / 1;
+  justify-self: start;
+}
+
+.sound .guitar .level {
+  grid-area: 1 / 2;
+}
+
+.sound .level span {
+  display: none;
+}
+
+.sound .percentage-slider {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 3.25rem;
+}
+
+.sound .guitar .percentage-slider {
+  grid-row: 2;
+}
+
+.sound .sound-controls > .percentage-slider {
+  grid-row: 3;
+}
+
+.sound .percentage-slider input {
+  width: 100%;
 }
 
 .percentage-slider,
@@ -472,11 +726,10 @@ input[type='checkbox'] {
 }
 
 .meter {
+  position: relative;
   height: 0.75rem;
   overflow: hidden;
-  border: 1px solid #a9bccb;
-  border-radius: 0.375rem;
-  background: #07111b;
+  background: #3a4d5f;
 }
 
 .meter div {
@@ -486,47 +739,83 @@ input[type='checkbox'] {
   will-change: transform;
 }
 
+/* Las rayas que lo parten en trozos. */
+.meter::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 0.375rem, var(--surface) 0.375rem 0.5625rem);
+}
+
 .sound-notices:empty {
   display: none;
 }
 
 .sound-notices p {
   padding-left: 0.75rem;
-  border-left: 4px solid #ffc94d;
+  border-left: 4px solid var(--amber);
 }
 
 .sound-notices p + p {
   margin-top: 0.375rem;
 }
 
-/* Siempre a la vista, aunque la partitura tenga muchas pistas. */
+/* «Tocar» a la izquierda y, a la derecha, el nombre de la pantalla y las teclas. */
 .start {
-  position: sticky;
-  bottom: 0;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
+  align-items: flex-end;
   gap: 0.75rem 1.5rem;
   margin-top: auto;
-  padding: 1rem 0;
-  border-top: 1px solid #2b3d4d;
-  background: #0a121b;
+  text-shadow: 0 1px 4px #000;
 }
 
-.start p {
-  flex: 1 1 14rem;
+.start > p {
+  flex: 1 1 10rem;
+  align-self: center;
+}
+
+.screen-corner {
+  margin-left: auto;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.keys kbd {
+  display: inline-block;
+  min-width: 1rem;
+  margin-right: 0.25rem;
+  padding: 0 0.375rem;
+  border-radius: 0.25rem;
+  background: var(--text);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: none;
 }
 
 .start button {
-  min-width: 10rem;
+  min-width: 11rem;
+  min-height: 3.5rem;
+  font-size: 1.5rem;
   font-weight: 700;
+  text-transform: uppercase;
+  text-shadow: none;
 }
 
 .start button:enabled {
-  border-color: #ffc94d;
-  background: #ffc94d;
-  color: #0a121b;
+  border-color: var(--amber);
+  background: var(--amber);
+  box-shadow: 0 4px 0 var(--amber-dark);
+  color: var(--ink);
 }
 
 /* Juego: ocupa la ventana, y la autopista se queda con lo que dejan los demás. */
@@ -546,31 +835,46 @@ input[type='checkbox'] {
 }
 
 .game header {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(8rem, 1fr) auto;
+  grid-template-areas:
+    'back title sound'
+    'back track sound';
   align-items: center;
-  gap: 1rem;
+  column-gap: 1rem;
   padding: 0.375rem 1rem;
+  background: var(--surface);
 }
 
-.game header button {
-  flex: none;
+.game header > button {
+  grid-area: back;
+}
+
+.game header > button::before {
+  content: '‹ ';
 }
 
 .game h1,
-.game header p {
+.game header > p {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .game h1 {
+  grid-area: title;
+  align-self: end;
   font-size: 1.125rem;
+  line-height: 1.2;
+  text-transform: uppercase;
 }
 
-.game header p {
-  flex: 1 1000 auto;
-  min-width: 4rem;
-  color: #a9bccb;
+.game header > p {
+  grid-area: track;
+  align-self: start;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.3;
 }
 
 .game .sound-controls,
@@ -580,7 +884,7 @@ input[type='checkbox'] {
 }
 
 .game .sound-controls {
-  margin-left: auto;
+  grid-area: sound;
 }
 
 /* Encima del minimapa, para no tapar las notas. Con muchos se desplaza, para dejar sitio a los controles. */
@@ -594,6 +898,7 @@ input[type='checkbox'] {
 
 /* La autopista o el aviso, con la cuenta atrás y los paneles encima. */
 .view {
+  container-type: size;
   position: relative;
   flex: 1;
   min-height: 8rem;
@@ -658,15 +963,11 @@ input[type='checkbox'] {
   opacity: 0.8;
 }
 
-/* Siempre a la vista, aunque la partitura tenga muchas pistas. */
 .preparation .recording-notice {
-  position: sticky;
-  z-index: 1;
-  top: 1rem;
   padding: 0.75rem 1rem;
-  border: 2px solid #ffc94d;
-  border-radius: 0.5rem;
-  background: #0f1b26;
+  border: 2px solid var(--amber);
+  border-radius: 0.375rem;
+  background: var(--surface);
   text-align: left;
   opacity: 1;
 }
@@ -674,13 +975,13 @@ input[type='checkbox'] {
 /* Encima de cualquiera de las dos pantallas. */
 .closing-notice {
   position: fixed;
-  top: 1rem;
+  top: 50%;
   left: 50%;
   padding: 0.75rem 1rem;
-  border: 2px solid #a9bccb;
+  border: 1px solid var(--line);
   border-radius: 0.5rem;
-  background: #0f1b26;
-  transform: translateX(-50%);
+  background: var(--surface);
+  transform: translate(-50%, -50%);
 }
 
 /* El vídeo por decidir. Su tamaño no depende del vídeo, para que nada se mueva al volver a cargarlo. */
@@ -691,9 +992,9 @@ input[type='checkbox'] {
   height: min(52rem, 100dvh - 4rem);
   max-height: none;
   padding: 1rem;
-  border: 1px solid #2b3d4d;
-  border-radius: 0.75rem;
-  background: #0f1b26;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
   color: inherit;
 }
 
@@ -715,6 +1016,7 @@ input[type='checkbox'] {
 .recorded-video h2 {
   font-size: 1.25rem;
   line-height: 1.25;
+  text-transform: uppercase;
 }
 
 .recorded-video video {
@@ -754,17 +1056,69 @@ input[type='checkbox'] {
 }
 
 .controls {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
+  align-content: center;
   align-items: center;
-  justify-content: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.5rem 1rem;
+  gap: 0.5rem 0.625rem;
+  min-height: 6.5rem;
+  padding: 0.625rem 1rem 0.625rem 16.5rem;
+  background: var(--surface);
 }
 
-/* Para que los demás no se muevan al cambiar entre "Reproducir" y "Pausar". */
-.controls > button:first-child {
-  min-width: 8rem;
+/* Los botones arriba y los deslizadores, el compás y los porcentajes debajo. */
+.controls::after {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+  margin-top: -0.5rem;
+}
+
+/* Con la cámara y el tiempo grabado, «Grabar vídeo» no cabe en la primera fila. */
+.controls > .recording,
+.controls > .percentage-slider,
+.controls > p:last-of-type {
+  order: 2;
+}
+
+/* «Reproducir» / «Pausar», grande y ámbar. Se ve el símbolo, y el texto sigue siendo su nombre. */
+.controls > .play {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-color: var(--amber);
+  background: var(--amber);
+  box-shadow: 0 4px 0 var(--amber-dark);
+  color: var(--ink);
+  font-size: 0;
+  translate: 0 -50%;
+}
+
+.play::before {
+  content: '';
+  display: block;
+  width: 1.75rem;
+  height: 1.875rem;
+  margin: 0 auto;
+  background: var(--ink);
+  clip-path: polygon(10% 0, 100% 50%, 10% 100%);
+}
+
+.play.playing::before {
+  clip-path: polygon(8% 0, 38% 0, 38% 100%, 8% 100%, 8% 0, 62% 0, 92% 0, 92% 100%, 62% 100%, 62% 0);
+}
+
+.controls > p:first-of-type {
+  position: absolute;
+  top: 50%;
+  left: 6.75rem;
+  width: 9rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  translate: 0 -50%;
 }
 
 /* "Quitar repetición" guarda su sitio, para que los demás no se muevan cuando aparece. */
@@ -800,8 +1154,8 @@ input[type='checkbox'] {
   max-width: min(20rem, 50% - 0.75rem);
   max-height: calc(60% - 0.5rem);
   overflow: auto;
-  border-radius: 0.5rem;
-  background: rgb(10 18 27 / 80%);
+  border-radius: 0.375rem;
+  background: var(--surface);
   font-size: 0.875rem;
 }
 
@@ -817,8 +1171,9 @@ input[type='checkbox'] {
   position: sticky;
   top: 0;
   padding: 0.625rem 0.75rem;
-  background: #0a121b;
-  font-weight: 600;
+  background: var(--control);
+  font-weight: 700;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
@@ -937,7 +1292,7 @@ input[type='checkbox'] {
 }
 
 @media (max-width: 100rem) {
-  /* Para que quepan en una fila, con los del sonido y "Quitar repetición". */
+  /* Para que quepan los del sonido y los controles. */
   .game header,
   .controls {
     font-size: 0.875rem;
@@ -953,6 +1308,36 @@ input[type='checkbox'] {
 }
 
 @media (max-width: 75rem) {
+  /* Las herramientas, debajo de las carpetas. */
+  .library {
+    grid-template-areas:
+      'folders folders'
+      'toolbar toolbar'
+      'notice notice'
+      'catalog catalog'
+      'name name';
+    grid-template-rows: auto auto auto minmax(14rem, 1fr) auto;
+  }
+
+  .toolbar {
+    justify-content: flex-start;
+    max-width: none;
+  }
+
+  /* Los controles del sonido van en su propia fila. */
+  .game header:has(.sound-controls) {
+    grid-template-areas:
+      'back title title'
+      'back track track'
+      'sound sound sound';
+    row-gap: 0;
+  }
+
+  .game .sound-controls {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
   /* Más pequeños, para no tapar las notas. */
   .tracks-panel,
   .legend {
@@ -993,52 +1378,38 @@ input[type='checkbox'] {
 
   .controls {
     gap: 0.375rem;
-    padding: 0.5rem;
+    padding: 0.5rem 0.5rem 0.5rem 13.5rem;
     font-size: 0.8125rem;
+  }
+
+  .controls > .play {
+    left: 0.75rem;
+    width: 4rem;
+    height: 4rem;
+  }
+
+  .controls > p:first-of-type {
+    left: 5.5rem;
+    width: 7.5rem;
+    font-size: 1rem;
   }
 
   .controls button {
     padding-inline: 0.5rem;
   }
-
-  .controls > button:first-child {
-    min-width: 5.5rem;
-  }
-
 }
 
 @media (max-width: 62rem) {
-  /* Los controles del sonido van en su propia fila. */
-  .game header:has(.sound-controls) {
-    flex-wrap: wrap;
-    gap: 0 1rem;
-  }
-
-  .game .sound-controls {
-    flex: 1 0 100%;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    margin: 0;
-  }
-
   /* Más alto, para que se vean varias pistas a la vez. */
   .tracks-panel:has(.percentage-slider) {
     max-height: calc(60% - 0.5rem);
   }
 }
 
-@media (max-width: 40rem) {
-  /* El título y la pista van debajo del botón, para que quepan. */
-  .game header {
-    flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-  }
-
-  .game header button {
-    margin-right: 50%;
-  }
-
-  .game h1 {
-    max-width: 65%;
-  }
+/*
+ * Con la cámara, la leyenda acaba por encima del recuadro y se desplaza por dentro. El recuadro mide el 24 % del
+ * ancho, con un margen del 2 %: 20cqw cubre desde 16:9 hasta 4:3.
+ */
+.view:has(.camera-frame:not([hidden])) .legend {
+  max-height: min(60% - 0.5rem, 100% - 20cqw - 1rem);
 }

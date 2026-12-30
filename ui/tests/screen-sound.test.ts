@@ -23,6 +23,7 @@ import {
   open,
   openQuintet,
   openRepeats,
+  openSound,
   play,
   playOption,
   preparation,
@@ -94,6 +95,7 @@ function startInDesktopApp(changes: Partial<SoundState> = {}): FakeDesktopApp {
   const app = createFakeDesktopApp({ ...IN_USE, ...changes });
   startApp(undefined, app.bridge);
   app.sendState();
+  openSound();
   return app;
 }
 
@@ -106,6 +108,8 @@ async function chooseSong(): Promise<void> {
 /** Hace la misma comprobación en la preparación y en el juego. Necesita la pista ya elegida. */
 function inBothStages(check: (stage: HTMLElement) => void): void {
   goToPreparation();
+  // En el navegador no hay Sonido.
+  if (root.querySelector('section[aria-label="Sonido"]')) openSound();
   check(preparation());
   play();
   check(game());
@@ -118,7 +122,16 @@ const findSoundSection = () => findVisible('section', 'Sonido');
 const soundSection = () => visible('section', 'Sonido');
 const list = (name: 'Entrada' | 'Salida' | 'Plugin') => visible<HTMLSelectElement>('select', name);
 const volume = () => visible<HTMLInputElement>('input[type="range"]', 'Volumen de mi instrumento');
-const meter = () => visible('[role="meter"]', 'Nivel de entrada');
+/** El medidor del panel o el del juego, sin contar el del botón «Sonido». */
+const findMeters = () =>
+  findVisible('[role="meter"]', 'Nivel de entrada').filter(
+    (found) => isVisible(game()) || findSoundSection().some((section) => section.contains(found)),
+  );
+function meter(): HTMLElement {
+  const found = findMeters();
+  if (found.length !== 1) throw new Error(`Se esperaba un medidor y hay ${found.length}`);
+  return found[0]!;
+}
 const level = () => Number(meter().getAttribute('aria-valuenow'));
 const guitar = () => ({
   on: button(LISTEN).getAttribute('aria-pressed'),
@@ -155,7 +168,7 @@ describe('3.1 Entrada y salida', () => {
     const guitarControls = () => [
       ...(findButton(LISTEN) ? [LISTEN] : []),
       ...findVisible('input[type="range"]', 'Volumen de mi instrumento').map(accessibleName),
-      ...findVisible('[role="meter"]', 'Nivel de entrada').map(accessibleName),
+      ...findMeters().map(accessibleName),
     ];
     startInDesktopApp();
     await chooseSong();
@@ -292,6 +305,7 @@ describe('3.2 Controles de la guitarra', () => {
     elapse(5);
 
     goToPreparation();
+    openSound();
     elapse(10);
 
     expect(guitar()).toEqual({ on: 'true', disabled: false });
@@ -347,6 +361,7 @@ describe('3.2 Controles de la guitarra', () => {
     // La app no contesta a esta orden.
     chooseVolume(80);
     goToPreparation();
+    openSound();
 
     expect(volume().value).toBe('80');
   });
@@ -446,9 +461,9 @@ describe('3.3 Plugin', () => {
     expect(button(PLUGIN_WINDOW).disabled).toBe(disabled);
   });
 
-  /** Los textos a la vista en Sonido que dicen que algo se está cargando. */
+  /** Los textos a la vista en la preparación que dicen que algo se está cargando. */
   const loadingTexts = () =>
-    [...soundSection().querySelectorAll('*')]
+    [...preparation().querySelectorAll('*')]
       .filter((element) => element.children.length === 0 && isVisible(element))
       .map((element) => element.textContent ?? '')
       .filter((text) => /cargando/i.test(text));

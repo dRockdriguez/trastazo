@@ -13,6 +13,7 @@ import { createSelection, selectTrack, setTrackEnabled, type TrackSelection } fr
 import { createSongClock } from './song-clock';
 import { createSound } from './sound';
 import { createSoundBridge } from './sound-bridge';
+import { nextTabStop } from './tab-order';
 import { createTracksPanel } from './tracks-panel';
 import { createVideoBridge } from './video-bridge';
 import { canRecord, prepare } from './video-encoder';
@@ -107,7 +108,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
       libraryEnvironment.bridge.send({ type: 'requestLibrary' });
       showStage(library!);
     });
-  const preparation = createPreparation(sound?.panel ?? null, {
+  const preparation = createPreparation(sound?.panel.element ?? null, {
     open(score, title) {
       current = { score, title, selection: createSelection(score) };
       playback.open(score);
@@ -132,11 +133,12 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   }, backToLibrary);
 
   const backButton = createButton('Volver a la preparación');
-  backButton.addEventListener('click', () => {
+  const backToPreparation = () => {
     playback.pause();
     recording?.leaveGame();
     showStage(preparation.element);
-  });
+  };
+  backButton.addEventListener('click', backToPreparation);
   const songTitle = document.createElement('h1');
   const trackName = document.createElement('p');
   const header = document.createElement('header');
@@ -152,7 +154,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     header.after(sound.gameNotices);
   }
 
-  if (recording) preparation.element.prepend(recording.preparationNotice);
+  if (recording) sound.panel.addNotice(recording.preparationNotice);
 
   const library =
     environment.library &&
@@ -195,7 +197,65 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     true,
   );
 
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (!game.isConnected || document.querySelector('dialog[open]')) return;
+      // Antes que las repeticiones: con Tab mantenida se sigue avanzando.
+      if (event.key === 'Tab') {
+        if (!preparation.element.hidden) moveFocus(event);
+        return;
+      }
+      if (event.repeat) return;
+      if (event.key === 'Escape') goBack(event);
+      else if (!preparation.element.hidden) preparationKey(event);
+    },
+    true,
+  );
+
+  /** macOS, por defecto, hace que Tab se salte los botones: en la preparación, el foco lo mueve la página. */
+  function moveFocus(event: KeyboardEvent): void {
+    const stop = nextTabStop(preparation.element, event.target as Node, event.shiftKey);
+    if (!stop) return;
+    event.preventDefault();
+    stop.focus();
+  }
+
+  /**
+   * Con el panel Sonido abierto, Esc solo lo cierra. Si no, hace lo mismo que el botón de volver.
+   * En el navegador no hay a dónde volver desde la preparación.
+   */
+  function goBack(event: KeyboardEvent): void {
+    if (!preparation.element.hidden && sound?.panel.close()) {
+      event.preventDefault();
+      return;
+    }
+    const back = !game.hidden ? backToPreparation : !preparation.element.hidden ? backToLibrary : null;
+    if (!back) return;
+    event.preventDefault();
+    back();
+  }
+
+  /** Las flechas y Enter de la preparación. Sobre otros controles hacen lo propio de cada uno. */
+  function preparationKey(event: KeyboardEvent): void {
+    const { key, target } = event;
+    const onScreenOrTrack =
+      target === document.body || target === preparation.element || preparation.isTrackOption(target);
+    // Dentro del panel Sonido, las flechas son de sus controles.
+    const isOutsideButton = target instanceof HTMLButtonElement && !sound?.panel.contains(target);
+    if ((key === 'ArrowDown' || key === 'ArrowUp') && (onScreenOrTrack || isOutsideButton)) {
+      event.preventDefault();
+      preparation.chooseNext(key === 'ArrowDown' ? 1 : -1);
+    } else if (key === 'Enter' && onScreenOrTrack) {
+      event.preventDefault();
+      preparation.play();
+    }
+  }
+
   function showStage(shown: HTMLElement): void {
+    // Antes de mover el foco, que si no, volvería al botón «Sonido».
+    if (shown !== preparation.element) sound?.panel.close();
     for (const stage of stages) stage.hidden = stage !== shown;
     shown.focus();
   }

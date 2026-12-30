@@ -8,6 +8,7 @@ const LICENSES = {
   'mediabunny-aac-encoder.txt': '@mediabunny/aac-encoder/LICENSE',
   'ffmpeg.txt': '@mediabunny/aac-encoder/licenses/ffmpeg/LICENSE.md',
   'ffmpeg-lgpl-2.1.txt': '@mediabunny/aac-encoder/licenses/ffmpeg/COPYING.LGPLv2.1',
+  'jost-ofl.txt': '@fontsource-variable/jost/LICENSE',
 };
 
 const copyLicenses = (): Plugin => ({
