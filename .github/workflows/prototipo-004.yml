@@ -23,6 +23,8 @@ jobs:
         include:
           # Los Mac con Apple Silicon de GitHub no tenían máquinas libres; la app sale universal igualmente.
           - { sistema: mac, runner: macos-15-intel, opciones: '-DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"' }
+          # Solo para mirar si graba: la gráfica de estos se parece más a la del Mac de David.
+          - { sistema: mac-apple, runner: macos-15, opciones: '-DCMAKE_BUILD_TYPE=Release' }
           - { sistema: windows, runner: windows-2025, opciones: '-A x64' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -53,7 +55,7 @@ jobs:
             codesign --force --deep --sign - "$app"
             codesign --verify --deep --strict "$app"
             plutil -extract NSCameraUsageDescription raw "$app/Contents/Info.plist"
-            ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Trastazo-Prueba-Video-mac.zip"
+            ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Trastazo-Prueba-Video-${{ matrix.sistema }}.zip"
           else
             7z a "$RUNNER_TEMP/Trastazo-Prueba-Video-windows.zip" "Trastazo Prueba Video.exe"
           fi
@@ -68,7 +70,14 @@ jobs:
           mkdir salida && cd salida
           app="../build/PruebaVideo_artefacts/Release/Trastazo Prueba Video"
           if [ "$RUNNER_OS" = macOS ]; then app="$app.app/Contents/MacOS/Trastazo Prueba Video"; else app="$app.exe"; fi
-          "$app" --automatica || codigo=$?
+          "$app" --automatica & prueba=$!
+          if [ "$RUNNER_OS" = macOS ]; then
+            sleep 25
+            screencapture -x -t jpg pantalla.jpg || true
+            sips -Z 900 -s formatOptions 40 pantalla.jpg >/dev/null || true
+            echo "IMAGEN 0 $(base64 -i pantalla.jpg | tr -d '\n')"
+          fi
+          wait $prueba || codigo=$?
           cat resultado.txt
           ls -l prueba-video || true
           exit "${codigo:-0}"
@@ -79,8 +88,9 @@ jobs:
           ffmpeg="$(cd "$RUNNER_TEMP/ff" && node -p "require('ffmpeg-static')")"
           cd salida
           "$ffmpeg" -hide_banner -i prueba-video/video.mp4 -vf mpdecimate -f null - 2>&1 | grep -E "Duration|Stream|frame=" | tail -5
-          for segundo in 5 15; do
-            "$ffmpeg" -v error -ss "$segundo" -i prueba-video/video.mp4 -frames:v 1 -vf scale=640:-2 -q:v 8 "imagen-$segundo.jpg"
+          for segundo in 1 5 15; do
+            "$ffmpeg" -v error -ss "$segundo" -i prueba-video/video.mp4 -frames:v 1 -vf scale=640:-2 -q:v 8 "imagen-$segundo.jpg" || continue
+            [ -f "imagen-$segundo.jpg" ] || continue
             echo "IMAGEN $segundo $(node -p "require('fs').readFileSync('imagen-$segundo.jpg').toString('base64')")"
           done
       - uses: actions/upload-artifact@v4
