@@ -4,6 +4,7 @@ import { createHighway } from './highway';
 import { createLibrary } from './library';
 import { createLibraryBridge } from './library-bridge';
 import { createPlaybackPanel, type Environment } from './playback-panel';
+import { createPracticeReport } from './practice-report';
 import { createPreparation } from './preparation';
 import { createRecording } from './recording';
 import type { Score } from './score-reader';
@@ -79,8 +80,23 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     environment.onEachFrame(() => reportFrame(playback.isSongMoving()));
   }
 
+  const libraryEnvironment = environment.library;
+  const practiceReport = libraryEnvironment && createPracticeReport((command) => libraryEnvironment.bridge.send(command));
+  if (practiceReport) {
+    playback.onPause(practiceReport.send);
+    // Con un temporizador, porque sin fotogramas, como al minimizar la ventana, la canción sigue sonando.
+    libraryEnvironment.onEverySecond(practiceReport.send);
+  }
+
   // Al juego solo se llega desde la preparación: al salir de ella, la canción y la grabación ya están paradas.
-  const backToLibrary = environment.library && (() => showStage(library!));
+  const backToLibrary =
+    libraryEnvironment &&
+    (() => {
+      // Primero lo que falte por mandar, para que la biblioteca llegue con los datos al día.
+      practiceReport!.send();
+      libraryEnvironment.bridge.send({ type: 'requestLibrary' });
+      showStage(library!);
+    });
   const preparation = createPreparation(sound?.panel ?? null, {
     open(score, title) {
       current = { score, title, selection: createSelection(score) };
@@ -133,6 +149,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     createLibrary(environment.library.bridge, (score, { id, fileName, lastTrack }) => {
       songId = id;
       preparation.show(score, fileName, lastTrack);
+      practiceReport!.start(id, playback.progress());
       showStage(preparation.element);
     });
   if (library) preparation.element.hidden = true;

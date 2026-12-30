@@ -39,7 +39,7 @@ Cada tarea se hace con TDD. Entre corchetes, los criterios de la issue 44 que cu
 
 - [x] 4.1 `practice.ts`: tiempo real en marcha, sin pausas ni cuenta atrás, a cualquier velocidad, con trozos y sin fotogramas intermedios [6]. Verificar con `npm test`.
 - [x] 4.2 `practice.ts`: una vez al llegar al final con la mitad recorrida; no al saltar casi al final, repetir un trozo o salir antes; reinicios de la cobertura [5]. Verificar con `npm test`.
-- [ ] 4.3 Conectar con el juego: envío cada segundo y con `flush` al pausar, terminar y volver a la preparación, y biblioteca actualizada al volver [1, 5, 6]. Verificar con `npm test`.
+- [x] 4.3 Conectar con el juego: envío cada segundo y con `flush` al pausar, terminar y volver a la preparación, y biblioteca actualizada al volver [1, 5, 6]. Verificar con `npm test`.
 
 ## 5. Comprobación y documentación
 
