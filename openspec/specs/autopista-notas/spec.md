@@ -75,6 +75,19 @@ Cada cuerda SHALL tener un color distinto del de las demás, y cada nota SHALL l
 - **WHEN** pasa una nota muerta, que Guitar Pro escribe con una X
 - **THEN** muestra una X en lugar del número de traste
 
+### Requirement: Número de lo que toca ahora
+Sobre las cuerdas SHALL verse solo el número de las notas que se tocan en ese momento. Cada nota SHALL quedarse en su cuerda, con su número, mientras suena, dure lo que dure. El hueco que avisa de dónde caerá la próxima nota SHALL ir sin número.
+
+#### Scenario: Nota corta y nota larga
+- **GIVEN** una nota de 0,25 segundos o de 1 segundo en el traste 7
+- **WHEN** llega a su cuerda
+- **THEN** se queda en ella con un 7 mientras suena, y después desaparece
+
+#### Scenario: Acorde que viene detrás
+- **WHEN** suena un acorde y falta medio segundo para el siguiente
+- **THEN** sobre las cuerdas se ven los números del que suena
+- **AND** los huecos del siguiente están vacíos
+
 ### Requirement: Estela de las notas largas
 Las notas largas SHALL dejar una estela que dure lo mismo que la nota. Una nota ligada a la anterior alarga la estela y no aparece como nota nueva.
 
