@@ -29,7 +29,7 @@ El grupo 1 se prueba entero en Linux. Solo la 4.2 exige que David pruebe con el 
 ## 4. Documentación y comprobación
 
 - [x] 4.1 `README.md`: instalarla en Windows, el aviso por no ir firmada, el modo exclusivo y publicar los dos instaladores. `AGENTS.md`: lanzar `app-windows.yml` a mano si se toca algo propio de Windows, y Mac primero deja de ser una suposición. Se quita el disparador temporal. Se comprueba que `app-windows.yml` ha pasado en el último cambio de la rama.
-- [ ] 4.2 **Prueba de David, con el instrumento**, en su PC, con las dos versiones:
+- [x] 4.2 **Prueba de David, con el instrumento**, en su PC, con las dos versiones:
   - Con ASIO, la guitarra suena por la interfaz ASIO y por un aparato normal. Sin ASIO, suena por un aparato normal y no aparece ninguno de ASIO (criterio 4).
   - ToneGrid en VST3 carga, abre su ventana y recuerda su sonido (criterio 6).
   - Al desenchufar la interfaz, avisa, apaga la guitarra y no pasa a otra (criterio 7).

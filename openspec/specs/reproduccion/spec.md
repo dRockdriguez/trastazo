@@ -65,31 +65,31 @@ La app SHALL mostrar el número del compás en el que está la canción. Es el n
 - **THEN** se ven los compases 4, 1 y 5
 
 ### Requirement: Cambiar de pista sin perder el punto
-Al cambiar de pista, la canción SHALL seguir en el mismo punto y mostrar las notas o los golpes de la nueva.
+Al elegir otra pista en la preparación y volver al juego, la canción SHALL seguir en el mismo punto, en pausa, y mostrar las notas o los golpes de la nueva.
 
 #### Scenario: De guitarra a bajo
 - **GIVEN** la guitarra elegida y la canción en pausa en el segundo 5,000
-- **WHEN** el usuario elige el bajo
+- **WHEN** el usuario vuelve a la preparación, elige el bajo y pulsa «Tocar»
 - **THEN** ve las notas del bajo y la canción sigue en el segundo 5,000
 
 #### Scenario: De guitarra a batería y volver
-- **GIVEN** la guitarra elegida y la canción en marcha en el segundo 5,000, al 100 %
-- **WHEN** el usuario elige la batería, pasan 1,5 segundos y vuelve a la guitarra
-- **THEN** al elegir la batería ve sus golpes y la canción sigue en el segundo 5,000
-- **AND** al volver ve las notas de la guitarra y la canción está en el segundo 6,500, en marcha
+- **GIVEN** la guitarra elegida y la canción en marcha en el segundo 5,000, al 100 % y sin cuenta atrás
+- **WHEN** el usuario pasa a la batería desde la preparación, reproduce 1,5 segundos y vuelve a la guitarra del mismo modo
+- **THEN** al pasar a la batería ve sus golpes y la canción está en el segundo 5,000, en pausa
+- **AND** al volver ve las notas de la guitarra y la canción está en el segundo 6,500, en pausa
 
 ### Requirement: Abrir otro archivo
 Al abrir otra partitura, la canción SHALL quedar al principio y en pausa. Si el archivo no se puede leer, no cambia nada.
 
 #### Scenario: Otra partitura
-- **GIVEN** una canción que se reproduce y va por el segundo 5,000
-- **WHEN** el usuario abre otra partitura
+- **GIVEN** una canción que va por el segundo 5,000
+- **WHEN** el usuario vuelve a la preparación, abre otra partitura, elige una pista y pulsa «Tocar»
 - **THEN** la nueva está en el segundo 0,000 y en pausa
 
 #### Scenario: Archivo ilegible
-- **GIVEN** una canción que se reproduce y va por el segundo 5,000
-- **WHEN** el usuario abre un archivo dañado
-- **THEN** la app avisa, y la canción anterior sigue reproduciéndose desde donde iba, con la misma pista elegida
+- **GIVEN** una canción que va por el segundo 5,000
+- **WHEN** el usuario vuelve a la preparación y abre un archivo dañado
+- **THEN** la app avisa, y al pulsar «Tocar» la canción anterior sigue en el segundo 5,000, con la misma pista elegida
 
 ### Requirement: Saltar a un compás
 La app SHALL permitir saltar al principio de cualquier compás de los que se tocan. Si la canción está en marcha, sigue desde ahí sin cuenta atrás; si está en pausa, sigue en pausa.
