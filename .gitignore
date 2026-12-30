@@ -12,3 +12,5 @@ __pycache__/
 node_modules/
 build/
 ui/dist/
+# Archivos que crea macOS al abrir carpetas.
+.DS_Store
