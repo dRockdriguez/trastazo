@@ -357,3 +357,26 @@ describe('Sonido con el teclado', () => {
     expect(textOf(root.querySelector('section[aria-label="Juego"] header p')!)).toBe('Bajo');
   });
 });
+
+describe('Un clic dentro del panel Sonido', () => {
+  /** Como el navegador: el foco va a lo primero que lo admita, desde donde se pulsa hacia fuera. jsdom no lo hace. */
+  function clickOn(element: Element): void {
+    element.closest<HTMLElement>('button, input, select, [tabindex]')!.focus();
+  }
+
+  it.each<[string, () => Element]>([
+    ['el título', () => soundSection().querySelector('h2')!],
+    ['un hueco', () => soundSection()],
+  ])('en %s, las flechas y Enter siguen sin elegir pista ni tocar', async (_name, target) => {
+    await startInPreparation();
+    playOption('Bajo').click();
+    openSound();
+
+    clickOn(target());
+    const events = [press('ArrowDown'), press('ArrowUp'), press('Enter')];
+
+    expect(events.map((event) => event.defaultPrevented)).toEqual([false, false, false]);
+    expect(chosenTracks()).toEqual(['Tocar Bajo']);
+    expect(isVisible(game())).toBe(false);
+  });
+});

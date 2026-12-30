@@ -151,6 +151,11 @@ function findHidden(scroll) {
       problems.push(`texto recortado: ${name(element)}`);
     }
   }
+  // A 1440×820, el Sonido y sus avisos se ven enteros sin desplazar.
+  const corner = document.querySelector('.sound-corner');
+  if (!scroll && corner?.checkVisibility() && corner.scrollHeight > corner.clientHeight + 1) {
+    problems.push(`el Sonido no se ve entero: le faltan ${corner.scrollHeight - corner.clientHeight} px`);
+  }
   // En su posición inicial, el recuadro de la cámara no tapa ningún panel.
   const camera = document.querySelector('.camera-frame');
   if (camera?.checkVisibility()) {

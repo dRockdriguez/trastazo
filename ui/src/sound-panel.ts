@@ -63,6 +63,8 @@ export function createSoundPanel(
   const panel = document.createElement('section');
   panel.className = 'sound';
   panel.setAttribute('aria-label', 'Sonido');
+  // Un clic en el título o en un hueco deja el foco en el panel, y no en la preparación, donde Enter tocaría.
+  panel.tabIndex = -1;
   panel.append(heading, input.element, output.element, pluginRow, guitarControls);
 
   const element = document.createElement('div');
