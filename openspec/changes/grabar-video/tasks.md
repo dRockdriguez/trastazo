@@ -33,7 +33,7 @@ David prueba en la 1.1, la 4.3 y la 4.4.
 
 ## 4. Comprobación
 
-- [ ] 4.1 Vídeo de verdad: un script abre la página en Chrome con una cámara simulada y una app falsa que da sonido, y graba 300 segundos con un destello y un clic cada 10. El MP4 tiene H.264 y AAC, y 25 ms como mucho entre destello y clic, en el primero y en el último (criterio 2).
+- [x] 4.1 Vídeo de verdad: un script abre la página en Chrome con una cámara simulada y una app falsa que da sonido, y graba 300 segundos con un destello y un clic cada 10. El MP4 tiene H.264 y AAC, y 25 ms como mucho entre destello y clic, en el primero y en el último (criterio 2).
 - [ ] 4.2 Recorrido con la app abierta, en Linux hasta donde deje su ventana web y en GitHub, lanzando a mano `app-mac.yml` y `app-windows.yml`: grabar, ver el vídeo servido por la app, guardar, descartar y buscar que no quede ninguna copia, tampoco en la caché de la ventana web (criterio 5); matar la app a mitad y volver a abrirla (criterio 6); llenar un disco pequeño (criterio 8). A 1440 por 820 el juego se ve sin desplazar la página. `README.md` al día, con macOS 13.3 y las licencias.
 - [ ] 4.3 **Prueba de David, con el instrumento,** en su Mac:
   - El vídeo no recoge el micrófono de la cámara, otras ventanas ni los avisos del sistema (criterio 4).

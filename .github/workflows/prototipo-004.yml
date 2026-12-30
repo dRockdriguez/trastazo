@@ -79,6 +79,19 @@ jobs:
           cat resultado.txt
           ls -l prueba-video || true
           exit "${codigo:-0}"
+      # Tras ver el vídeo servido por la app, la ventana web no puede haberse quedado una copia.
+      - name: Buscar copias del vídeo
+        if: ${{ !cancelled() }}
+        run: |
+          ls -l salida/prueba-video/video.mp4
+          if [ "$RUNNER_OS" = macOS ]; then
+            carpetas=("$HOME/Library" "$TMPDIR")
+          else
+            carpetas=("$(cygpath "$LOCALAPPDATA")/trastazo-prueba-video" "$(cygpath "$TEMP")")
+          fi
+          for carpeta in "${carpetas[@]}"; do
+            [ -d "$carpeta" ] && echo "COPIAS en $carpeta: $(find "$carpeta" -type f -size +400k -newer salida/prueba-video -exec ls -l {} + 2>/dev/null | head -20)"
+          done
       - name: Mirar el vídeo
         if: ${{ !cancelled() }}
         run: |
