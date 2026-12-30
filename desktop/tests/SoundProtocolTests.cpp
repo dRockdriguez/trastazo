@@ -234,6 +234,7 @@ public:
             if (checked != nullptr)
             {
                 expectEquals (checked->target, 3);
+                expect (same (checked->since, 1240.25));
                 expect (checked->strings == std::vector<int> { 40, 45, 50, 55, 59, 64 });
                 expectEquals (static_cast<int> (checked->notes.size()), 2);
                 if (checked->notes.size() == 2)
@@ -244,19 +245,22 @@ public:
             }
             const auto second = parseCommand (examples[1]);
             const auto* none = second.has_value() ? std::get_if<SetCheckedNotes> (&*second) : nullptr;
-            expect (none != nullptr && none->target == 4 && none->strings.empty() && none->notes.empty());
+            expect (none != nullptr && none->target == 4 && same (none->since, 0.0) && none->strings.empty()
+                    && none->notes.empty());
         }
 
         beginTest (utf8 ("setCheckedNotes mal formado se ignora"));
-        for (const auto* text : { R"({"type":"setCheckedNotes","strings":[],"notes":[]})",
-                                  R"({"type":"setCheckedNotes","target":-1,"strings":[],"notes":[]})",
-                                  R"({"type":"setCheckedNotes","target":1,"notes":[]})",
-                                  R"({"type":"setCheckedNotes","target":1,"strings":[200],"notes":[]})",
-                                  R"({"type":"setCheckedNotes","target":1,"strings":[]})",
-                                  R"({"type":"setCheckedNotes","target":1,"strings":[],"notes":[[1]]})",
-                                  R"({"type":"setCheckedNotes","target":1,"strings":[],"notes":[[-1,[40]]]})",
-                                  R"({"type":"setCheckedNotes","target":1,"strings":[],"notes":[[1,40]]})",
-                                  R"({"type":"setCheckedNotes","target":1,"strings":[],"notes":[[1,["40"]]]})" })
+        for (const auto* text : { R"({"type":"setCheckedNotes","since":0,"strings":[],"notes":[]})",
+                                  R"({"type":"setCheckedNotes","target":1,"strings":[],"notes":[]})",
+                                  R"({"type":"setCheckedNotes","target":1,"since":"0","strings":[],"notes":[]})",
+                                  R"({"type":"setCheckedNotes","target":-1,"since":0,"strings":[],"notes":[]})",
+                                  R"({"type":"setCheckedNotes","target":1,"since":0,"notes":[]})",
+                                  R"({"type":"setCheckedNotes","target":1,"since":0,"strings":[200],"notes":[]})",
+                                  R"({"type":"setCheckedNotes","target":1,"since":0,"strings":[]})",
+                                  R"({"type":"setCheckedNotes","target":1,"since":0,"strings":[],"notes":[[1]]})",
+                                  R"({"type":"setCheckedNotes","target":1,"since":0,"strings":[],"notes":[[-1,[40]]]})",
+                                  R"({"type":"setCheckedNotes","target":1,"since":0,"strings":[],"notes":[[1,40]]})",
+                                  R"({"type":"setCheckedNotes","target":1,"since":0,"strings":[],"notes":[[1,["40"]]]})" })
             expect (! parseCommand (juce::JSON::parse (text)).has_value(), text);
 
         beginTest (utf8 ("noteMarks sale como en note-marks.json"));

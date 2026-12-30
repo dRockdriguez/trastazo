@@ -1,16 +1,10 @@
 import type { NoteMarks } from './sound-bridge';
 import type { NoteEvent } from './timeline';
 
-/** Lo que dura como poco una marca a la vista, en segundos de la canción. A menos velocidad dura más. */
-const MIN_SECONDS = 0.5;
-/** Un resultado de una nota que está más por delante que esto es de la vuelta anterior. */
-const MAX_EARLY_SECONDS = 0.05;
-/** Retroceder menos que esto es una corrección del reloj, no un salto. */
-const CLOCK_JITTER_SECONDS = 0.02;
-/** Al saltar en marcha, el primer fotograma ya ha pasado el destino: se borra también lo de justo antes. */
-const LANDING_SECONDS = 0.1;
+/** Lo que dura un destello, en segundos de la página. */
+export const FLASH_SECONDS = 0.4;
 
-/** Las notas de un instante que se comprueban juntas y llevan una sola marca. */
+/** Las notas de un instante que se comprueban juntas y cuentan como una sola. */
 export interface CheckedGroup {
   /** Segundo de la canción en el que se tocan. */
   start: number;
@@ -29,64 +23,98 @@ export function checkedGroups(events: NoteEvent[]): CheckedGroup[] {
   return groups;
 }
 
-/** Una marca a la vista: la de su grupo de notas. */
-export interface ShownMark extends CheckedGroup {
-  hit: boolean;
+/** El destello de un grupo acertado. */
+export interface Flash {
+  /** Segundo de la canción de sus notas. */
+  start: number;
+  /** Segundos de la página que lleva a la vista. */
+  age: number;
+}
+
+/** Porcentajes de notas correctas e incorrectas. `null` mientras no se ha comprobado ninguna. */
+export interface Score {
+  correct: number | null;
+  incorrect: number | null;
+}
+
+/** Van sin decimales y suman 100. El 100 % de correctas solo sale sin ningún fallo. */
+function percentages(hits: number, misses: number): Score {
+  const total = hits + misses;
+  if (total === 0) return { correct: null, incorrect: null };
+  const correct = misses === 0 ? 100 : Math.min(99, Math.round((100 * hits) / total));
+  return { correct, incorrect: 100 - correct };
 }
 
 export interface Marks {
-  /** Empieza sin marcas con las notas que se han mandado a comprobar. */
+  /** Empieza sin destellos y con la cuenta a cero con las notas que se han mandado a comprobar. */
   check(target: number, groups: CheckedGroup[]): void;
   receive(results: NoteMarks): void;
-  /** Con la guitarra apagada se borran las marcas y no entra ninguna. */
+  /** Con la guitarra apagada se borran los destellos y no entra ningún resultado. La cuenta se conserva. */
   setListening(on: boolean): void;
-  /** Olvida también las notas, para no marcar nada hasta que se manden otras. */
+  /** Olvida también las notas, para no contar nada hasta que se manden otras. */
   clear(): void;
-  /** Las marcas a la vista en ese segundo de la canción. Hay que pedirlas en cada fotograma. */
-  at(seconds: number): ShownMark[];
+  /**
+   * Los destellos a la vista a esa hora de la página. Hay que pedirlos en cada fotograma: cada uno empieza
+   * en la primera petición después de su resultado.
+   */
+  flashes(now: number): Flash[];
+  /** La cuenta de lo comprobado, o `null` con la guitarra apagada. */
+  score(): Score | null;
 }
 
 export function createMarks(): Marks {
   let target: number | null = null;
   let groups: CheckedGroup[] = [];
-  /** Por el índice de su grupo, con el segundo en el que se dejan de ver. */
-  const marks = new Map<number, ShownMark & { until: number }>();
-  let latest = 0;
+  /** Por el índice de su grupo, con la hora de la página a la que empezó, o null si aún no se ha visto. */
+  const flashes = new Map<number, { start: number; since: number | null }>();
   let listening = true;
+  let hits = 0;
+  let misses = 0;
+
+  function reset(): void {
+    flashes.clear();
+    hits = 0;
+    misses = 0;
+  }
 
   return {
     check(newTarget, newGroups) {
       target = newTarget;
       groups = newGroups;
-      marks.clear();
+      reset();
     },
     receive(results) {
       if (!listening || results.target !== target) return;
       for (const [index, hit] of results.marks) {
         const group = groups[index];
-        if (!group || group.start > latest + MAX_EARLY_SECONDS) continue;
-        const duration = Math.max(...group.notes.map((note) => note.duration));
-        const until = Math.max(group.start + duration, Math.max(group.start, latest) + MIN_SECONDS);
-        marks.set(index, { ...group, hit, until });
+        if (!group) continue;
+        if (hit) {
+          hits++;
+          flashes.set(index, { start: group.start, since: null });
+        } else {
+          misses++;
+        }
       }
     },
     setListening(on) {
       listening = on;
-      if (!on) marks.clear();
+      if (!on) flashes.clear();
     },
     clear() {
       target = null;
       groups = [];
-      marks.clear();
-      latest = 0;
+      reset();
     },
-    at(seconds) {
-      const wentBack = seconds < latest - CLOCK_JITTER_SECONDS;
-      for (const [index, { start, until }] of marks) {
-        if (seconds >= until || (wentBack && start >= seconds - LANDING_SECONDS)) marks.delete(index);
+    flashes(now) {
+      const shown: Flash[] = [];
+      for (const [index, flash] of flashes) {
+        flash.since ??= now;
+        const age = now - flash.since;
+        if (age < FLASH_SECONDS) shown.push({ start: flash.start, age });
+        else flashes.delete(index);
       }
-      latest = seconds;
-      return [...marks.values()].sort((a, b) => a.start - b.start);
+      return shown;
     },
+    score: () => (listening ? percentages(hits, misses) : null),
   };
 }

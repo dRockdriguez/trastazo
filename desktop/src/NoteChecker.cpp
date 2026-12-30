@@ -23,13 +23,13 @@ NoteChecker::~NoteChecker()
 
 void NoteChecker::onResults (Results results) { receiver->results = std::move (results); }
 
-void NoteChecker::setNotes (int newTarget, std::vector<int> strings, std::vector<ExpectedNote> notes)
+void NoteChecker::setNotes (int newTarget, std::vector<int> strings, std::vector<ExpectedNote> notes, double since)
 {
     receiver->target = newTarget;
     active = ! notes.empty();
     {
         const juce::ScopedLock scoped (requestLock);
-        requested = std::make_unique<Request> (Request { newTarget, std::move (strings), std::move (notes) });
+        requested = std::make_unique<Request> (Request { newTarget, std::move (strings), std::move (notes), since });
     }
     if (active && ! isThreadRunning())
         startThread();
@@ -102,7 +102,7 @@ void NoteChecker::applyRequest()
     if (next != nullptr)
     {
         target = next->target;
-        judge.setNotes (next->strings, std::move (next->notes));
+        judge.setNotes (next->strings, std::move (next->notes), next->since);
     }
 }
 

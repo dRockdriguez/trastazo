@@ -91,22 +91,21 @@ describe('Leyenda de los símbolos', () => {
   });
 });
 
-describe('La leyenda explica las marcas', () => {
-  const MARK_ENTRIES = ['Acertada', 'Fallada'];
+describe('La leyenda explica el brillo', () => {
+  const FLASH_ENTRY = 'Brillo: nota acertada';
   /** La leyenda no depende del estado de la app: la página no llega a recibir ninguno. */
   const startInDesktopApp = () => startApp(undefined, createFakeDesktopApp({} as SoundState).bridge);
 
-  it.each(['Guitarra solista', 'Bajo'])('Leyenda en la app de escritorio: %s explica ✓ y ✗', async (track) => {
+  it.each(['Guitarra solista', 'Bajo'])('Leyenda: en la app de escritorio, %s explica el brillo, sin ✓ ni ✗', async (track) => {
     startInDesktopApp();
     await openQuintet();
     select(track);
 
-    expect(entries()).toEqual([...STRING_ENTRIES, ...MARK_ENTRIES]);
-    const symbols = [...legend().querySelectorAll('li svg')].slice(-2).map(textOf);
-    expect(symbols).toEqual(['✓', '✗']);
+    expect(entries()).toEqual([...STRING_ENTRIES, FLASH_ENTRY]);
+    expect(legend().textContent).not.toMatch(/[✓✗]/);
   });
 
-  it('Sin marcas: la de batería no las explica', async () => {
+  it('Sin marcas: la de batería no lo explica', async () => {
     startInDesktopApp();
     await openQuintet();
     select('Batería');

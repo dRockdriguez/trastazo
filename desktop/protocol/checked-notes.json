@@ -2,8 +2,9 @@
   {
     "type": "setCheckedNotes",
     "target": 3,
+    "since": 1240.25,
     "strings": [40, 45, 50, 55, 59, 64],
     "notes": [[0, [40]], [2.25, [47, 52, 56]]]
   },
-  { "type": "setCheckedNotes", "target": 4, "strings": [], "notes": [] }
+  { "type": "setCheckedNotes", "target": 4, "since": 0, "strings": [], "notes": [] }
 ]

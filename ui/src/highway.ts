@@ -1,6 +1,7 @@
 import {
   AmbientLight,
   BoxGeometry,
+  type CanvasTexture,
   Color,
   DirectionalLight,
   EdgesGeometry,
@@ -19,6 +20,7 @@ import {
 import { createBorderMaterial, createNoteBorder } from './border';
 import type { VisibleHit } from './drum-scene';
 import { createDrumStage } from './drum-stage';
+import { FLASH_SECONDS } from './marks';
 import { createPool } from './pool';
 import {
   stringLevel,
@@ -26,8 +28,7 @@ import {
   stringsInUse,
   FRETS,
   handZone,
-  type VisibleMark,
-  uncovered,
+  type VisibleFlash,
   type VisibleNote,
 } from './scene';
 import { BAR_LINE_ORDER, glowAt, opacityAt } from './fade';
@@ -52,8 +53,8 @@ export interface StringsView {
   notes: VisibleNote[];
   /** Las notas de los próximos `HAND_SECONDS`, se vean o no. De ellas salen los trastes de la mano y la cámara. */
   upcoming: VisibleNote[];
-  /** Los aciertos y fallos que se ven sobre la línea. */
-  marks: VisibleMark[];
+  /** Los destellos de los cuadrados acertados, sobre la línea. */
+  flashes: VisibleFlash[];
   /** Segundos que faltan para cada inicio o final de compás a la vista. */
   barBoundaries: number[];
   /** Cuánto se separan las notas: 1 es el 100 %. */
@@ -98,9 +99,8 @@ const SLOT_LEAD_TIME = 1;
 // Las notas se pintan de lejos a cerca, y en cada una, el frente y el borde y después el número.
 const FACE_ORDER = 0.001;
 const TEXT_ORDER = 0.002;
-/** Los aciertos y fallos van encima de todo lo que llega a la línea. */
-const MARK_ORDER = 1;
-const MARK_SIZE = 0.8;
+/** El destello va encima de todo lo que llega a la línea. */
+const FLASH_ORDER = 1;
 
 /** Solo pinta lo que dice la escena: no decide qué notas se ven ni dónde. */
 export function createHighway(container: HTMLElement): Highway {
@@ -158,7 +158,15 @@ export function createHighway(container: HTMLElement): Highway {
   const feet = createPool(() => new Mesh(box), stringStage);
   const texts = createPool(() => new Mesh(plane), stringStage);
   const groups = createPool(() => new LineSegments(edges), stringStage);
-  const marks = createPool(() => new Mesh(plane), stringStage);
+  const createFlash = (texture: CanvasTexture) => {
+    const mesh = new Mesh(plane, createGlow(texture));
+    // Se ve aunque lo tape la siguiente nota.
+    mesh.material.depthTest = false;
+    mesh.renderOrder = FLASH_ORDER;
+    return mesh;
+  };
+  const flashHalos = createPool(() => createFlash(noteGlow), stringStage);
+  const flashOutlines = createPool(() => createFlash(slot), stringStage);
 
   const notePools = [heads, faces, borders, noteGlows, slots, tails, feet, texts, groups];
 
@@ -276,29 +284,43 @@ export function createHighway(container: HTMLElement): Highway {
     renderer.render(scene, camera);
   }
 
-  /** Con símbolo y en blanco, porque el verde y el rojo ya son colores de cuerda. */
-  function drawMarks(shown: VisibleMark[], sceneY: (level: number) => number): void {
-    marks.begin();
-    const placed = shown.map(({ hit, level, fret, chord }) => ({
-      hit,
-      x: fret === null ? center : fret - 0.5,
-      // En un acorde va encima del grupo, para no tapar ninguno de sus trastes.
-      y: sceneY(level) + (chord ? STRING_SPACING : 0),
-    }));
-    for (const { hit, x, y } of uncovered(placed, MARK_SIZE)) {
-      const mark = marks.nextItem();
-      mark.material = labelFor(hit ? '✓' : '✗', 1);
-      // Se ve aunque la tape la siguiente nota.
-      mark.material.depthTest = false;
-      mark.renderOrder = MARK_ORDER;
-      mark.position.set(x, y, 0.2);
-      mark.scale.set(MARK_SIZE, MARK_SIZE, 1);
+  /**
+   * Para que no se confunda con el halo de cualquier nota en la línea: un halo que empieza al doble de grande
+   * y un contorno con la forma de la nota que se abre.
+   */
+  function drawFlashes(flashes: VisibleFlash[], sceneY: (level: number) => number): void {
+    flashHalos.begin();
+    flashOutlines.begin();
+    for (const { level, color, fret, open, age } of flashes) {
+      const x = open ? center : fret - 0.5;
+      const y = sceneY(level);
+      const width = open ? OPEN_STRING_WIDTH : NOTE_WIDTH;
+      const height = open ? OPEN_STRING_HEIGHT : NOTE_HEIGHT;
+      const progress = age / FLASH_SECONDS;
+      const strength = 1 - progress;
+
+      const halo = flashHalos.nextItem();
+      // Sumado sin rebajar, satura: la barra naranja se vuelve amarilla y los cuadrados de un acorde, blancos.
+      halo.material.color.set(color).multiplyScalar(strength * (open ? 0.35 : 0.7));
+      halo.position.set(x, y, 0.2);
+      halo.scale.set(width * 4.2, height * 6, 1);
+
+      const outline = flashOutlines.nextItem();
+      outline.material.color.set(color).lerp(WHITE, open ? 0 : 0.3).multiplyScalar(strength);
+      outline.position.set(x, y, 0.2);
+      // La barra de una cuerda al aire ya cruza la pantalla: solo puede abrirse a lo alto.
+      outline.scale.set(
+        open ? width : width * (1.35 + 0.9 * progress),
+        height * (open ? 3 + 3 * progress : 1.6 + 1.2 * progress),
+        1,
+      );
     }
-    marks.finish();
+    flashHalos.finish();
+    flashOutlines.finish();
   }
 
   function drawStringView(
-    { notes, upcoming, marks: shownMarks, barBoundaries, separation, stringCount, lowOnTop }: StringsView,
+    { notes, upcoming, flashes, barBoundaries, separation, stringCount, lowOnTop }: StringsView,
     elapsed: number,
     progress: number,
   ): void {
@@ -317,7 +339,6 @@ export function createHighway(container: HTMLElement): Highway {
       barLine.scale.set(FRETS, 0.02, 0.3);
     }
     barLines.finish();
-    drawMarks(shownMarks, sceneY);
 
     for (const pool of notePools) pool.begin();
     const chords = new Map<number, Bounds>();
@@ -401,6 +422,7 @@ export function createHighway(container: HTMLElement): Highway {
       border.scale.set(right - left + 0.3, top - bottom + 0.75, 0.05);
     }
     for (const pool of notePools) pool.finish();
+    drawFlashes(flashes, sceneY);
   }
 
   function destroy(): void {

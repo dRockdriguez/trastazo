@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Comprueba con la señal limpia de la guitarra o del bajo si el usuario toca cada nota que pide la partitura, y lo marca en la autopista.
+Comprueba con la señal limpia de la guitarra o del bajo si el usuario toca cada nota que pide la partitura, lo celebra con un destello en la autopista y lo resume en porcentajes.
 
 ## Requirements
 

@@ -30,8 +30,8 @@ public:
 
     void onResults (Results results);
     /** Lo que hay que comprobar a partir de ahora. `target` vuelve con sus resultados. Sin notas,
-        no se comprueba nada. */
-    void setNotes (int target, std::vector<int> strings, std::vector<ExpectedNote> notes);
+        no se comprueba nada. Lo que suena antes de la hora `since` no cuenta. */
+    void setNotes (int target, std::vector<int> strings, std::vector<ExpectedNote> notes, double since = 0.0);
 
     void input (double time, double sampleRate, const float* samples, int count) override;
     void song (double time, double from, double to, double speed) override;
@@ -59,6 +59,7 @@ private:
         int target = 0;
         std::vector<int> strings;
         std::vector<ExpectedNote> notes;
+        double since = 0.0;
     };
 
     /** A quién dar los resultados. Solo del hilo de mensajes; los trabajos pendientes no lo
