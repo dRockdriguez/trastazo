@@ -1181,6 +1181,18 @@ describe('3.8 Destello al acertar', () => {
     expect(view().flashes).toEqual([]);
   });
 
+  it('un acierto que llega fuera del juego no brilla al volver', async () => {
+    const app = await playTechniques();
+    elapse(0.6);
+    click('Volver a la preparación');
+    app.sendNoteMarks([[0, true]]);
+    elapse(1);
+
+    click('Tocar');
+
+    expect(view().flashes).toEqual([]);
+  });
+
   it('brilla aunque sea corta y ya haya pasado la línea', async () => {
     const app = await playTechniques();
     elapse(1.2);

@@ -196,8 +196,12 @@ export function createPlaybackPanel(
   });
 
   environment.onEachFrame(() => {
-    // En la preparación no se ve nada de esto.
-    if (!song || element.closest('[hidden]')) return;
+    if (!song) return;
+    // En la preparación no se ve nada de esto, pero los destellos se gastan igual: no salen al volver.
+    if (element.closest('[hidden]')) {
+      marks.flashes(environment.frameNow());
+      return;
+    }
     const { score, timeline, player } = song;
     const seconds = player.seconds();
     setText(playButton, player.isPlaying() ? 'Pausar' : 'Reproducir');
