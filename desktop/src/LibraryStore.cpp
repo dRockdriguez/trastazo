@@ -133,8 +133,9 @@ Library LibraryStore::load() const
 
 bool LibraryStore::save (const Library& library) const
 {
+    // Sin pisar uno apartado antes.
     if (index.existsAsFile() && ! readIndex (index).has_value()
-        && ! index.moveFileTo (index.getSiblingFile ("library.json.damaged")))
+        && ! index.moveFileTo (index.getSiblingFile ("library.json.damaged").getNonexistentSibling()))
         return false;
 
     const auto json = makeObject ({ { "version", 1 },

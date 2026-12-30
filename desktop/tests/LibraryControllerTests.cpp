@@ -1,0 +1,199 @@
+#include "LibraryController.h"
+
+#include <juce_core/juce_core.h>
+
+#include <vector>
+
+namespace
+{
+using namespace trastazo;
+
+juce::String utf8 (const char* text) { return juce::String::fromUTF8 (text); }
+
+juce::MemoryBlock bytes (const juce::String& text) { return { text.toRawUTF8(), text.getNumBytesAsUTF8() }; }
+
+// La SHA-256 de «abc», del estándar.
+const char* const abcSha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+// La biblioteca y el original de cada caso, en una carpeta propia que se borra al terminar.
+struct TemporaryFolder
+{
+    TemporaryFolder() { folder.createDirectory(); }
+    ~TemporaryFolder() { folder.deleteRecursively(); }
+
+    juce::File library() const { return folder.getChildFile ("library"); }
+    juce::File copy (const LibrarySong& song) const
+    {
+        return library().getChildFile ("songs").getChildFile (song.id + "." + song.extension);
+    }
+
+    const juce::File folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                  .getChildFile ("trastazo-tests-" + juce::Uuid().toString());
+};
+
+struct Rig
+{
+    Rig() { controller.onEvent = [this] (const LibraryEvent& event) { events.push_back (event); }; }
+
+    void add (const juce::String& fileName, const juce::MemoryBlock& data)
+    {
+        controller.handle (AddSong { fileName, data, {}, {}, { "guitar" } });
+    }
+
+    Library saved() const { return LibraryStore (temporary.library()).load(); }
+
+    template <typename Event>
+    std::vector<Event> all() const
+    {
+        std::vector<Event> found;
+        for (const auto& event : events)
+            if (const auto* match = std::get_if<Event> (&event))
+                found.push_back (*match);
+
+        return found;
+    }
+
+    const TemporaryFolder temporary;
+    LibraryController controller { temporary.library() };
+    std::vector<LibraryEvent> events;
+};
+
+class LibraryControllerTests final : public juce::UnitTest
+{
+public:
+    LibraryControllerTests() : juce::UnitTest ("LibraryController", "trastazo") {}
+
+    void runTest() override
+    {
+        beginTest (utf8 ("Añadir una canción guarda la copia, sus datos, el tamaño y la SHA-256, y lo dice"));
+        {
+            Rig rig;
+            rig.controller.handle (AddSong { utf8 ("Canción del Árbol.GP5"), bytes ("abc"),
+                                             utf8 ("Canción del Árbol"), utf8 ("Íñigo"), { "guitar", "drums" } });
+
+            const auto library = rig.saved();
+            expectEquals (static_cast<int> (library.songs.size()), 1);
+            if (library.songs.size() == 1)
+            {
+                const auto& song = library.songs.front();
+                expect (song.id.isNotEmpty(), "id");
+                expectEquals (song.fileName, utf8 ("Canción del Árbol.GP5"));
+                expectEquals (song.extension, juce::String ("gp5"));
+                expectEquals (song.title, utf8 ("Canción del Árbol"));
+                expectEquals (song.artist, utf8 ("Íñigo"));
+                expectEquals (song.instruments.joinIntoString (","), juce::String ("guitar,drums"));
+                expect (song.size == 3, "size");
+                expectEquals (song.sha256, juce::String (abcSha256));
+                expect (! song.folderId.has_value(), "folderId");
+                expectEquals (song.timesPlayed, 0);
+                expectEquals (song.secondsPlayed, 0.0);
+                expect (! song.lastPlayedAt.has_value(), "lastPlayedAt");
+                expect (! song.lastTrack.has_value(), "lastTrack");
+                expectCopy (rig.temporary.copy (song), bytes ("abc"));
+            }
+
+            const auto results = rig.all<AddResult>();
+            expectEquals (static_cast<int> (results.size()), 1);
+            if (results.size() == 1)
+            {
+                expectEquals (results.front().fileName, utf8 ("Canción del Árbol.GP5"));
+                expect (results.front().result == AddOutcome::added, "added");
+            }
+
+            const auto listed = rig.all<Library>();
+            expect (! listed.empty() && listed.back().songs.size() == 1, "Falta el suceso con la biblioteca");
+        }
+
+        beginTest (utf8 ("Añadir otra conserva la anterior, cada una con su identificador y su copia"));
+        {
+            Rig rig;
+            rig.add ("uno.gp", bytes ("uno"));
+            rig.add ("dos.gp", bytes ("dos"));
+
+            const auto library = rig.saved();
+            expectEquals (static_cast<int> (library.songs.size()), 2);
+            if (library.songs.size() == 2)
+            {
+                expect (library.songs[0].id != library.songs[1].id, "id repetido");
+                expectCopy (rig.temporary.copy (library.songs[0]), bytes ("uno"));
+                expectCopy (rig.temporary.copy (library.songs[1]), bytes ("dos"));
+            }
+        }
+
+        beginTest (utf8 ("Original borrado: el original no se toca al añadirlo y la canción sigue sin él"));
+        {
+            Rig rig;
+            const auto original = rig.temporary.folder.getChildFile ("ensayo.gp");
+            expect (original.replaceWithText ("abc"));
+            const auto modified = original.getLastModificationTime();
+
+            juce::MemoryBlock data;
+            expect (original.loadFileAsData (data));
+            rig.add (original.getFileName(), data);
+
+            expectCopy (original, bytes ("abc"));
+            expect (original.getLastModificationTime() == modified, "Se ha tocado el original");
+            expect (original.deleteFile());
+
+            const auto library = rig.saved();
+            expectEquals (static_cast<int> (library.songs.size()), 1);
+            if (library.songs.size() == 1)
+                expectCopy (rig.temporary.copy (library.songs.front()), bytes ("abc"));
+        }
+
+        beginTest (utf8 ("Si no se puede escribir la copia, da failed y no deja entrada"));
+        {
+            Rig rig;
+            expect (rig.temporary.library().createDirectory().wasOk());
+            const auto songs = rig.temporary.library().getChildFile ("songs");
+            expect (songs.replaceWithText ("no es una carpeta"));
+
+            rig.add ("ensayo.gp", bytes ("abc"));
+            expectFailed (rig, "ensayo.gp");
+            expectEquals (static_cast<int> (rig.saved().songs.size()), 0);
+
+            // Tampoco aparece después, al añadir otra que sí se puede guardar.
+            expect (songs.deleteFile());
+            rig.add ("otra.gp", bytes ("otra"));
+            const auto library = rig.saved();
+            expectEquals (static_cast<int> (library.songs.size()), 1);
+            if (library.songs.size() == 1)
+                expectEquals (library.songs.front().fileName, juce::String ("otra.gp"));
+        }
+
+        beginTest (utf8 ("Si no se puede escribir el índice, da failed y no deja entrada"));
+        {
+            Rig rig;
+            // Una carpeta con algo dentro donde va el índice: no se puede sustituir.
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            expect (index.getChildFile ("ocupado").create().wasOk());
+
+            rig.add ("ensayo.gp", bytes ("abc"));
+            expectFailed (rig, "ensayo.gp");
+            for (const auto& library : rig.all<Library>())
+                expectEquals (static_cast<int> (library.songs.size()), 0);
+        }
+    }
+
+private:
+    void expectCopy (const juce::File& file, const juce::MemoryBlock& expected)
+    {
+        juce::MemoryBlock data;
+        expect (file.loadFileAsData (data), "No está " + file.getFullPathName());
+        expect (data == expected, "El contenido no es el mismo");
+    }
+
+    void expectFailed (const Rig& rig, const juce::String& fileName)
+    {
+        const auto results = rig.all<AddResult>();
+        expectEquals (static_cast<int> (results.size()), 1);
+        if (results.size() == 1)
+        {
+            expectEquals (results.front().fileName, fileName);
+            expect (results.front().result == AddOutcome::failed, "failed");
+        }
+    }
+};
+
+LibraryControllerTests libraryControllerTests;
+}

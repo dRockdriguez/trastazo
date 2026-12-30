@@ -44,6 +44,7 @@ set(core_sources
     src/JsonValues.cpp
     src/JuceAudioDevices.cpp
     src/JucePluginHost.cpp
+    src/LibraryController.cpp
     src/LibraryStore.cpp
     src/Measurements.cpp
     src/OutputTap.cpp
@@ -138,6 +139,7 @@ target_link_libraries(Trastazo PRIVATE
     Page
     Sound
     juce::juce_audio_utils
+    juce::juce_cryptography
     juce::juce_gui_extra
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
@@ -193,6 +195,7 @@ target_link_libraries(TrastazoTests PRIVATE
     Page
     Sound
     juce::juce_audio_utils
+    juce::juce_cryptography
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
 
