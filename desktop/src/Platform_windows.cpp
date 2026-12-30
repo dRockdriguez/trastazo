@@ -150,4 +150,16 @@ void requestMicrophone (std::function<void (bool)> done)
 
 // WebView2 ya pinta al ritmo de la pantalla.
 bool removeFrameRateLimit (juce::Component&) { return true; }
+
+// WebView2 recuerda un «no» que no se puede quitar en Configuración, y JUCE no da acceso a su pregunta. El
+// permiso de Windows sigue mandando.
+void allowCameraBeforeCreatingWebView()
+{
+    const juce::String name = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+    const auto existing = juce::SystemStats::getEnvironmentVariable (name, {});
+    const auto arguments = (existing + " --auto-accept-camera-and-microphone-capture").trim();
+    SetEnvironmentVariableW (name.toWideCharPointer(), arguments.toWideCharPointer());
+}
+
+void allowCamera (juce::Component&) {}
 }

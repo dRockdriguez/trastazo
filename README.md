@@ -30,12 +30,14 @@ La app todavía no puntúa lo que tocas.
 
 ## Probar la app de Mac
 
-Hace falta macOS 12 o posterior. Sirve para Mac con Apple Silicon y con Intel.
+Hace falta macOS 12 o posterior, y macOS 13.3 o posterior para grabar vídeo. Sirve para Mac con Apple Silicon y con Intel.
 
 1. Descarga `Trastazo.dmg` de la [última versión](https://github.com/dRockdriguez/trastazo/releases/latest), ábrelo y arrastra Trastazo a Aplicaciones.
 2. Abre la app. No está firmada con una cuenta de Apple: la primera vez, ve a Ajustes del Sistema, Privacidad y seguridad, y pulsa «Abrir igualmente».
 3. En **Sonido**, elige la entrada, la salida y el plugin. Para oír solo la canción basta con la salida. macOS pedirá permiso para usar el micrófono: es la entrada de la guitarra. Con cada versión nueva puede volver a pedirlo.
 4. Pulsa «Escuchar mi guitarra». Empieza apagada cada vez que abres la app.
+
+La primera vez que enciendas «Grabar vídeo», macOS pedirá permiso para usar la cámara. Si dijiste que no, se cambia en Ajustes del Sistema, Privacidad y seguridad, Cámara.
 
 El menú **Medidas** copia las imágenes por segundo y los cortes de audio desde la última vez.
 
@@ -49,6 +51,8 @@ Hace falta Windows 10 o 11, de 64 bits.
 4. Pulsa «Escuchar mi guitarra». Empieza apagada cada vez que abres la app.
 
 La app usa el modo de Windows con menos retardo en tu interfaz. Si es el exclusivo, mientras Trastazo está abierto los demás programas no suenan por ella.
+
+Para grabar vídeo, Windows tiene que dejar que las aplicaciones de escritorio usen la cámara: Configuración, Privacidad y seguridad (en Windows 10, Privacidad), Cámara.
 
 El menú **Medidas** está arriba, dentro de la ventana. La app se quita en Configuración, Aplicaciones.
 
@@ -98,3 +102,7 @@ Después se abre en el navegador la dirección que aparece. Los tests se ejecuta
 ## Sonidos
 
 Los instrumentos son de [GeneralUser GS](https://www.schristiancollins.com), de S. Christian Collins, en la versión reducida que incluye [alphaTab](https://github.com/CoderLine/alphaTab). Su licencia permite usarlo en programas y va dentro de la app.
+
+## Vídeo
+
+El vídeo se crea con [Mediabunny](https://mediabunny.dev), con licencia MPL 2.0. Si el sistema no puede codificar el sonido en AAC, se usa su codificador, `@mediabunny/aac-encoder`, que lleva parte de [FFmpeg](https://ffmpeg.org), con licencia LGPL 2.1. Las licencias van dentro de la app.

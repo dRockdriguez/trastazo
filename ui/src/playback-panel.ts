@@ -151,6 +151,7 @@ export function createPlaybackPanel(
     player.play();
     if (highway) recording?.start(highway.canvas, player.songEnd);
   });
+  recording?.onFinishRequested(pause);
   restartButton.addEventListener('click', () => song?.player.restart());
   clearLoopButton.addEventListener('click', () => {
     song?.player.clearLoop();

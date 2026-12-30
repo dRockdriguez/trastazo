@@ -111,7 +111,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   const stages = [preparation, game];
   // Para que puedan recibir el foco al mostrarlas, sin entrar en el orden del tabulador.
   for (const stage of stages) stage.tabIndex = -1;
-  root.replaceChildren(...stages);
+  root.replaceChildren(...stages, ...(recording ? [recording.closingNotice, recording.recordedVideo] : []));
 
   function showStage(shown: HTMLElement): void {
     for (const stage of stages) stage.hidden = stage !== shown;

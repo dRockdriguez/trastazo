@@ -1,9 +1,12 @@
 #include "Platform.h"
 
+#include <juce_gui_extra/juce_gui_extra.h>
+
 #import <AVFoundation/AVFoundation.h>
 #import <CoreAudio/CoreAudio.h>
 #import <WebKit/WebKit.h>
 #import <objc/message.h>
+#import <objc/runtime.h>
 
 #include <unistd.h>
 
@@ -102,6 +105,18 @@ WKWebView* findWebView (NSView* view)
         if (WKWebView* found = findWebView (child))
             return found;
     return nil;
+}
+
+WKWebView* findWebView (juce::Component& webView)
+{
+    auto* peer = webView.getPeer();
+    return peer != nullptr ? findWebView ((__bridge NSView*) peer->getNativeHandle()) : nil;
+}
+
+bool isOurPage (WKSecurityOrigin* origin)
+{
+    const auto address = juce::String::fromUTF8 ([[origin protocol] UTF8String]) + "://" + juce::String::fromUTF8 ([[origin host] UTF8String]) + "/";
+    return address == juce::WebBrowserComponent::getResourceProviderRoot();
 }
 
 InputDevice describeInput (const juce::String& name)
@@ -213,8 +228,7 @@ void requestMicrophone (std::function<void (bool)> done)
 // límite puesto, la autopista iba a tirones en una pantalla de 120 Hz (prototipo 003).
 bool removeFrameRateLimit (juce::Component& webView)
 {
-    auto* peer = webView.getPeer();
-    WKWebView* view = peer != nullptr ? findWebView ((__bridge NSView*) peer->getNativeHandle()) : nil;
+    WKWebView* view = findWebView (webView);
     if (view == nil)
         return false;
 
@@ -233,5 +247,30 @@ bool removeFrameRateLimit (juce::Component& webView)
             return true;
         }
     return false;
+}
+
+void allowCameraBeforeCreatingWebView() {}
+
+// Además del permiso de macOS, WebKit pregunta por su cuenta cada vez que se abre la página, salvo que el
+// delegado conteste. El de JUCE no lo hace: se le añade la respuesta.
+void allowCamera (juce::Component& webView)
+{
+    WKWebView* view = findWebView (webView);
+    const id<WKUIDelegate> delegate = [view UIDelegate];
+    if (delegate == nil)
+        return;
+
+    const auto answer = ^(id, WKWebView*, WKSecurityOrigin* origin, WKFrameInfo*, WKMediaCaptureType type,
+                          void (^decide) (WKPermissionDecision))
+    {
+        decide (type == WKMediaCaptureTypeCamera && isOurPage (origin) ? WKPermissionDecisionGrant : WKPermissionDecisionDeny);
+    };
+    const SEL request = @selector (webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:);
+    if (! class_addMethod (object_getClass (delegate), request, imp_implementationWithBlock (answer), "v@:@@@q@?"))
+        return;
+
+    // WebKit mira qué sabe contestar el delegado solo al ponerlo.
+    [view setUIDelegate: nil];
+    [view setUIDelegate: delegate];
 }
 }

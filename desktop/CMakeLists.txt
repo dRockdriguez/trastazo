@@ -106,7 +106,11 @@ juce_add_gui_app(Trastazo
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "Para oír tu guitarra o tu bajo desde la interfaz de audio.")
+    MICROPHONE_PERMISSION_TEXT "Para oír tu guitarra o tu bajo desde la interfaz de audio."
+    CAMERA_PERMISSION_ENABLED TRUE
+    CAMERA_PERMISSION_TEXT "Para grabarte en vídeo mientras tocas."
+    # La página ve el vídeo grabado por HTTP, desde este mismo Mac.
+    PLIST_TO_MERGE "<plist><dict><key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict></dict></plist>")
 target_sources(Trastazo PRIVATE ${core_sources}
     src/Bridge.cpp
     src/Main.cpp)

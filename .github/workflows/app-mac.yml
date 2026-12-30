@@ -50,6 +50,8 @@ jobs:
         run: |
           app="desktop/build/Trastazo_artefacts/Release/Trastazo.app"
           plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist"
+          plutil -extract NSCameraUsageDescription raw "$app/Contents/Info.plist"
+          test "$(plutil -extract NSAppTransportSecurity.NSAllowsLocalNetworking raw "$app/Contents/Info.plist")" = true
           plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist"
           lipo "$app/Contents/MacOS/Trastazo" -verify_arch arm64 x86_64
           scripts/package-mac.sh "$app" "$RUNNER_TEMP/Trastazo.dmg"

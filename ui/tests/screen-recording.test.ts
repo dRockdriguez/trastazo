@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SoundState } from '../src/sound-bridge';
 import { createVideoBridge, type VideoCommand } from '../src/video-bridge';
 import type { VideoEncoding } from '../src/video-encoder';
+import { installFakeDialogs, isReachable, pressEscape, pressKey } from './fake-dialog';
 import { createFakeEncoding, createFakeVideoApp, flush, soundEvent, soundOf } from './fake-video';
 import {
+  button,
   chooseSpeed,
   click,
   createFakeDesktopApp,
@@ -21,6 +23,7 @@ import {
   isVisible,
   openQuintet,
   play,
+  preparation,
   root,
   select,
   setLead,
@@ -41,6 +44,14 @@ vi.mock('../src/highway', () => ({
     throw new Error('La pantalla tiene que usar la autopista del entorno');
   },
 }));
+
+beforeEach(() => {
+  installFakeDialogs();
+  // jsdom no carga ni reproduce vídeos.
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+});
+afterEach(() => void vi.restoreAllMocks());
 
 const STATE: SoundState = {
   system: 'mac',
@@ -1127,5 +1138,384 @@ describe('Cámara desconectada o disco lleno', () => {
     expect(statusMessage()).toMatch(CAMERA_GONE);
     expectAllOff(cameras);
     expect(videoCommands).toEqual([ARM, DISARM]);
+  });
+});
+
+type Context = Awaited<ReturnType<typeof startReadyToRecord>>;
+type Reply = 'saved' | 'saveCancelled' | 'saveFailed' | 'discarded';
+
+/** La vista del vídeo por decidir, o null si no está abierta. */
+const videoView = () => findButton('Guardar')?.closest<HTMLElement>('dialog, [role="dialog"]') ?? null;
+/** La dirección del vídeo que se ve, o null si la vista no está abierta. */
+const shownVideo = () => videoView()?.querySelector('video')!.src ?? null;
+const lastId = ({ videoApp }: Context) => videoApp.sent('start').at(-1)!.id;
+const lastUrl = (context: Context) => `http://127.0.0.1:1/${lastId(context)}`;
+
+/** Con el ratón o el teclado: solo si se puede llegar al botón, que se queda con el foco. */
+function press(name: string): void {
+  if (!isReachable(button(name))) throw new Error(`No se puede pulsar "${name}"`);
+  button(name).focus();
+  click(name);
+}
+
+async function reply(context: Context, type: Reply, id = lastId(context)): Promise<void> {
+  context.videoApp.emit({ type, id });
+  await settle();
+}
+
+/** Graba un segundo de cuenta atrás y pausa. */
+async function recordVideo({ run }: Context): Promise<void> {
+  press('Reproducir');
+  run(1);
+  press('Pausar');
+  run(0.1);
+  await settle();
+}
+
+async function startWithVideo(options: Options = {}): Promise<Context> {
+  const context = await startReadyToRecord(options);
+  await recordVideo(context);
+  expect(shownVideo()).toBe(lastUrl(context));
+  return context;
+}
+
+/** La vista se ha ido, no queda nada de ella en medio y se puede grabar otro vídeo. */
+async function expectCanRecordAgain(context: Context): Promise<void> {
+  const previous = lastId(context);
+  expect(videoView()).toBeNull();
+  expect(recordButton()).toEqual(ON);
+  expect(isReachable(button(RECORD))).toBe(true);
+  expect(context.cameras.live()).toEqual([FRONT]);
+  await recordVideo(context);
+  expect(lastId(context)).not.toBe(previous);
+  expect(shownVideo()).toBe(lastUrl(context));
+}
+
+describe('Ver el vídeo al terminar', () => {
+  it('Pausar: mientras se cierra lo dice y, cuando está listo, se abre con «Guardar» y «Descartar»', async () => {
+    const context = await startReadyToRecord({ replies: false });
+    const { videoApp } = context;
+    await recordVideo(context);
+    const id = lastId(context);
+    const closing = statusMessage();
+    expect(closing).not.toBe('');
+    expect(closing.length).toBeLessThanOrEqual(40);
+    expect(videoView()).toBeNull();
+
+    videoApp.emit({ type: 'written', id, position: 0 });
+    await settle();
+    videoApp.emit({ type: 'ready', id, url: lastUrl(context) });
+    await settle();
+
+    expect(statusMessage()).toBe('');
+    expect(shownVideo()).toBe(lastUrl(context));
+    expect(isReachable(button('Guardar'))).toBe(true);
+    expect(isReachable(button('Descartar'))).toBe(true);
+  });
+
+  it('si falla mientras se cierra, el aviso de que se cierra se cambia por el del fallo y no se abre nada', async () => {
+    const context = await startReadyToRecord({ replies: false });
+    await recordVideo(context);
+    expect(statusMessage()).not.toBe('');
+
+    context.recordings[0]!.options.onError!(new Error('El codificador ha fallado'));
+    await settle();
+
+    expect(statusMessage()).toBe(RECORDING_FAILED);
+    expect(videoView()).toBeNull();
+  });
+
+  it('Final de la canción: se abre sin pulsar nada', async () => {
+    const context = await startReadyToRecord();
+    disableCountIn();
+    drag(16, 16, QUINTET_SECONDS);
+    press('Reproducir');
+    context.run(1.5);
+    await settle();
+    expect(videoView()).toBeNull();
+
+    context.run(0.4);
+    await settle();
+
+    expect(shownVideo()).toBe(lastUrl(context));
+  });
+
+  it('Volver a la preparación mientras graba: se abre encima y, al descartarlo, se sigue en la preparación', async () => {
+    const context = await startReadyToRecord();
+    press('Reproducir');
+    context.run(1);
+    press('Volver a la preparación');
+    context.run(0.1);
+    await settle();
+
+    expect(isVisible(preparation())).toBe(true);
+    expect(shownVideo()).toBe(lastUrl(context));
+    expect(isReachable(button('Tocar'))).toBe(false);
+
+    press('Descartar');
+    await reply(context, 'discarded');
+    expect(videoView()).toBeNull();
+    expect(isReachable(button('Tocar'))).toBe(true);
+    expect(preparation().contains(document.activeElement)).toBe(true);
+    play();
+    expectAllOff(context.cameras);
+  });
+
+  it.each([
+    ['Se desconecta la cámara', 'al pausar'],
+    ['Se desconecta la cámara', 'al acabar la canción'],
+    ['Se desconecta la cámara', 'al volver a la preparación'],
+    ['Se llena el disco', 'al pausar'],
+  ])('%s: la canción sigue y el vídeo se abre %s', async (failure, stop) => {
+    const context = await startReadyToRecord();
+    const { cameras, videoApp, recordings, run } = context;
+    disableCountIn();
+    press('Reproducir');
+    run(2);
+    void recordings[0]!.deliver(0);
+    await settle();
+    if (failure === 'Se llena el disco') {
+      videoApp.failWith({ at: 'write', reason: 'diskFull' });
+      void recordings[0]!.deliver(1);
+    } else cameras.unplug(FRONT);
+    await settle();
+    run(1);
+    await settle();
+    expect(videoApp.sent('finish')).toHaveLength(1);
+    expect(findButton('Pausar')).toBeDefined();
+    expect(videoView()).toBeNull();
+
+    if (stop === 'al pausar') press('Pausar');
+    else if (stop === 'al acabar la canción') run(QUINTET_SECONDS);
+    else press('Volver a la preparación');
+    await settle();
+
+    expect(shownVideo()).toBe(lastUrl(context));
+    press('Descartar');
+    await reply(context, 'discarded');
+    expect(videoView()).toBeNull();
+    if (stop !== 'al volver a la preparación') {
+      expect(recordButton()).toEqual(OFF);
+      expect(isReachable(button(RECORD))).toBe(true);
+    }
+  });
+
+  it('con la vista abierta no se puede reproducir la canción, ni con el teclado, ni llegar a otro control', async () => {
+    const context = await startWithVideo();
+    const view = videoView()!;
+    const before = soundCommands(context);
+    expect(view.contains(document.activeElement)).toBe(true);
+
+    const outside = [...root.querySelectorAll('button, input, select, summary, [tabindex]')].filter(
+      (element) => !view.contains(element),
+    );
+    expect(outside).toContain(button('Reproducir'));
+    expect(outside.filter(isReachable)).toEqual([]);
+    for (const key of [' ', 'Enter', 'k', 'p', 'r', 'MediaPlayPause']) pressKey(key);
+    await settle();
+
+    expect(soundCommands(context)).toEqual(before);
+    expect(findButton('Reproducir')).toBeDefined();
+    expect(context.videoApp.sent('start')).toHaveLength(1);
+  });
+
+  it('Escape no cierra la vista ni descarta el vídeo', async () => {
+    const context = await startWithVideo();
+
+    for (let time = 0; time < 3; time++) pressEscape();
+    await settle();
+
+    expect(shownVideo()).toBe(lastUrl(context));
+    expect(context.videoApp.sent('discard')).toEqual([]);
+  });
+});
+
+describe('Guardar', () => {
+  it('Elegir nombre y carpeta: se cierra al guardarse, el foco vuelve al juego y se puede grabar otra vez', async () => {
+    const context = await startWithVideo();
+    const { videoApp } = context;
+    const shown = videoView()!.querySelector('video')!;
+
+    press('Guardar');
+    expect(videoApp.sent('save')).toEqual([{ type: 'save', id: lastId(context) }]);
+    expect(isReachable(button('Guardar'))).toBe(false);
+    expect(isReachable(button('Descartar'))).toBe(false);
+    expect(shownVideo()).toBe(lastUrl(context));
+
+    await reply(context, 'saved');
+    expect(shown.hasAttribute('src')).toBe(false);
+    expect(document.activeElement).toBe(button('Reproducir'));
+    expect(videoApp.sent('discard')).toEqual([]);
+    await expectCanRecordAgain(context);
+  });
+
+  it.each([
+    ['Cancelar', 'saveCancelled'],
+    ['No se puede guardar', 'saveFailed'],
+  ] as const)('%s: el vídeo sigue abierto y se puede repetir', async (_, type) => {
+    const context = await startWithVideo();
+    press('Guardar');
+
+    await reply(context, type);
+
+    expect(shownVideo()).toBe(lastUrl(context));
+    if (type === 'saveFailed') expect(statusMessage()).toMatch(/guardar/i);
+    else expect(statusMessage()).toBe('');
+    press('Guardar');
+    expect(context.videoApp.sent('save')).toHaveLength(2);
+    await reply(context, 'saved');
+    expect(statusMessage()).toBe('');
+    await expectCanRecordAgain(context);
+  });
+});
+
+describe('Descartar', () => {
+  it('Descartar un vídeo: se cierra, el foco vuelve al juego y se puede grabar otra vez', async () => {
+    const context = await startWithVideo();
+    const shown = videoView()!.querySelector('video')!;
+
+    press('Descartar');
+    expect(context.videoApp.sent('discard')).toEqual([{ type: 'discard', id: lastId(context) }]);
+    await reply(context, 'discarded');
+
+    expect(shown.hasAttribute('src')).toBe(false);
+    expect(document.activeElement).toBe(button('Reproducir'));
+    expect(context.videoApp.sent('save')).toEqual([]);
+    await expectCanRecordAgain(context);
+  });
+
+  it('un aviso repetido del vídeo anterior no toca la grabación nueva ni su vídeo', async () => {
+    const context = await startWithVideo();
+    const previous = lastId(context);
+    press('Descartar');
+    await reply(context, 'discarded');
+    press('Reproducir');
+    context.run(1);
+
+    for (const type of ['saved', 'discarded'] as const) await reply(context, type, previous);
+    expect(recordedTime()).toBe('0:01');
+
+    press('Pausar');
+    context.run(0.1);
+    await settle();
+    for (const type of ['saveFailed', 'saved', 'discarded'] as const) await reply(context, type, previous);
+    expect(shownVideo()).toBe(lastUrl(context));
+    expect(statusMessage()).toBe('');
+  });
+});
+
+describe('Cerrar la app con un vídeo sin guardar', () => {
+  it.each(['saved', 'discarded'] as const)('llega `%s` sin haberlo pedido: la vista se cierra', async (type) => {
+    const context = await startWithVideo();
+
+    await reply(context, type);
+
+    expect(context.videoApp.sent('save')).toEqual([]);
+    expect(context.videoApp.sent('discard')).toEqual([]);
+    await expectCanRecordAgain(context);
+  });
+
+  it.each(['saveCancelled', 'saveFailed'] as const)(
+    'llega `%s` sin haberlo pedido: el vídeo sigue a la vista y se puede decidir',
+    async (type) => {
+      const context = await startWithVideo();
+
+      await reply(context, type);
+
+      expect(shownVideo()).toBe(lastUrl(context));
+      if (type === 'saveFailed') expect(statusMessage()).toMatch(/guardar/i);
+      else expect(statusMessage()).toBe('');
+      press('Guardar');
+      expect(context.videoApp.sent('save')).toHaveLength(1);
+      await reply(context, 'saved');
+      await expectCanRecordAgain(context);
+    },
+  );
+
+  it.each(['saved', 'discarded'] as const)(
+    'llega `%s` con la canción aún en marcha tras un fallo: al pausar ya no se abre',
+    async (type) => {
+      const context = await startReadyToRecord();
+      const { cameras, videoApp, run } = context;
+      press('Reproducir');
+      run(1);
+      cameras.unplug(FRONT);
+      run(1);
+      await settle();
+      expect(videoApp.sent('finish')).toHaveLength(1);
+
+      await reply(context, type);
+      press('Pausar');
+      await settle();
+      expect(videoView()).toBeNull();
+
+      await pressRecord();
+      await recordVideo(context);
+      expect(videoApp.sent('start')).toHaveLength(2);
+      expect(shownVideo()).toBe(lastUrl(context));
+    },
+  );
+
+  it('Descartar al cerrar mientras graba: deja de grabar, sin vídeo ni aviso de fallo', async () => {
+    const context = await startReadyToRecord();
+    press('Reproducir');
+    context.run(1);
+
+    await reply(context, 'discarded');
+
+    expect(recordedTime()).toBeNull();
+    expect(statusMessage()).toBe('');
+    if (findButton('Pausar')) press('Pausar');
+    context.run(0.6);
+    await settle();
+    expect(context.videoApp.sent('finish')).toEqual([]);
+    await expectCanRecordAgain(context);
+  });
+
+  it('Guardar al cerrar: `finishRequested` termina la grabación, pausa la canción y abre el vídeo', async () => {
+    const context = await startReadyToRecord();
+    const { app, recordings, videoApp, run } = context;
+    disableCountIn();
+    press('Reproducir');
+    run(3);
+
+    videoApp.emit({ type: 'finishRequested' });
+    frame();
+    expect(findButton('Reproducir')).toBeDefined();
+    expect(app.songCommands().at(-1)).toMatchObject({ type: 'setTransport', playing: false });
+    run(0.1);
+    await settle();
+
+    expect(durations(recordings)).toEqual([expect.closeTo(3.02, 3)]);
+    expect(videoApp.sent('finish')).toHaveLength(1);
+    expect(shownVideo()).toBe(lastUrl(context));
+
+    // Cancela la elección: la app sigue abierta, con el vídeo a la vista.
+    await reply(context, 'saveCancelled');
+    expect(shownVideo()).toBe(lastUrl(context));
+    expect(isReachable(button('Guardar'))).toBe(true);
+  });
+
+  it('`finishRequested` sin grabar no hace nada, ni con la canción en marcha ni con el vídeo a la vista', async () => {
+    const context = await startReadyToRecord();
+    const { videoApp, run } = context;
+    await pressRecord();
+    press('Reproducir');
+    run(1);
+    const before = soundCommands(context);
+    const sentBefore = videoApp.commands.length;
+    videoApp.emit({ type: 'finishRequested' });
+    await settle();
+    expect(soundCommands(context)).toEqual(before);
+    expect(findButton('Pausar')).toBeDefined();
+    expect(videoApp.commands).toHaveLength(sentBefore);
+    press('Pausar');
+
+    await pressRecord();
+    await recordVideo(context);
+    videoApp.emit({ type: 'finishRequested' });
+    await settle();
+    expect(shownVideo()).toBe(lastUrl(context));
+    expect(videoApp.sent('finish')).toHaveLength(1);
   });
 });

@@ -2,8 +2,10 @@ import { createCamera, type CameraFailure, type CameraOption } from './camera';
 import { createCameraFrame } from './camera-frame';
 import { createButton, createElementWithText } from './elements';
 import type { Environment, VideoEnvironment } from './playback-panel';
+import { createRecordedVideo } from './recorded-video';
 import { createRecorder, type Recorder, type WriteFailure } from './recorder';
 import type { SoundState } from './sound-bridge';
+import type { VideoEvent } from './video-bridge';
 import type { VideoEncoding } from './video-encoder';
 
 type System = SoundState['system'];
@@ -49,9 +51,15 @@ export interface Recording {
   cameraFrame: HTMLElement;
   /** Por qué no se puede grabar. */
   notice: HTMLElement;
+  /** El aviso de que el vídeo se está cerrando. Va fuera de las dos pantallas, para que se vea en cualquiera. */
+  closingNotice: HTMLElement;
+  /** La vista del vídeo por decidir, también fuera de las dos pantallas. */
+  recordedVideo: HTMLElement;
+  /** Avisa si hay que parar la canción, porque al cerrar la app se ha elegido guardar lo que se está grabando. */
+  onFinishRequested(listener: () => void): void;
   /** Al entrar en el juego: deja usar el botón o dice por qué no se puede. */
   enterGame(hasHighway: boolean): void;
-  /** Al empezar a reproducir. Solo graba con el botón encendido. */
+  /** Al empezar a reproducir, siempre. Solo graba con el botón encendido. */
   start(highway: HTMLCanvasElement, songEnd: () => number | null): void;
   addImage: Recorder['addImage'];
   stop: Recorder['stop'];
@@ -68,11 +76,20 @@ export function createRecording(
   const camera = createCamera(mediaDevices);
   const cameraFrame = createCameraFrame();
   const recorder = createRecorder({
-    bridge,
+    bridge: {
+      send: bridge.send,
+      // Con una sola suscripción para los dos, porque cada una manda `reset`.
+      onEvent: (listener) =>
+        bridge.onEvent((event) => {
+          listener(event);
+          receive(event);
+        }),
+    },
     now,
     onEachFrame,
     camera: cameraFrame,
     onChange() {
+      if (!recorder.video) recordedVideo.close();
       updateControls();
       disarmIfUnused();
     },
@@ -82,6 +99,11 @@ export function createRecording(
   camera.onDisconnect(() => {
     recorder.stop(now());
     fail(CAMERA_GONE);
+  });
+
+  const recordedVideo = createRecordedVideo({
+    onSave: () => sendDecision('save'),
+    onDiscard: () => sendDecision('discard'),
   });
 
   const button = createButton('');
@@ -98,6 +120,10 @@ export function createRecording(
   notice.className = 'recording-notice';
   notice.setAttribute('role', 'status');
 
+  const closingNotice = createElementWithText('p', 'Cerrando el vídeo…');
+  closingNotice.className = 'closing-notice';
+  closingNotice.setAttribute('role', 'status');
+
   let state: 'off' | 'preparing' | 'on' = 'off';
   let available = true;
   /** Si la app está copiando el sonido. */
@@ -105,6 +131,9 @@ export function createRecording(
   let encoding: VideoEncoding | null = null;
   /** Cambia al encender, al cambiar de cámara y al apagar: así se sabe si lo que llega aún hace falta. */
   let attempt = 0;
+  /** La hora a la que se para la canción que suena, o null si repite un trozo. */
+  let currentSongEnd: () => number | null = () => null;
+  let finishRequested = () => {};
 
   button.addEventListener('click', () => {
     if (state === 'on') turnOff();
@@ -112,7 +141,31 @@ export function createRecording(
   });
   cameraList.addEventListener('change', () => void useCamera(cameraList.value));
 
-  onEachFrame(showRecordedTime);
+  onEachFrame(() => {
+    showRecordedTime();
+    openRecordedVideo();
+  });
+
+  /** Tras un fallo la canción sigue, así que el vídeo espera a que se pare. */
+  function openRecordedVideo(): void {
+    if (!recorder.video || recordedVideo.element.open) return;
+    if (now() >= (currentSongEnd() ?? Infinity)) recordedVideo.open(recorder.video.url);
+  }
+
+  function sendDecision(type: 'save' | 'discard'): void {
+    if (recorder.video) bridge.send({ type, id: recorder.video.id });
+  }
+
+  /** Lo que no le toca a `recorder`. */
+  function receive(event: VideoEvent): void {
+    if (event.type === 'finishRequested') {
+      if (recorder.state === 'recording') finishRequested();
+      return;
+    }
+    if (event.type !== 'saveCancelled' && event.type !== 'saveFailed') return;
+    if (event.id !== recorder.video?.id || !recordedVideo.element.open) return;
+    recordedVideo[event.type]();
+  }
 
   function setState(newState: typeof state): void {
     state = newState;
@@ -126,6 +179,7 @@ export function createRecording(
     button.disabled = !available || state === 'preparing' || isRecording;
     cameraList.disabled = isRecording;
     recordedTime.hidden = !isRecording;
+    closingNotice.hidden = recorder.state !== 'closing';
     showRecordedTime();
   }
 
@@ -210,6 +264,9 @@ export function createRecording(
     controls,
     cameraFrame: cameraFrame.element,
     notice,
+    closingNotice,
+    recordedVideo: recordedVideo.element,
+    onFinishRequested: (listener) => void (finishRequested = listener),
     enterGame(hasHighway) {
       const reason = unavailableReason(hasHighway);
       showNotice(reason);
@@ -217,6 +274,7 @@ export function createRecording(
       updateControls();
     },
     start(highway, songEnd) {
+      currentSongEnd = songEnd;
       if (state !== 'on' || !encoding || recorder.state !== 'idle') return;
       showNotice('');
       recorder.start({ encoding, highway, songEnd });

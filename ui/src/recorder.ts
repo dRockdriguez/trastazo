@@ -170,10 +170,17 @@ export function createRecorder({
     onError(error);
   }
 
-  function discard({ id, cancellation }: Session): void {
-    session = null;
-    cancellation.abort();
+  function discard({ id }: Session): void {
     bridge.send({ type: 'discard', id });
+    forget();
+  }
+
+  /** Deja sitio para otra grabación. */
+  function forget(): void {
+    const cancellation = session?.cancellation;
+    session = null;
+    video = null;
+    cancellation?.abort();
     setState('idle');
   }
 
@@ -182,6 +189,11 @@ export function createRecorder({
       if (event.id !== (session ?? video)?.id) return;
       if (session) endAfterWriteFailure(session);
       onWriteFailure(event.reason);
+      return;
+    }
+    if (event.type === 'saved' || event.type === 'discarded') {
+      // También llegan sin pedirlo, al cerrar la app.
+      if (event.id === (session ?? video)?.id) forget();
       return;
     }
     if (!session) return;

@@ -3,7 +3,10 @@ import type { DrumsView, Highway, StringsView, View } from '../src/highway';
 import type { VideoEnvironment } from '../src/playback-panel';
 import { createScreen } from '../src/screen';
 import type { SoundBridge, SoundCommand, SoundState } from '../src/sound-bridge';
+import { isVisible } from './fake-dialog';
 import { readTestScore } from './helpers';
+
+export { isVisible };
 
 // Cada archivo de test simula '../src/highway', porque el módulo real carga Three.js.
 
@@ -240,7 +243,6 @@ export function damagedFile(): File {
   return new File([complete.slice(0, complete.length / 2) as Uint8Array<ArrayBuffer>], 'cortado.gp');
 }
 
-export const isVisible = (element: Element) => element.isConnected && !element.closest('[hidden]');
 export const textOf = (element: Element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 export function findButton(name: string): HTMLButtonElement | undefined {

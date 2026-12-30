@@ -20,7 +20,7 @@ David prueba en la 1.1, la 4.3 y la 4.4.
 - [x] 2.5 Botón en el juego: apagado al abrir, sin pedir la cámara ni mandar nada; «Preparando…» hasta estar listo; elegir cámara; apagarlo quita el recuadro y la cámara, igual que volver a la preparación; avisos de permiso de cada sistema, sin cámara y ocupada, con la canción utilizable; desactivado y con el motivo sin WebCodecs o sin autopista; no existe en el navegador.
 - [x] 2.6 `recorder.ts` y `playback-panel.ts`: empieza al reproducir, con la cuenta; copia el lienzo de la autopista después de pintarla; un vídeo de 5 segundos con cuenta de 2 y uno de 12 con tres vueltas de 4; saltar, volver al principio y cambiar la velocidad no la cortan; termina al pausar, al final de la canción, también minimizada, y al volver a la preparación; encenderlo en marcha no graba; aviso con 1:05 a los 65 segundos; botón y cámara bloqueados mientras graba.
 - [x] 2.7 Fallos al grabar: al desconectarse la cámara o llegar `diskFull` o `writeFailed`, avisa, cierra el vídeo, apaga el botón, no manda ninguna orden a la canción y abre el vídeo cuando esta se para; desconectarse sin grabar solo avisa y apaga.
-- [ ] 2.8 `recorded-video.ts`: se abre al terminar, con el vídeo y los dos botones; guardar, cancelar, fallo al guardar y descartar; no se puede grabar otra vez hasta decidir, y después sí; `finishRequested` termina la grabación. Foco y teclado dentro de la vista.
+- [x] 2.8 `recorded-video.ts`: se abre al terminar, con el vídeo y los dos botones; guardar, cancelar, fallo al guardar y descartar; no se puede grabar otra vez hasta decidir, y después sí; `finishRequested` termina la grabación. Foco y teclado dentro de la vista.
 
 ## 3. Motor
 
@@ -29,7 +29,7 @@ David prueba en la 1.1, la 4.3 y la 4.4.
 - [x] 3.3 ∥ `VideoServer`: archivo entero y trozos con `Range` (200, 206 y 416) y `HEAD`; 404 con otra ruta; `no-store`; solo escucha en 127.0.0.1; un archivo de más de 4 GB no se carga en memoria; suelta el archivo al pedírselo y deja de responder al cerrarse.
 - [x] 3.4 `VideoController`: `arm` enciende y apaga la copia; el sonido desde `from`, aunque `start` llegue 300 ms tarde; cambio de frecuencia; sin salida no manda sonido; `written`, `failed` y `ready`; guardar, cancelar, fallo y descartar; ignora un `id` antiguo; `reset` borra lo que hubiera.
 - [x] 3.5 Cerrar la app, con la pregunta y el diálogo falsos: sin nada pendiente no pregunta; «Cancelar» sigue abierta; «Descartar» borra y cierra; «Guardar» mientras graba espera al vídeo y cierra al guardarlo; cancelar el diálogo o 10 segundos sin respuesta la dejan abierta.
-- [ ] 3.6 Unir en `Bridge`, `Main` y `Platform_*`: diálogo de guardar, pregunta de cierre, permiso de cámara de cada sistema e `Info.plist`. Son adaptadores sin test previo: se comprueba que compilan en los tres sistemas, que el `Info.plist` tiene `NSCameraUsageDescription` y `NSAllowsLocalNetworking`, comprobado en `app-mac.yml`, y que la prueba del instalador de Windows sigue pasando.
+- [x] 3.6 Unir en `Bridge`, `Main` y `Platform_*`: diálogo de guardar, pregunta de cierre, permiso de cámara de cada sistema e `Info.plist`. Son adaptadores sin test previo: se comprueba que compilan en los tres sistemas, que el `Info.plist` tiene `NSCameraUsageDescription` y `NSAllowsLocalNetworking`, comprobado en `app-mac.yml`, y que la prueba del instalador de Windows sigue pasando.
 
 ## 4. Comprobación
 
