@@ -8,13 +8,18 @@ export interface PreparationActions {
   /** `title` es el de la partitura o, si no tiene, el nombre del archivo. */
   open(score: Score, title: string): void;
   selectTrack(trackIndex: number): void;
+  /** El usuario ha elegido la pista, no la app por él. */
+  trackChosen(trackIndex: number): void;
   play(): void;
 }
 
 export interface Preparation {
   element: HTMLElement;
-  /** Abre una partitura ya leída, como al elegir su archivo. */
-  show(score: Score, fileName: string): void;
+  /**
+   * Abre una partitura ya leída, como al elegir su archivo. Elige la pista `track`; si es `null`
+   * o no se puede tocar, ninguna.
+   */
+  show(score: Score, fileName: string, track?: number | null): void;
 }
 
 /**
@@ -84,25 +89,28 @@ export function createPreparation(
     actions.play();
   });
 
-  function show(score: Score, fileName: string): void {
+  function show(score: Score, fileName: string, track: number | null = null): void {
     notice.textContent = '';
     const title = score.title.trim() || fileName;
     actions.open(score, title);
-    showScore(score, title);
+    showScore(score, title, track);
   }
 
-  function showScore(score: Score, title: string): void {
+  function showScore(score: Score, title: string, track: number | null): void {
     const selectedTrackArea = document.createElement('div');
-    const tracks = document.createElement('ul');
-    tracks.append(
-      ...score.tracks.map((track, index) =>
-        createTrackRow(track, () => {
-          selectedTrackArea.replaceChildren(createTrackDetails(score, index));
-          showMissing('');
-          actions.selectTrack(index);
-        }),
-      ),
+    const select = (index: number) => {
+      selectedTrackArea.replaceChildren(createTrackDetails(score, index));
+      showMissing('');
+      actions.selectTrack(index);
+    };
+    const rows = score.tracks.map((each, index) =>
+      createTrackRow(each, () => {
+        select(index);
+        actions.trackChosen(index);
+      }),
     );
+    const tracks = document.createElement('ul');
+    tracks.append(...rows.map(({ element }) => element));
     scoreArea.replaceChildren(
       createElementWithText('h1', title),
       createElementWithText('p', score.artist.trim() || UNKNOWN_ARTIST),
@@ -114,6 +122,11 @@ export function createPreparation(
         ? 'Esta partitura no tiene ninguna pista que se pueda tocar. Hace falta una de guitarra, bajo o batería.'
         : 'Falta elegir la pista que vas a tocar.',
     );
+    const last = track === null ? undefined : rows[track]?.option;
+    if (last && !last.disabled) {
+      last.checked = true;
+      select(track!);
+    }
   }
 
   /** Dice qué falta para tocar. Sin texto, no falta nada. */
@@ -157,7 +170,7 @@ function noticeText(fileName: string, hasOpenScore: boolean): string {
   return hasOpenScore ? `${failure} Sigue abierta la partitura anterior.` : failure;
 }
 
-function createTrackRow(track: Track, onSelect: () => void): HTMLLIElement {
+function createTrackRow(track: Track, onSelect: () => void): { element: HTMLLIElement; option: HTMLInputElement } {
   const { element: label, control } = createLabeledControl('radio', 'Tocar', `Tocar ${track.name}`);
   control.name = 'played-track';
   control.disabled = track.kind === 'other';
@@ -171,7 +184,7 @@ function createTrackRow(track: Track, onSelect: () => void): HTMLLIElement {
     ' ',
     label,
   );
-  return row;
+  return { element: row, option: control };
 }
 
 function createTrackDetails(score: Score, trackIndex: number): HTMLElement {

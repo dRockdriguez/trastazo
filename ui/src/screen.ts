@@ -56,6 +56,8 @@ interface OpenScore {
 export function createScreen(root: HTMLElement, environment: Environment = browserEnvironment): void {
   const { sound: bridge, video } = environment;
   let current: OpenScore | null = null;
+  /** La canción de la biblioteca que está abierta, o `null` en el navegador. */
+  let songId: string | null = null;
 
   const tracksPanel = createTracksPanel({
     setEnabled(trackIndex, enabled) {
@@ -87,6 +89,9 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     },
     selectTrack(trackIndex) {
       if (current) current.selection = selectTrack(current.selection, current.score, trackIndex);
+    },
+    trackChosen(trackIndex) {
+      if (songId !== null) environment.library?.bridge.send({ type: 'setSongTrack', id: songId, track: trackIndex });
     },
     play() {
       if (!current) return;
@@ -125,8 +130,9 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
 
   const library =
     environment.library &&
-    createLibrary(environment.library.bridge, (score, fileName) => {
-      preparation.show(score, fileName);
+    createLibrary(environment.library.bridge, (score, { id, fileName, lastTrack }) => {
+      songId = id;
+      preparation.show(score, fileName, lastTrack);
       showStage(preparation.element);
     });
   if (library) preparation.element.hidden = true;

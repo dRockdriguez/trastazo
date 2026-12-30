@@ -8,8 +8,8 @@ const INSTRUMENT_NAMES: Record<LibraryInstrument, string> = { guitar: 'Guitarra'
 
 const shortDate = new Intl.DateTimeFormat('es', { dateStyle: 'short' });
 
-/** La pantalla con las canciones guardadas en la app de escritorio. `open` recibe la canción elegida, ya leída. */
-export function createLibrary(bridge: LibraryBridge, open: (score: Score, fileName: string) => void): HTMLElement {
+/** La pantalla con las canciones guardadas en la app de escritorio. `open` recibe la canción elegida y su partitura. */
+export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: LibrarySong) => void): HTMLElement {
   const selector = document.createElement('input');
   selector.type = 'file';
   selector.accept = '.gp3,.gp4,.gp5,.gpx,.gp';
@@ -50,11 +50,11 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, fileNa
   /** Sin contenido, la copia falta. Lo que llegue de una canción pedida antes se ignora. */
   function receive(id: string, data: string | null): void {
     if (requested?.id !== id) return;
-    const { title, fileName } = requested;
+    const song = requested;
     requested = null;
     const score = data === null ? null : readScore(fromBase64(data));
-    if (score) open(score, fileName);
-    else report(`No se puede abrir "${title || fileName}". Su copia falta o está dañada.`);
+    if (score) open(score, song);
+    else report(`No se puede abrir "${song.title || song.fileName}". Su copia falta o está dañada.`);
   }
 
   const emptyExplanation = createElementWithText(

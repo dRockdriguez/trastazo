@@ -11,6 +11,10 @@ import {
   findButton,
   findVisible,
   isVisible,
+  button,
+  game,
+  play,
+  playOption,
   preparation,
   root,
   select,
@@ -407,5 +411,83 @@ describe('Lo que no se puede escribir', () => {
     app.send({ type: 'writeFailed' });
 
     expect(libraryNotice()).toMatch(/no se ha(n)? podido guardar/i);
+  });
+});
+
+/** Las pistas marcadas en la preparación, por el nombre de su opción. */
+const chosenTracks = () =>
+  [...preparation().querySelectorAll<HTMLInputElement>('input[type="radio"]:checked')].map((radio) =>
+    radio.getAttribute('aria-label'),
+  );
+
+const savedTracks = (app: FakeLibraryApp) => app.commands().filter((command) => command.type === 'setSongTrack');
+
+function backToLibrary(): void {
+  click('Volver a la biblioteca');
+}
+
+describe('Recordar la última pista elegida', () => {
+  it('Canciones distintas: en la nunca elegida falta elegir pista, y en la otra está elegido el bajo', async () => {
+    const quintet = { ...QUINTET, lastTrack: 1 };
+    const app = startWithSongs(quintet, REPEATS);
+
+    await openSong(app, REPEATS);
+    expect(chosenTracks()).toEqual([]);
+    expect(button('Tocar').disabled).toBe(true);
+    backToLibrary();
+    await openSong(app, quintet);
+
+    expect(chosenTracks()).toEqual(['Tocar Bajo']);
+    expect(button('Tocar').disabled).toBe(false);
+    expect(textOf(preparation().querySelector('section[aria-label="Pista que tocas"]')!)).toContain('Bajo');
+  });
+
+  it('con la pista ya elegida, «Tocar» lleva al juego con ella', async () => {
+    const quintet = { ...QUINTET, lastTrack: 1 };
+    const app = startWithSongs(quintet);
+    await openSong(app, quintet);
+
+    play();
+
+    expect(isShown('Juego')).toBe(true);
+    expect(textOf(game().querySelector('header p')!)).toBe('Bajo');
+  });
+
+  it('después de una canción con pista guardada, una nunca elegida se abre sin ninguna', async () => {
+    const quintet = { ...QUINTET, lastTrack: 0 };
+    const app = startWithSongs(quintet, REPEATS);
+    await openSong(app, quintet);
+    backToLibrary();
+
+    await openSong(app, REPEATS);
+
+    expect(chosenTracks()).toEqual([]);
+    expect(button('Tocar').disabled).toBe(true);
+  });
+
+  it('cada pista que se elige se guarda, con su canción y su posición en la partitura', async () => {
+    const app = startWithSongs(QUINTET, REPEATS);
+    await openSong(app, QUINTET);
+    expect(savedTracks(app)).toEqual([]);
+
+    playOption('Batería').click();
+    playOption('Bajo').click();
+
+    expect(savedTracks(app)).toEqual([
+      { type: 'setSongTrack', id: QUINTET.id, track: 2 },
+      { type: 'setSongTrack', id: QUINTET.id, track: 1 },
+    ]);
+  });
+
+  it('al volver a abrirla, con la biblioteca ya actualizada, está elegida la que se eligió', async () => {
+    const app = startWithSongs(QUINTET);
+    await openSong(app, QUINTET);
+    playOption('Batería').click();
+    app.send({ type: 'library', folders: [], songs: [{ ...QUINTET, lastTrack: 2 }] });
+    backToLibrary();
+
+    await openSong(app, { ...QUINTET, lastTrack: 2 });
+
+    expect(chosenTracks()).toEqual(['Tocar Batería']);
   });
 });

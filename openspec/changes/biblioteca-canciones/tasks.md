@@ -27,7 +27,7 @@ Cada tarea se hace con TDD. Entre corchetes, los criterios de la issue 44 que cu
 - [x] 3.2 Cada canción muestra título, artista, instrumentos, veces, tiempo y última vez, con sus textos por defecto. Verificar con `npm test`.
 - [x] 3.3 «Añadir canciones» manda cada archivo legible con sus datos y nombra en un aviso los ilegibles, duplicados o no guardados [3, 4]. Verificar con `npm test`.
 - [x] 3.4 Elegir una canción la abre en la preparación sin «Abrir partitura», con «Volver a la biblioteca» [2]; si no está disponible o no se lee, aviso y se queda en la biblioteca [11]. Verificar con `npm test`.
-- [ ] 3.5 La preparación elige la última pista guardada y guarda la que se elija [1]. Verificar con `npm test`.
+- [x] 3.5 La preparación elige la última pista guardada y guarda la que se elija [1]. Verificar con `npm test`.
 - [ ] 3.6 Quitar pide confirmación; cancelar no manda nada y confirmar manda quitar [8]. Verificar con `npm test`.
 - [ ] 3.7 Buscar por título o artista sin mayúsculas ni tildes y en todas las carpetas [9]. Verificar con `npm test`.
 - [ ] 3.8 Ordenar por título, artista, veces y última vez. Verificar con `npm test`.
