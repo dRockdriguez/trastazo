@@ -111,3 +111,137 @@ describe('Contar el tiempo tocado', () => {
     expect(practice.seconds()).toBeCloseTo(10);
   });
 });
+
+/** Reproduce desde donde esté y deja pasar `secondCount` segundos. */
+function playFor(secondCount: number): void {
+  player.play();
+  elapse(secondCount);
+}
+
+describe('Contar las veces tocada', () => {
+  it('Canción entera: con pausas y a cualquier velocidad suma una vez, y solo una', () => {
+    playFor(30);
+    player.pause();
+    elapse(10);
+    player.setSpeed(0.5);
+    playFor(40);
+    player.setSpeed(2);
+    elapse(26);
+
+    expect(practice.completions()).toBe(1);
+    elapse(60);
+    player.pause();
+    expect(practice.completions()).toBe(1);
+  });
+
+  it('no suma hasta llegar al final', () => {
+    playFor(99);
+    expect(practice.completions()).toBe(0);
+
+    elapse(1);
+    expect(practice.completions()).toBe(1);
+  });
+
+  it('Saltar casi al final: abrir, saltar al segundo 90 y dejarla terminar no suma', () => {
+    player.seek(90);
+    playFor(20);
+
+    expect(practice.completions()).toBe(0);
+  });
+
+  it('Repetir un trozo y saltar al final: no suma ninguna vez y sí el tiempo', () => {
+    player.setLoop(0, 10);
+    playFor(105);
+    player.clearLoop();
+    player.seek(90);
+    elapse(20);
+
+    expect(practice.completions()).toBe(0);
+    expect(practice.seconds()).toBeCloseTo(115);
+  });
+
+  it('no cuenta dos veces el mismo punto al volver atrás', () => {
+    playFor(30);
+    player.seek(1);
+    elapse(30);
+    player.seek(90);
+    elapse(20);
+
+    expect(practice.completions()).toBe(0);
+  });
+
+  it('suma los trozos distintos que han sonado aunque se salte entre ellos', () => {
+    playFor(30);
+    player.seek(70);
+    elapse(40);
+
+    expect(practice.completions()).toBe(1);
+  });
+
+  it('Salir antes de acabar: con el 90 % sonado no suma', () => {
+    playFor(90);
+    player.pause();
+    elapse(60);
+
+    expect(practice.completions()).toBe(0);
+  });
+
+  it('La mitad justa: saltar al segundo 50 y dejarla terminar suma una vez', () => {
+    player.seek(50);
+    playFor(60);
+
+    expect(practice.completions()).toBe(1);
+  });
+
+  it('menos de la mitad no suma', () => {
+    player.seek(51);
+    playFor(60);
+
+    expect(practice.completions()).toBe(0);
+  });
+
+  it('volver al principio empieza de nuevo: lo sonado antes no cuenta', () => {
+    playFor(40);
+    player.restart();
+    elapse(5);
+    player.seek(80);
+    elapse(30);
+
+    expect(practice.completions()).toBe(0);
+  });
+
+  it('volver al segundo 0 en pausa también empieza de nuevo', () => {
+    playFor(40);
+    player.pause();
+    player.seek(0);
+    player.seek(80);
+    playFor(30);
+
+    expect(practice.completions()).toBe(0);
+  });
+
+  it('la vuelta de un trozo al segundo 0 no empieza de nuevo', () => {
+    player.setLoop(0, 60);
+    playFor(65);
+    player.clearLoop();
+    player.seek(90);
+    elapse(20);
+
+    expect(practice.completions()).toBe(1);
+  });
+
+  it('al llegar al final lo sonado deja de contar para la vez siguiente', () => {
+    playFor(110);
+    player.seek(90);
+    playFor(20);
+
+    expect(practice.completions()).toBe(1);
+  });
+
+  it('reproducir después de terminar empieza de nuevo y puede sumar otra vez', () => {
+    playFor(110);
+    playFor(110);
+
+    expect(practice.completions()).toBe(2);
+  });
+});
