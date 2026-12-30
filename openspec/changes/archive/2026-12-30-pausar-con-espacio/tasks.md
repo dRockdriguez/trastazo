@@ -9,4 +9,4 @@
 ## 2. Documentación y prueba
 
 - [x] 2.1 El README cuenta que espacio pausa y reanuda.
-- [ ] 2.2 **David, con el instrumento:** en la app, espacio pausa y reanuda a la primera (criterio 9).
+- [x] 2.2 **David, con el instrumento:** en la app, espacio pausa y reanuda a la primera (criterio 9).
