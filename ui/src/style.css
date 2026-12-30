@@ -893,6 +893,7 @@ ul {
 
 /* La autopista o el aviso, con la cuenta atrás y los paneles encima. */
 .view {
+  container-type: size;
   position: relative;
   flex: 1;
   min-height: 8rem;
@@ -1398,4 +1399,12 @@ ul {
   .tracks-panel:has(.percentage-slider) {
     max-height: calc(60% - 0.5rem);
   }
+}
+
+/*
+ * Con la cámara, la leyenda acaba por encima del recuadro y se desplaza por dentro. El recuadro mide el 24 % del
+ * ancho, con un margen del 2 %: 20cqw cubre desde 16:9 hasta 4:3.
+ */
+.view:has(.camera-frame:not([hidden])) .legend {
+  max-height: min(60% - 0.5rem, 100% - 20cqw - 1rem);
 }

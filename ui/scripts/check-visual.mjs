@@ -151,6 +151,19 @@ function findHidden(scroll) {
       problems.push(`texto recortado: ${name(element)}`);
     }
   }
+  // En su posición inicial, el recuadro de la cámara no tapa ningún panel.
+  const camera = document.querySelector('.camera-frame');
+  if (camera?.checkVisibility()) {
+    const cover = camera.getBoundingClientRect();
+    const { videoWidth, videoHeight } = camera.querySelector('video');
+    if (Math.abs(videoWidth / videoHeight - 16 / 9) > 0.01) problems.push(`la cámara no es 16:9: ${videoWidth}x${videoHeight}`);
+    for (const panel of document.querySelectorAll('.legend, .tracks-panel')) {
+      const box = panel.getBoundingClientRect();
+      if (box.left < cover.right && box.right > cover.left && box.top < cover.bottom && box.bottom > cover.top) {
+        problems.push(`el recuadro de la cámara tapa ${panel.className}`);
+      }
+    }
+  }
   for (const element of document.querySelectorAll('*')) element.scrollTop = 0;
   return { problems, scrolled: [...scrolled] };
 }
@@ -165,9 +178,6 @@ function findTexts() {
     if (size === 0 || !element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return;
     const color = style.color.match(/[\d.]+/g).map(Number);
     const needed = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
-    // El recuadro de la cámara se arrastra donde se quiera: lo que tape no se mide.
-    const camera = document.querySelector('.camera-frame');
-    const cover = camera?.checkVisibility() ? camera.getBoundingClientRect() : null;
     for (const rect of rects) {
       // La caja de la letra sobresale de su línea, donde no pinta nada: se mide lo que ocupan las letras.
       const spare = Math.max(0, rect.bottom - rect.top - size * 1.15) / 2;
@@ -188,7 +198,6 @@ function findTexts() {
       right = Math.min(right, innerWidth);
       bottom = Math.min(bottom, innerHeight);
       if (right - left < 2 || bottom - top < 6) continue;
-      if (cover && left < cover.right && right > cover.left && top < cover.bottom && bottom > cover.top) continue;
       const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
       if (!hit || !(element.contains(hit) || hit.contains(element))) continue;
       texts.push({ text: text.slice(0, 40), color, needed, box: [left, top, right - left, bottom - top] });
