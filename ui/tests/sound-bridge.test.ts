@@ -172,13 +172,14 @@ describe('Puente de sonido con la app de escritorio', () => {
       {
         type: 'setCheckedNotes',
         target: 3,
+        since: expect.any(Number),
         strings: [40, 45, 50, 55, 59, 64],
         notes: [
           [0, [40]],
           [2.25, [47, 52, 56]],
         ],
       },
-      { type: 'setCheckedNotes', target: 4, strings: [], notes: [] },
+      { type: 'setCheckedNotes', target: 4, since: expect.any(Number), strings: [], notes: [] },
     ];
 
     expect(CHECKED_NOTES).toEqual(expected);

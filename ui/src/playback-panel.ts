@@ -1,11 +1,11 @@
 import { createDrumScene } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
 import { createButton, createPercentageSlider, createToggle, type PercentageSlider } from './elements';
-import { createScene, visibleBoundaries, visibleMarks } from './scene';
+import { createScene, visibleBoundaries } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
 import { createLegend } from './legend';
-import { checkedGroups, type Marks } from './marks';
+import { checkedGroups, type CheckedGroup, type Marks } from './marks';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
 import type { Recording } from './recording';
@@ -59,13 +59,20 @@ interface Song {
   player: Player;
 }
 
+/** La pista cuyas notas tiene la app para comprobar. Las de batería van sin cuerdas ni notas. */
+interface CheckedTrack {
+  index: number;
+  strings: number[];
+  groups: CheckedGroup[];
+}
+
 /** Lo que se ve de una pista en ese segundo de la canción. */
 type ViewAt = (seconds: number) => View;
 
 /**
  * `tracksPanel` se ve encima de la autopista, enfrente de la leyenda.
  * `noteSpacing` dice cuánto se separan las notas y va detrás de la velocidad.
- * `marks` guarda los aciertos y fallos que se dibujan.
+ * `marks` guarda la cuenta de aciertos y fallos y los destellos.
  * `metronome` y `recording` van con los demás controles, y son null en el navegador, sin la app de escritorio.
  */
 export function createPlaybackPanel(
@@ -120,6 +127,8 @@ export function createPlaybackPanel(
     (percentage) => song?.player.setSpeed(percentage / 100),
   );
   const bar = document.createElement('p');
+  const score = document.createElement('p');
+  score.hidden = true;
   const clearLoopButton = createButton('Quitar repetición');
 
   const controls = document.createElement('div');
@@ -134,6 +143,7 @@ export function createPlaybackPanel(
     speed.element,
     noteSpacing.element,
     bar,
+    score,
     clearLoopButton,
   );
 
@@ -149,23 +159,19 @@ export function createPlaybackPanel(
   let song: Song | null = null;
   let viewAt: ViewAt | null = null;
   let highway: Highway | null = null;
-  /** La pista cuyas notas tiene la app para comprobar, o null si no tiene las de ninguna. */
-  let checkedTrack: number | null = null;
+  /** null si la app no tiene las notas de ninguna pista. */
+  let checkedTrack: CheckedTrack | null = null;
   /** Crece con cada envío de notas, para no confundir sus resultados con los de otro. */
   let target = 0;
+  /** La hora de la última orden del reproductor. */
+  let transportStartsAt = 0;
 
   playButton.addEventListener('click', () => {
-    if (!song) return;
-    const { player } = song;
-    if (player.isPlaying()) {
-      pause();
-      return;
-    }
-    player.play();
-    if (highway) recording?.start(highway.canvas, player.songEnd);
+    if (song?.player.isPlaying()) pause();
+    else play();
   });
   recording?.onFinishRequested(pause);
-  restartButton.addEventListener('click', () => song?.player.restart());
+  restartButton.addEventListener('click', restart);
   clearLoopButton.addEventListener('click', () => {
     song?.player.clearLoop();
     showLoop();
@@ -179,6 +185,7 @@ export function createPlaybackPanel(
     setText(playButton, player.isPlaying() ? 'Pausar' : 'Reproducir');
     const barText = `Compás ${timeline.barAt(seconds)} de ${score.bars}`;
     setText(bar, barText);
+    showScore();
     const countIn = player.countIn();
     setText(countInElement, String(countIn ?? ''));
     setHidden(countInElement, countIn === null);
@@ -188,6 +195,32 @@ export function createPlaybackPanel(
     highway.draw(viewAt(seconds));
     recording?.addImage(highway.canvas);
   });
+
+  /** Solo con las notas de una pista de cuerda en la app y la guitarra encendida. */
+  function showScore(): void {
+    // Las de batería van sin cuerdas, y en el navegador no hay ninguna pista.
+    const current = checkedTrack?.strings.length ? marks.score() : null;
+    setHidden(score, current === null);
+    if (!current) return;
+    const { correct, incorrect } = current;
+    setText(score, `Correctas ${percentageText(correct)} · Incorrectas ${percentageText(incorrect)}`);
+  }
+
+  function play(): void {
+    if (!song) return;
+    const { player, timeline } = song;
+    const finished = player.seconds() >= timeline.duration;
+    player.play();
+    // Reproducir otra vez una canción acabada empieza la cuenta de cero.
+    if (finished) sendCheckedNotes(transportStartsAt);
+    if (highway) recording?.start(highway.canvas, player.songEnd);
+  }
+
+  function restart(): void {
+    if (!song) return;
+    song.player.restart();
+    sendCheckedNotes(transportStartsAt);
+  }
 
   function pause(): void {
     if (!song) return;
@@ -252,7 +285,9 @@ export function createPlaybackPanel(
         kind: 'strings',
         notes: within(visible),
         upcoming: within(HAND_SECONDS),
-        marks: visibleMarks(marks.at(seconds), strings.length, lowOnTop),
+        flashes: marks
+          .flashes(environment.frameNow())
+          .flatMap(({ start, age }) => scene.squaresAt(start, lowOnTop).map((square) => ({ ...square, age }))),
         barBoundaries: visibleBoundaries(barBoundaries, seconds, visible),
         separation,
         stringCount: strings.length,
@@ -261,16 +296,26 @@ export function createPlaybackPanel(
     };
   }
 
-  /** Manda a la app de escritorio lo que tiene que comprobar de la pista. */
-  function sendCheckedNotes({ timeline }: Song, trackIndex: number, { kind, strings }: Track): void {
-    if (!environment.sound || trackIndex === checkedTrack) return;
-    checkedTrack = trackIndex;
-    const groups = kind === 'drums' ? [] : checkedGroups(timeline.events(trackIndex));
+  /** Pasa a comprobar las notas de la pista, si no eran ya las de la app. */
+  function checkTrack({ timeline }: Song, index: number, { kind, strings }: Track): void {
+    if (!environment.sound || index === checkedTrack?.index) return;
+    checkedTrack =
+      kind === 'drums'
+        ? { index, strings: [], groups: [] }
+        : { index, strings, groups: checkedGroups(timeline.events(index)) };
+    sendCheckedNotes(0);
+  }
+
+  /** Manda a la app de escritorio lo que tiene que comprobar desde `since`, con la cuenta a cero. */
+  function sendCheckedNotes(since: number): void {
+    if (!environment.sound || !checkedTrack) return;
+    const { strings, groups } = checkedTrack;
     marks.check(++target, groups);
     environment.sound.send({
       type: 'setCheckedNotes',
       target,
-      strings: kind === 'drums' ? [] : strings,
+      since,
+      strings,
       notes: groups.map(({ start, notes }) => [start, notes.map(({ key }) => key)]),
     });
   }
@@ -295,7 +340,10 @@ export function createPlaybackPanel(
       environment.sound?.send(loadSongCommand(score, timeline));
       const player = createPlayer(environment.now, timeline.duration, timeline.countInAt, {
         lead: environment.lead,
-        onTransport: (transport) => environment.sound?.send({ type: 'setTransport', ...transport }),
+        onTransport: (transport) => {
+          transportStartsAt = transport.startsAt;
+          environment.sound?.send({ type: 'setTransport', ...transport });
+        },
       });
       player.setSpeed(speed.control.valueAsNumber / 100);
       player.setCountInEnabled(countInEnabled);
@@ -312,7 +360,7 @@ export function createPlaybackPanel(
       const track = song.score.tracks[trackIndex]!;
       orderButton.hidden = track.kind === 'drums';
       viewAt = showTrack(song, trackIndex, track);
-      sendCheckedNotes(song, trackIndex, track);
+      checkTrack(song, trackIndex, track);
       showNotice('');
       try {
         highway ??= environment.createHighway(highwayArea);
@@ -345,6 +393,11 @@ function loadSongCommand(score: Score, timeline: Timeline): SoundCommand {
     })),
     clicks: timeline.clicks(),
   };
+}
+
+/** Un guion mientras no hay ninguna nota comprobada. */
+function percentageText(percentage: number | null): string {
+  return percentage === null ? '—' : `${percentage} %`;
 }
 
 /** Como `setHidden`, se llama en cada fotograma: solo toca la página si hay un cambio. */

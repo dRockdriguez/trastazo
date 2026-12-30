@@ -75,15 +75,15 @@ const STRING_ENTRIES: Entry[] = [
   BAR_LINE,
 ];
 
-/** Las marcas sobre la línea, que solo pone la app de escritorio. */
-const MARK_ENTRIES: Entry[] = [
-  { drawing: symbol('✓'), text: 'Acertada' },
-  { drawing: symbol('✗'), text: 'Fallada' },
-];
+/** El destello de una nota acertada, que solo pone la app de escritorio. */
+const FLASH_ENTRY: Entry = {
+  drawing: `<ellipse cx="24" cy="14" rx="23" ry="14" fill="${NOTE_COLOR}" opacity="0.45"/><rect x="5" y="2" width="38" height="24" fill="none" stroke="${NOTE_COLOR}" stroke-width="2"/><rect x="12" y="7" width="24" height="14" fill="${NOTE_COLOR}"/>`,
+  text: 'Brillo: nota acertada',
+};
 
-/** Explica los símbolos de la autopista. Con `withMarks`, también los de acierto y fallo. */
-export function createLegend(withMarks: boolean): Legend {
-  const stringEntries = withMarks ? [...STRING_ENTRIES, ...MARK_ENTRIES] : STRING_ENTRIES;
+/** Explica los símbolos de la autopista. Con `withFlash`, también el brillo de una nota acertada. */
+export function createLegend(withFlash: boolean): Legend {
+  const stringEntries = withFlash ? [...STRING_ENTRIES, FLASH_ENTRY] : STRING_ENTRIES;
   const list = document.createElement('ul');
   const element = document.createElement('details');
   element.className = 'legend';

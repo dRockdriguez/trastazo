@@ -12,140 +12,196 @@ const note = (start: number, duration = 0.1, fret = 5): NoteEvent => ({
   unpicked: false,
 });
 
-/** Notas en los segundos 1, 2 y 3, con `target` 7. Si no se dice otra cosa, siguen sonando todo el test. */
-function createChecked(duration = 10) {
+/** Una nota por segundo desde el 1, con `target` 7. */
+function createCounted(count = 1000) {
   const marks = createMarks();
-  marks.check(7, checkedGroups([note(1, duration), note(2, duration), note(3, duration)]));
-  /** Lo que se ve: el segundo de cada nota marcada y si está acertada. */
-  const at = (seconds: number) => marks.at(seconds).map(({ start, hit }) => [start, hit]);
-  return { marks, at };
+  marks.check(7, checkedGroups(Array.from({ length: count }, (_, index) => note(index + 1))));
+  /** Manda el resultado de las primeras notas: `hits` acertadas y, después, `misses` falladas. */
+  const play = (hits: number, misses: number) =>
+    marks.receive({
+      target: 7,
+      marks: Array.from({ length: hits + misses }, (_, index): [number, boolean] => [index, index < hits]),
+    });
+  return { marks, play };
 }
 
-describe('Las marcas se borran al volver atrás', () => {
-  it('Saltar y volver al principio: borra las de las notas desde ese punto, incluida la que cae justo en él', () => {
-    const { marks, at } = createChecked();
-    for (const [index, seconds] of [1, 2].entries()) {
-      at(seconds + 0.05);
-      marks.receive({ target: 7, marks: [[index, true]] });
-    }
-    expect(at(2.1)).toEqual([[1, true], [2, true]]);
+const DASH = { correct: null, incorrect: null };
 
-    expect(at(2)).toEqual([[1, true]]);
-    expect(at(0)).toEqual([]);
+describe('Porcentajes de correctas e incorrectas', () => {
+  it('Ocho de diez: 80 % de correctas y 20 % de incorrectas', () => {
+    const { marks, play } = createCounted();
+    play(8, 2);
+
+    expect(marks.score()).toEqual({ correct: 80, incorrect: 20 });
   });
 
-  it('saltar en marcha: borra la de la nota del destino aunque el primer fotograma ya la haya pasado', () => {
-    const { marks, at } = createChecked();
-    at(1.3);
-    marks.receive({ target: 7, marks: [[0, true]] });
+  it('Casi todas: con 999 correctas y 1 fallada se ve 99 % y 1 %', () => {
+    const { marks, play } = createCounted();
+    play(999, 1);
 
-    expect(at(1.016)).toEqual([]);
+    expect(marks.score()).toEqual({ correct: 99, incorrect: 1 });
   });
 
-  it('un reloj que se corrige unos milisegundos no es un salto: la marca sigue', () => {
-    const { marks, at } = createChecked();
-    at(1.05);
-    marks.receive({ target: 7, marks: [[0, true]] });
+  it('sin ningún fallo se ve 100 % de correctas', () => {
+    const { marks, play } = createCounted();
+    play(3, 0);
 
-    expect(at(1.045)).toEqual([[1, true]]);
+    expect(marks.score()).toEqual({ correct: 100, incorrect: 0 });
   });
 
-  it('Vuelta de un trozo: las notas no llevan marca hasta que vuelven a pasar por la línea', () => {
-    const { marks, at } = createChecked();
-    at(2.2);
+  it('van sin decimales y suman 100', () => {
+    const { marks, play } = createCounted();
+    play(1, 7);
+
+    expect(marks.score()).toEqual({ correct: 13, incorrect: 87 });
+  });
+
+  it('Sin notas todavía: un guion en lugar de cada porcentaje', () => {
+    const { marks } = createCounted();
+
+    expect(marks.score()).toEqual(DASH);
+  });
+});
+
+describe('Cada paso por la línea cuenta una vez', () => {
+  it('Bucle de 10 notas: 5 aciertos en una vuelta y 10 en la otra son 75 % y 25 %', () => {
+    const { marks, play } = createCounted(10);
+    play(5, 5);
+    play(10, 0);
+
+    expect(marks.score()).toEqual({ correct: 75, incorrect: 25 });
+  });
+
+  it('Nota pegada al final del trozo: cuenta aunque el trozo ya haya vuelto a empezar', () => {
+    const { marks } = createCounted(10);
+    marks.receive({ target: 7, marks: [[9, true]] });
+
+    expect(marks.score()).toEqual({ correct: 100, incorrect: 0 });
+  });
+});
+
+describe('Acordes', () => {
+  it('Acorde de cuatro notas: suma una sola nota', () => {
+    const marks = createMarks();
+    marks.check(7, checkedGroups([note(1, 0.1, 3), note(1, 0.1, 5), note(1, 0.1, 7), note(1, 0.1, 9), note(2)]));
     marks.receive({ target: 7, marks: [[0, true], [1, false]] });
 
-    expect(at(0.5)).toEqual([]);
-    expect(at(2.2)).toEqual([]);
+    expect(marks.score()).toEqual({ correct: 50, incorrect: 50 });
   });
+});
 
-  it('un resultado atrasado de la vuelta anterior se descarta: su nota está más de 50 ms por delante', () => {
-    const { marks, at } = createChecked();
-    at(1.94);
-
-    marks.receive({ target: 7, marks: [[1, true]] });
-    expect(at(1.94)).toEqual([]);
-
-    at(1.96);
-    marks.receive({ target: 7, marks: [[1, true]] });
-    expect(at(1.96)).toEqual([[2, true]]);
-  });
-
-  it('los resultados de otro `target` se ignoran, y mandar otras notas borra las marcas', () => {
-    const { marks, at } = createChecked();
-    at(1.1);
-
-    marks.receive({ target: 6, marks: [[0, true]] });
-    expect(at(1.1)).toEqual([]);
-
-    marks.receive({ target: 7, marks: [[0, true]] });
-    marks.check(8, checkedGroups([note(1)]));
-    expect(at(1.1)).toEqual([]);
-  });
-
-  it('Apagar la guitarra con marcas a la vista: desaparecen, y no entra ninguna más hasta encenderla', () => {
-    const { marks, at } = createChecked();
-    at(1.1);
-    marks.receive({ target: 7, marks: [[0, true]] });
+describe('Cuándo se comprueba', () => {
+  it('Apagar la guitarra: los porcentajes desaparecen y al encenderla se ven los que había', () => {
+    const { marks, play } = createCounted();
+    play(8, 2);
 
     marks.setListening(false);
-    expect(at(1.1)).toEqual([]);
-    marks.receive({ target: 7, marks: [[0, true]] });
-    expect(at(1.1)).toEqual([]);
+    expect(marks.score()).toBeNull();
+    marks.receive({ target: 7, marks: [[10, false]] });
 
     marks.setListening(true);
+    expect(marks.score()).toEqual({ correct: 80, incorrect: 20 });
+  });
+});
+
+describe('Cuándo se pone a cero la cuenta', () => {
+  it('mandar las notas con otro `target` la borra, y los resultados del anterior no cuentan', () => {
+    const { marks, play } = createCounted();
+    play(8, 2);
+
+    marks.check(8, checkedGroups([note(1)]));
     marks.receive({ target: 7, marks: [[0, true]] });
-    expect(at(1.1)).toEqual([[1, true]]);
+
+    expect(marks.score()).toEqual(DASH);
   });
 
-  it('al abrir otro archivo se borran las marcas y las notas anteriores', () => {
-    const { marks, at } = createChecked();
-    at(1.1);
-    marks.receive({ target: 7, marks: [[0, true]] });
+  it('al abrir otro archivo se borra', () => {
+    const { marks, play } = createCounted();
+    play(8, 2);
 
     marks.clear();
-    expect(at(1.1)).toEqual([]);
-    marks.receive({ target: 7, marks: [[0, true]] });
-    expect(at(1.1)).toEqual([]);
+
+    expect(marks.score()).toEqual(DASH);
   });
 });
 
-describe('Marca al pasar por la línea', () => {
-  it('Nota corta: su marca se ve al menos 0,5 s desde que llega el resultado', () => {
-    const { marks, at } = createChecked(0.1);
-    at(1.3);
-    marks.receive({ target: 7, marks: [[0, false]] });
+/** Los destellos a la vista a esa hora de la página, como [segundo de la nota, antigüedad]. */
+const flashesOf = (marks: ReturnType<typeof createMarks>, now: number) =>
+  marks
+    .flashes(now)
+    .map(({ start, age }): [number, number] => [start, Number(age.toFixed(3))])
+    .sort(([a], [b]) => a - b);
 
-    expect(at(1.79)).toEqual([[1, false]]);
-    expect(at(1.81)).toEqual([]);
+describe('Destello al acertar', () => {
+  it('Acierto y fallo: solo la acertada da destello, aunque la canción aún no haya llegado a ella', () => {
+    const { marks, play } = createCounted();
+    play(1, 1);
+
+    expect(flashesOf(marks, 100)).toEqual([[1, 0]]);
   });
 
-  it('una nota larga lleva la marca mientras suena', () => {
-    const { marks, at } = createChecked(0.9);
-    at(1.1);
+  it('empieza al máximo en el primer fotograma tras el resultado y dura 0,4 s de reloj de página', () => {
+    const { marks, play } = createCounted();
+    expect(flashesOf(marks, 90)).toEqual([]);
+    play(1, 0);
+
+    expect(flashesOf(marks, 100)).toEqual([[1, 0]]);
+    expect(flashesOf(marks, 100.39)).toEqual([[1, 0.39]]);
+    expect(flashesOf(marks, 100.41)).toEqual([]);
+  });
+
+  it('cada destello lleva su tiempo, y la misma nota vuelve a brillar en otra vuelta', () => {
+    const { marks } = createCounted();
     marks.receive({ target: 7, marks: [[0, true]] });
-
-    expect(at(1.89)).toEqual([[1, true]]);
-    expect(at(1.91)).toEqual([]);
-  });
-
-  it('si el resultado llega antes que la nota, los 0,5 s cuentan desde su momento', () => {
-    const { marks, at } = createChecked(0.1);
-    at(0.97);
-    marks.receive({ target: 7, marks: [[0, true]] });
-
-    expect(at(1.49)).toEqual([[1, true]]);
-    expect(at(1.51)).toEqual([]);
-  });
-});
-
-describe('Orden de las marcas', () => {
-  it('van por el momento de su nota, aunque los resultados lleguen en otro orden', () => {
-    const { marks, at } = createChecked();
-    at(2.2);
+    marks.flashes(100);
     marks.receive({ target: 7, marks: [[1, true]] });
-    marks.receive({ target: 7, marks: [[0, false]] });
 
-    expect(at(2.2)).toEqual([[1, false], [2, true]]);
+    expect(flashesOf(marks, 100.2)).toEqual([[1, 0.2], [2, 0]]);
+    expect(flashesOf(marks, 101)).toEqual([]);
+
+    marks.receive({ target: 7, marks: [[0, true]] });
+    expect(flashesOf(marks, 102)).toEqual([[1, 0]]);
+  });
+
+  it('los resultados de otro `target` no dan destello', () => {
+    const { marks } = createCounted();
+    marks.receive({ target: 6, marks: [[0, true]] });
+
+    expect(flashesOf(marks, 100)).toEqual([]);
+  });
+
+  it('Apagar la guitarra: los destellos desaparecen, y no entra ninguno hasta encenderla', () => {
+    const { marks, play } = createCounted();
+    play(1, 0);
+    marks.flashes(100);
+
+    marks.setListening(false);
+    expect(flashesOf(marks, 100.1)).toEqual([]);
+    play(1, 0);
+    marks.setListening(true);
+    expect(flashesOf(marks, 100.2)).toEqual([]);
+
+    play(1, 0);
+    expect(flashesOf(marks, 100.3)).toEqual([[1, 0]]);
+  });
+
+  it('empezar de cero con otro `target` borra los destellos', () => {
+    const { marks, play } = createCounted();
+    play(1, 0);
+    marks.flashes(100);
+
+    marks.check(8, checkedGroups([note(1)]));
+
+    expect(flashesOf(marks, 100.1)).toEqual([]);
+  });
+
+  it('al abrir otro archivo se borran los destellos', () => {
+    const { marks, play } = createCounted();
+    play(1, 0);
+    marks.flashes(100);
+
+    marks.clear();
+
+    expect(flashesOf(marks, 100.1)).toEqual([]);
   });
 });

@@ -8,6 +8,7 @@ import {
   correctClock,
   createFakeDesktopApp,
   disableCountIn,
+  drag,
   drawnSeparation,
   drumsView,
   elapse,
@@ -18,6 +19,7 @@ import {
   game,
   goToPreparation,
   isVisible,
+  near,
   open,
   openQuintet,
   openRepeats,
@@ -27,8 +29,12 @@ import {
   root,
   seconds,
   select,
+  setLead,
+  songClock,
   spacing,
   startApp,
+  chooseSpeed,
+  textOf,
   view,
   visible,
   type FakeDesktopApp,
@@ -887,6 +893,7 @@ describe('3.7 Qué se comprueba', () => {
     expect(lastChecked(app)).toEqual({
       type: 'setCheckedNotes',
       target: expect.any(Number),
+      since: 0,
       strings: [40, 45, 50, 55, 59, 64],
       notes: [
         [0.5, [50]],
@@ -922,7 +929,227 @@ describe('3.7 Qué se comprueba', () => {
   });
 });
 
-describe('3.8 Marcas en la autopista', () => {
+describe('Cuándo se pone a cero la cuenta', () => {
+  const LEAD = 0.25;
+  /** `repeats.gp` dura 24 segundos. */
+  const PAST_THE_END = 30;
+
+  /** La guitarra encendida y «Con repeticiones» en marcha, sin cuenta atrás. */
+  async function playRepeats(): Promise<FakeDesktopApp> {
+    const app = startInDesktopApp({ guitarOn: true });
+    await openRepeats();
+    select('Guitarra');
+    disableCountIn();
+    setLead(LEAD);
+    click('Reproducir');
+    return app;
+  }
+
+  /** Comprueba que `action` empieza la cuenta de cero desde el momento en que la canción vuelve a empezar. */
+  function expectReset(app: FakeDesktopApp, action: () => void): void {
+    const previous = app.checkedNotes().at(-1)!;
+    const sentBefore = app.checkedNotes().length;
+
+    action();
+
+    expect(app.checkedNotes()).toHaveLength(sentBefore + 1);
+    const sent = app.checkedNotes().at(-1)!;
+    expect(sent).toEqual({ ...previous, target: expect.any(Number), since: near(songClock() + LEAD) });
+    expect(sent.target).toBeGreaterThan(previous.target);
+    expect(app.songCommands().at(-1)).toMatchObject({ type: 'setTransport', startsAt: sent.since });
+  }
+
+  it('Se borra: al volver al principio en marcha se mandan las notas otra vez, con `since` en la hora de la orden', async () => {
+    const app = await playRepeats();
+    elapse(5);
+
+    expectReset(app, () => click('Volver al principio'));
+
+    // La página ya espera los resultados del `target` nuevo.
+    elapse(LEAD + 0.1);
+    app.sendNoteMarks([[0, true]]);
+    expect(view().flashes).toHaveLength(1);
+  });
+
+  it('Se borra: al volver al principio en pausa', async () => {
+    const app = await playRepeats();
+    elapse(5);
+    click('Pausar');
+    elapse(1);
+
+    expectReset(app, () => click('Volver al principio'));
+  });
+
+  it('Se borra: al reproducir otra vez la canción acabada', async () => {
+    const app = await playRepeats();
+    elapse(PAST_THE_END);
+
+    expectReset(app, () => click('Reproducir'));
+  });
+
+  it('Se conserva: pausar, seguir, cambiar la velocidad, saltar, repetir un trozo y volver a la misma pista no mandan nada', async () => {
+    const app = await playRepeats();
+    const sentBefore = app.checkedNotes().length;
+
+    elapse(5);
+    click('Pausar');
+    elapse(1);
+    click('Reproducir');
+    elapse(1);
+    chooseSpeed(50);
+    elapse(1);
+    drag(10, 10, 24);
+    elapse(1);
+    drag(2, 6, 24);
+    elapse(10);
+    click('Quitar repetición');
+    select('Guitarra');
+
+    expect(app.checkedNotes()).toHaveLength(sentBefore);
+  });
+
+  it('Se borra: al cambiar de pista, con `since` 0', async () => {
+    const app = startInDesktopApp({ guitarOn: true });
+    await openQuintet();
+    select('Guitarra solista');
+    setLead(LEAD);
+    const previous = app.checkedNotes().at(-1)!;
+
+    select('Bajo');
+
+    const sent = app.checkedNotes().at(-1)!;
+    expect(sent.since).toBe(0);
+    expect(sent.target).toBeGreaterThan(previous.target);
+  });
+
+  it('Se borra: al abrir otra canción, con `since` 0', async () => {
+    const app = await playRepeats();
+    elapse(5);
+    const previous = app.checkedNotes().at(-1)!;
+
+    await open('techniques.gp', 'Técnicas');
+    select('Técnicas');
+
+    const sent = app.checkedNotes().at(-1)!;
+    expect(sent.since).toBe(0);
+    expect(sent.target).toBeGreaterThan(previous.target);
+  });
+});
+
+describe('Porcentajes junto al compás', () => {
+  const DASH = 'Correctas — · Incorrectas —';
+  const EIGHT_OF_TEN = 'Correctas 80 % · Incorrectas 20 %';
+  /** Ocho aciertos y dos fallos. */
+  const RESULTS = Array.from({ length: 10 }, (_, index): [number, boolean] => [index, index < 8]);
+
+  /** Lo que se lee de los porcentajes, o null si no se ve nada de ellos, tampoco un guion. */
+  function score(): string | null {
+    const found = [...root.querySelectorAll('*')]
+      .filter(isVisible)
+      .map(textOf)
+      .find((text) => /^Correctas .* Incorrectas .*$/.test(text));
+    return found ?? null;
+  }
+
+  /** En el juego, con «Con repeticiones» parada y sin cuenta atrás. */
+  async function startRepeats(changes: Partial<SoundState> = { guitarOn: true }): Promise<FakeDesktopApp> {
+    const app = startInDesktopApp(changes);
+    await openRepeats();
+    select('Guitarra');
+    disableCountIn();
+    return app;
+  }
+
+  it('Sin notas todavía: en los controles del juego, junto al compás, se ve un guion en cada uno', async () => {
+    await startRepeats();
+
+    expect(score()).toBe(DASH);
+    const controls = game().querySelector('.controls')!;
+    expect([...controls.children].filter(isVisible).map(textOf)).toContain(DASH);
+  });
+
+  it('Ocho de diez: se ven los porcentajes de los resultados que llegan', async () => {
+    const app = await startRepeats();
+    click('Reproducir');
+    elapse(5);
+
+    app.sendNoteMarks(RESULTS);
+
+    expect(score()).toBe(EIGHT_OF_TEN);
+  });
+
+  it('Canción acabada: al pausar y al acabar siguen a la vista, con las últimas notas incluidas', async () => {
+    const app = await startRepeats();
+    click('Reproducir');
+    elapse(5);
+    click('Pausar');
+    app.sendNoteMarks(RESULTS);
+    expect(score()).toBe(EIGHT_OF_TEN);
+
+    click('Reproducir');
+    // `repeats.gp` dura 24 segundos.
+    elapse(30);
+    app.sendNoteMarks([[10, false]]);
+
+    expect(score()).toBe('Correctas 73 % · Incorrectas 27 %');
+  });
+
+  it('Se borra: al volver al principio se ve un guion', async () => {
+    const app = await startRepeats();
+    click('Reproducir');
+    elapse(5);
+    app.sendNoteMarks(RESULTS);
+
+    click('Volver al principio');
+
+    expect(score()).toBe(DASH);
+  });
+
+  it('Apagar la guitarra con marcas a la vista: desaparecen, y al encenderla se ven los que había', async () => {
+    const app = await startRepeats();
+    click('Reproducir');
+    elapse(5);
+    app.sendNoteMarks(RESULTS);
+
+    app.sendState({ guitarOn: false });
+    expect(score()).toBeNull();
+
+    app.sendState({ guitarOn: true });
+    expect(score()).toBe(EIGHT_OF_TEN);
+  });
+
+  it('Sin marcas: con la guitarra apagada desde el principio no se ve ni el guion', async () => {
+    await startRepeats({ guitarOn: false });
+
+    expect(score()).toBeNull();
+  });
+
+  it('Sin marcas: con una pista de batería no se ve nada, y al volver a la guitarra se ve un guion', async () => {
+    const app = startInDesktopApp({ guitarOn: true });
+    await openQuintet();
+    select('Guitarra solista');
+    app.sendNoteMarks([[0, true]]);
+
+    select('Batería');
+    expect(score()).toBeNull();
+
+    select('Guitarra solista');
+    expect(score()).toBe(DASH);
+  });
+
+  it('Sin marcas: en el navegador no se ve nada', async () => {
+    startApp();
+    await openRepeats();
+    select('Guitarra');
+
+    expect(score()).toBeNull();
+  });
+});
+
+describe('3.8 Destello al acertar', () => {
+  /** El de la 5.ª cuerda, traste 5: la primera nota que se comprueba de «Técnicas», en el segundo 0,5. */
+  const FIRST = { level: 1, color: '#ffd92e', fret: 5, open: false, age: 0 };
+
   /** La guitarra encendida y la canción de técnicas en marcha desde el principio, sin cuenta atrás. */
   async function playTechniques(): Promise<FakeDesktopApp> {
     const app = startInDesktopApp({ guitarOn: true });
@@ -933,81 +1160,149 @@ describe('3.8 Marcas en la autopista', () => {
     return app;
   }
 
-  it('Guitarra encendida: cada nota lleva su marca en su cuerda y traste, y el acorde, una sola encima del grupo', async () => {
+  /** Lo mismo, con el destello de la primera nota recién salido. */
+  async function hitFirst(): Promise<FakeDesktopApp> {
     const app = await playTechniques();
-
     elapse(0.6);
     app.sendNoteMarks([[0, true]]);
-    expect(view().marks).toEqual([{ hit: true, level: 1, fret: 5, chord: false }]);
+    return app;
+  }
 
-    elapse(5.5);
-    app.sendNoteMarks([[5, false]]);
-    expect(view().marks).toEqual([{ hit: false, level: 3, fret: 2, chord: true }]);
+  it('Acierto y fallo: el cuadrado acertado brilla con el color de su cuerda, y el fallado no', async () => {
+    const app = await playTechniques();
+    elapse(0.6);
+    expect(view().flashes).toEqual([]);
+
+    app.sendNoteMarks([[0, true]]);
+    expect(view().flashes).toEqual([FIRST]);
+
+    elapse(1);
+    app.sendNoteMarks([[1, false]]);
+    expect(view().flashes).toEqual([]);
   });
 
-  it('con la cuerda grave arriba, la marca va donde la nota', async () => {
+  it('brilla aunque sea corta y ya haya pasado la línea', async () => {
+    const app = await playTechniques();
+    elapse(1.2);
+    expect(view().notes.map(({ timeLeft }) => timeLeft)).not.toContainEqual(near(-0.7));
+
+    app.sendNoteMarks([[0, true]]);
+
+    expect(view().flashes).toEqual([FIRST]);
+  });
+
+  it('con la cuerda grave arriba, brilla donde la nota', async () => {
     const app = await playTechniques();
     click('Cuerda grave arriba');
-
     elapse(0.6);
+
     app.sendNoteMarks([[0, true]]);
 
-    expect(view().marks).toEqual([{ hit: true, level: 4, fret: 5, chord: false }]);
+    expect(view().flashes).toEqual([{ ...FIRST, level: 4 }]);
   });
 
-  it('Nota corta: la marca se sigue viendo 0,4 s después, cuando la nota ya no está', async () => {
+  it('Acorde: brillan a la vez todos sus cuadrados, también el de la nota muerta', async () => {
     const app = await playTechniques();
-    elapse(0.8);
+    elapse(6.1);
+    const squares = view()
+      .notes.filter(({ timeLeft }) => Math.abs(timeLeft + 0.1) < 0.001)
+      .map(({ level, color, fret, open }) => ({ level, color, fret, open, age: 0 }));
+    expect(squares.map(({ level }) => level).sort()).toEqual([0, 1, 2, 3]);
+
+    app.sendNoteMarks([[5, true]]);
+
+    expect(view().flashes).toHaveLength(4);
+    expect(view().flashes).toEqual(expect.arrayContaining(squares));
+  });
+
+  it('Cuerda al aire: brilla como nota al aire', async () => {
+    const app = startInDesktopApp({ guitarOn: true });
+    await openQuintet();
+    select('Guitarra solista');
+    disableCountIn();
+    click('Reproducir');
+    elapse(0.1);
+
     app.sendNoteMarks([[0, true]]);
 
-    elapse(0.4);
-    expect(view().marks).toHaveLength(1);
+    expect(view().flashes).toEqual([{ level: 5, color: '#b566ff', fret: 0, open: true, age: 0 }]);
+  });
+
+  it('se apaga en 0,4 s', async () => {
+    await hitFirst();
+
+    elapse(0.3);
+    expect(view().flashes).toEqual([{ ...FIRST, age: near(0.3) }]);
     elapse(0.2);
-    expect(view().marks).toEqual([]);
+    expect(view().flashes).toEqual([]);
   });
 
-  it('Apagar la guitarra con marcas a la vista: desaparecen', async () => {
+  it('el tiempo es el de la página: se apaga igual en pausa', async () => {
+    await hitFirst();
+    click('Pausar');
+
+    elapse(0.3);
+    expect(view().flashes).toEqual([{ ...FIRST, age: near(0.3) }]);
+    elapse(0.2);
+    expect(view().flashes).toEqual([]);
+  });
+
+  it('y a media velocidad', async () => {
     const app = await playTechniques();
-    elapse(0.6);
+    chooseSpeed(50);
+    elapse(1.2);
     app.sendNoteMarks([[0, true]]);
+
+    elapse(0.3);
+    expect(view().flashes).toEqual([{ ...FIRST, age: near(0.3) }]);
+    elapse(0.2);
+    expect(view().flashes).toEqual([]);
+  });
+
+  it('Apagar la guitarra: el destello desaparece y no vuelve al encenderla', async () => {
+    const app = await hitFirst();
 
     app.sendState({ guitarOn: false });
-    expect(view().marks).toEqual([]);
+    expect(view().flashes).toEqual([]);
     app.sendState({ guitarOn: true });
-    expect(view().marks).toEqual([]);
+    expect(view().flashes).toEqual([]);
   });
 
-  it('al cambiar de pista las marcas desaparecen', async () => {
-    const app = await playTechniques();
-    elapse(0.6);
-    app.sendNoteMarks([[0, true]]);
+  it('al volver al principio se borra', async () => {
+    await hitFirst();
+
+    click('Volver al principio');
+
+    expect(view().flashes).toEqual([]);
+  });
+
+  it('al cambiar de pista se borra', async () => {
+    await hitFirst();
 
     select('Drop D con cejilla');
 
-    expect(view().marks).toEqual([]);
+    expect(view().flashes).toEqual([]);
   });
 
-  it('al abrir otro archivo no quedan marcas, ni entran las del anterior', async () => {
-    const app = await playTechniques();
-    elapse(0.6);
-    app.sendNoteMarks([[0, true]]);
+  it('al abrir otro archivo no queda, ni entran los del anterior', async () => {
+    const app = await hitFirst();
 
     await openQuintet();
     app.sendNoteMarks([[0, true]]);
     select('Guitarra solista');
 
-    expect(view().marks).toEqual([]);
+    expect(view().flashes).toEqual([]);
   });
 
-  it('Sin marcas: con batería y en el navegador no hay ninguna', async () => {
+  it('Sin marcas: con batería y en el navegador no hay ninguno', async () => {
     startApp();
     await openQuintet();
     select('Guitarra solista');
-    expect(view().marks).toEqual([]);
+    expect(view().flashes).toEqual([]);
 
     startInDesktopApp({ guitarOn: true });
     await openQuintet();
     select('Batería');
-    expect(drumsView()).not.toHaveProperty('marks');
+    expect(drumsView()).not.toHaveProperty('flashes');
   });
 });

@@ -135,8 +135,11 @@ export type SoundCommand =
   | { type: 'setTrackVolume'; track: number; volume: number }
   | { type: 'setTrackEnabled'; track: number; on: boolean }
   | { type: 'setNoteSpacing'; spacing: number }
-  /** Con `notes` vacío no se comprueba nada. `strings` son las cuerdas al aire, de grave a aguda. */
-  | { type: 'setCheckedNotes'; target: number; strings: number[]; notes: CheckedNote[] };
+  /**
+   * Con `notes` vacío no se comprueba nada. `strings` son las cuerdas al aire, de grave a aguda.
+   * `since` es la hora del motor desde la que se comprueba: la de la orden que empieza de nuevo, o 0.
+   */
+  | { type: 'setCheckedNotes'; target: number; since: number; strings: number[]; notes: CheckedNote[] };
 
 /** Mensajes con la app de escritorio. */
 export interface SoundBridge {

@@ -1,4 +1,3 @@
-import type { ShownMark } from './marks';
 import type { NoteEvent } from './timeline';
 
 /** Las notas que duran más de 0,3 segundos llevan estela. El margen absorbe los errores de redondeo. */
@@ -27,42 +26,20 @@ export interface VisibleNote {
   next: boolean;
 }
 
-/** La marca de una nota o de un acorde, que se dibuja sobre la línea. */
-export interface VisibleMark {
-  hit: boolean;
-  /** Puesto de la cuerda contando desde abajo. En un acorde, la de más arriba. */
-  level: number;
-  /** El traste, o el centro de los que se pisan en un acorde. null si todas las cuerdas van al aire. */
-  fret: number | null;
-  chord: boolean;
-}
+/** Dónde está una nota al llegar a la línea. */
+export type Square = Pick<VisibleNote, 'level' | 'color' | 'fret' | 'open'>;
 
-export function visibleMarks(marks: ShownMark[], stringCount: number, lowOnTop: boolean): VisibleMark[] {
-  return marks.map(({ hit, notes }) => {
-    const frets = notes.map(({ fret }) => fret).filter((fret) => fret > 0);
-    return {
-      hit,
-      level: Math.max(...notes.map(({ string }) => stringLevel(string, stringCount, lowOnTop))),
-      fret: frets.length === 0 ? null : (Math.min(...frets) + Math.max(...frets)) / 2,
-      chord: notes.length > 1,
-    };
-  });
-}
-
-/**
- * Las marcas que se ven. Van de la nota más antigua a la más reciente, y la que queda pisada por una
- * posterior no se dibuja: un ✓ encima de un ✗ no se entiende.
- */
-export function uncovered<T extends { x: number; y: number }>(marks: T[], size: number): T[] {
-  return marks.filter(
-    (mark, index) =>
-      !marks.slice(index + 1).some((later) => Math.abs(later.x - mark.x) < size && Math.abs(later.y - mark.y) < size),
-  );
+/** El destello de un cuadrado acertado, que se dibuja sobre la línea. */
+export interface VisibleFlash extends Square {
+  /** Segundos de la página que lleva a la vista. */
+  age: number;
 }
 
 export interface HighwayScene {
   /** Notas que suenan en ese segundo de la canción o que llegan en los `visibleSeconds` siguientes. */
   at(seconds: number, lowOnTop: boolean, visibleSeconds: number): VisibleNote[];
+  /** Los cuadrados de todas las notas que empiezan en ese segundo, se vean todavía o no. */
+  squaresAt(start: number, lowOnTop: boolean): Square[];
 }
 
 /** Los eventos van ordenados por su inicio. */
@@ -116,6 +93,14 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
         });
       }
       return visibleNotes;
+    },
+    squaresAt(start, lowOnTop) {
+      const squares: Square[] = [];
+      for (let i = firstIndexWhere(notes, (note) => note.start >= start); notes[i]?.start === start; i++) {
+        const { string, color, fret, open } = notes[i]!;
+        squares.push({ level: stringLevel(string, stringCount, lowOnTop), color, fret, open });
+      }
+      return squares;
     },
   };
 }
