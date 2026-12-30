@@ -308,8 +308,8 @@ describe('Siguiente nota resaltada', () => {
 
     drag(5, 9, REPEATS);
     click('Reproducir');
-    // 2 segundos de cuenta y otros 2 hasta el final del trozo: empieza la cuenta de otra vuelta.
-    elapse(4.25);
+    // 2 segundos de cuenta y otros 2 hasta el final del trozo: empieza otra vuelta.
+    elapse(4);
     expect(state()).toEqual(at(4, true));
     expect(highlighted()).toEqual(onLine);
 
@@ -340,7 +340,7 @@ describe('4.4 Cuenta atrás', () => {
     expect(state()).toEqual(at(1, true));
   });
 
-  it('Vuelta del trozo: al llegar al final cuenta de 4 a 1 en el segundo 4, y 3 segundos después está en 5', async () => {
+  it('Vuelta del trozo: empieza sin cuenta, y 1 segundo después del final está en 5', async () => {
     await openRepeats();
     select('Guitarra');
     drag(5, 9, REPEATS);
@@ -351,13 +351,8 @@ describe('4.4 Cuenta atrás', () => {
     expect(state()).toEqual(at(9.75, true));
 
     elapse(0.5);
-    for (const number of ['4', '3', '2', '1']) {
-      expect(countIn()).toBe(number);
-      expect(state()).toEqual(at(4, true));
-      elapse(0.5);
-    }
-
     expect(countIn()).toBeNull();
+    expect(state()).toEqual(at(4.25, true));
     elapse(0.75);
     expect(state()).toEqual(at(5, true));
   });

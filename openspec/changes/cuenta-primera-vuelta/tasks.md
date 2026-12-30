@@ -1,6 +1,6 @@
 ## 1. Interfaz
 
-- [ ] 1.1 El reproductor cuenta solo al pulsar «Reproducir»: las demás vueltas empiezan al acabar la anterior, pausar y seguir cuenta otra vez, 100 vueltas sin desvío y sin cuenta si está desactivada (criterios 1, 2, 3, 4, 5 y 6).
+- [x] 1.1 El reproductor cuenta solo al pulsar «Reproducir»: las demás vueltas empiezan al acabar la anterior, pausar y seguir cuenta otra vez, 100 vueltas sin desvío y sin cuenta si está desactivada (criterios 1, 2, 3, 4, 5 y 6).
 
 ## 2. Motor
 

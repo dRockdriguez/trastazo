@@ -98,8 +98,8 @@ export function createPlayer(
       return { seconds: Math.min(target, duration), countIn: NO_COUNT_IN };
     }
 
-    const passDuration = durationOf(loop.countIn) + loop.to - loop.from;
-    return advance({ seconds: loop.from, countIn: loop.countIn }, loop, (target - loop.to) % passDuration);
+    // Las demás vueltas empiezan al acabar la anterior, sin cuenta.
+    return { seconds: loop.from + ((target - loop.to) % (loop.to - loop.from)), countIn: NO_COUNT_IN };
   }
 
   function songEndAfter({ startsAt, playing, seconds, countIn, loop, speed }: Transport): number | null {
@@ -159,7 +159,7 @@ export function createPlayer(
     seconds: () => state().seconds,
     isPlaying,
     countIn: () => Math.ceil(state().countIn.beats) || null,
-    loop: () => loop && { from: loop.from, to: loop.to },
+    loop: () => loop && { ...loop },
     songEnd: () => songEnd,
     play() {
       if (isPlaying()) return;
@@ -176,7 +176,7 @@ export function createPlayer(
     restart: () => seek(0),
     setLoop(from, to) {
       if (from === to) return;
-      loop = { from, to, countIn: fullCountInAt(from) };
+      loop = { from, to };
       schedule((state) => (state.seconds < from || state.seconds >= to ? moveTo(from, state) : state));
     },
     clearLoop() {
@@ -190,7 +190,6 @@ export function createPlayer(
     },
     setCountInEnabled(on) {
       countInEnabled = on;
-      if (loop) loop = { ...loop, countIn: fullCountInAt(loop.from) };
       schedule();
     },
   };
