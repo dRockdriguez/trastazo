@@ -180,7 +180,7 @@ La app SHALL permitir elegir la velocidad con un control deslizante, del 50 al 1
 - **THEN** la velocidad sigue al 70 % en los dos casos
 
 ### Requirement: Cuenta atrás
-Con la cuenta atrás activada, la app SHALL contar un compás en pantalla, de mayor a menor, al pulsar «Reproducir» y en cada vuelta del trozo. Mientras cuenta, la canción está quieta. Pausar cancela la cuenta sin mover la canción.
+Con la cuenta atrás activada, la app SHALL contar un compás en pantalla, de mayor a menor, solo al pulsar «Reproducir». Las demás vueltas del trozo SHALL empezar al acabar la anterior, sin cuenta ni pausa. Mientras cuenta, la canción está quieta. Pausar cancela la cuenta sin mover la canción.
 
 #### Scenario: Empezar un 4/4
 - **GIVEN** una canción en 4/4 a 120 pulsos por minuto, en pausa en el segundo 0,000
@@ -191,8 +191,13 @@ Con la cuenta atrás activada, la app SHALL contar un compás en pantalla, de ma
 #### Scenario: Vuelta del trozo
 - **GIVEN** una canción en 4/4 a 120 pulsos por minuto, con el trozo del segundo 4,000 al 10,000
 - **WHEN** la canción llega al final del trozo
-- **THEN** se cuentan 4, 3, 2 y 1 con la canción en el segundo 4,000
-- **AND** 3 segundos después de llegar al final, está en el segundo 5,000
+- **THEN** no se ve ninguna cuenta
+- **AND** 1 segundo después de llegar al final, está en el segundo 5,000
+
+#### Scenario: Pausar en una vuelta posterior
+- **GIVEN** el mismo trozo, en su segunda vuelta
+- **WHEN** el usuario pausa y vuelve a pulsar «Reproducir»
+- **THEN** ve la cuenta atrás antes de seguir, y no en la vuelta siguiente
 
 #### Scenario: Pausar durante la cuenta
 - **GIVEN** una canción en el segundo 5,000, con la cuenta por el 2

@@ -60,7 +60,12 @@ En la app de Mac, cada número de la cuenta atrás SHALL sonar con un clic, más
 #### Scenario: Cada vuelta de un trozo
 - **GIVEN** la misma canción con un trozo de 6 segundos y la misma configuración
 - **WHEN** da 3 vueltas
-- **THEN** antes de cada una suenan los 4 clics de la cuenta, y ninguno durante el trozo
+- **THEN** suenan los 4 clics de la cuenta antes de la primera y ninguno más
+
+#### Scenario: Cien vueltas con el metrónomo encendido
+- **GIVEN** un trozo de 6 segundos, con la cuenta atrás activada y el metrónomo encendido
+- **WHEN** da 100 vueltas
+- **THEN** cada clic de la canción suena a su hora, con un error máximo de 1 ms
 
 #### Scenario: Cuenta atrás desactivada
 - **GIVEN** la cuenta atrás desactivada y el metrónomo encendido

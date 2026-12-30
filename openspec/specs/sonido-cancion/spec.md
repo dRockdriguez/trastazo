@@ -88,7 +88,7 @@ Al repetir un trozo, las notas de cada vuelta SHALL sonar en su instante, con un
 #### Scenario: Vueltas con cuenta atrás
 - **GIVEN** el mismo trozo en 4/4 a 120 pulsos por minuto, con la cuenta atrás activada
 - **WHEN** la canción llega al final del trozo
-- **THEN** la nota del segundo 4,000 suena 2,000 segundos después, y mientras tanto no suena ninguna nota
+- **THEN** la nota del segundo 4,000 suena en ese instante, con un error máximo de 1 ms
 
 ### Requirement: Más lenta con el mismo tono
 Al cambiar la velocidad, las notas SHALL conservar su tono y su duración escrita SHALL alargarse en la misma proporción. Cambiarla en marcha no corta ni repite las notas que suenan.
