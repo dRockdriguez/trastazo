@@ -18,7 +18,9 @@ struct AddSong
     juce::StringArray instruments;
 };
 
-using LibraryCommand = std::variant<AddSong>;
+struct OpenSong { juce::String id; };
+
+using LibraryCommand = std::variant<AddSong, OpenSong>;
 
 enum class AddOutcome { added, duplicate, failed };
 
@@ -28,6 +30,14 @@ struct AddResult
     AddOutcome result;
 };
 
+struct SongContent
+{
+    juce::String id;
+    juce::MemoryBlock data;
+};
+
+struct SongUnavailable { juce::String id; }; // su copia falta o ha cambiado
+
 // Library es el suceso con todas las carpetas y canciones.
-using LibraryEvent = std::variant<Library, AddResult>;
+using LibraryEvent = std::variant<Library, AddResult, SongContent, SongUnavailable>;
 }

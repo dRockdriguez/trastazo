@@ -2,6 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <cstring>
 #include <vector>
 
 namespace
@@ -179,6 +180,63 @@ public:
             expectEquals (static_cast<int> (rig.saved().songs.size()), 1);
         }
 
+        beginTest (utf8 ("Elegir una canción devuelve el contenido de su copia, también al volver a abrir la app"));
+        {
+            Rig rig;
+            rig.add ("demo.gp", bytes ("abc"));
+            const auto id = onlyId (rig);
+            rig.events.clear();
+
+            rig.controller.handle (OpenSong { id });
+            expectContent (rig.all<SongContent>(), id, bytes ("abc"));
+            expect (rig.all<SongUnavailable>().empty(), "songUnavailable");
+            expect (rig.all<Library>().empty(), "No ha cambiado nada: no se manda la biblioteca");
+
+            LibraryController reopened { rig.temporary.library() };
+            std::vector<SongContent> contents;
+            reopened.onEvent = [&contents] (const LibraryEvent& event)
+            {
+                if (const auto* content = std::get_if<SongContent> (&event))
+                    contents.push_back (*content);
+            };
+            reopened.handle (OpenSong { id });
+            expectContent (contents, id, bytes ("abc"));
+        }
+
+        beginTest (utf8 ("Copia borrada o cambiada: da songUnavailable sin contenido y la otra se abre"));
+        {
+            // «abd» tiene el mismo tamaño que el original: solo la SHA-256 lo distingue.
+            for (const auto* changed : { static_cast<const char*> (nullptr), "abd", "abcd", "" })
+            {
+                logMessage (changed == nullptr ? juce::String ("  borrada") : "  " + juce::String (changed).quoted());
+                Rig rig;
+                rig.add ("rota.gp", bytes ("abc"));
+                rig.add ("sana.gp", bytes ("sana"));
+                const auto library = rig.saved();
+                expectEquals (static_cast<int> (library.songs.size()), 2);
+                if (library.songs.size() != 2)
+                    continue;
+
+                const auto broken = library.songs[0];
+                const auto healthy = library.songs[1].id;
+                const auto copy = rig.temporary.copy (broken);
+                expect (changed == nullptr ? copy.deleteFile() : copy.replaceWithData (changed, std::strlen (changed)));
+                rig.events.clear();
+
+                rig.controller.handle (OpenSong { broken.id });
+                const auto unavailable = rig.all<SongUnavailable>();
+                expectEquals (static_cast<int> (unavailable.size()), 1);
+                if (unavailable.size() == 1)
+                    expectEquals (unavailable.front().id, broken.id);
+                expect (rig.all<SongContent>().empty(), "No se manda contenido dañado");
+
+                rig.controller.handle (OpenSong { healthy });
+                expectContent (rig.all<SongContent>(), healthy, bytes ("sana"));
+                expectEquals (static_cast<int> (rig.all<SongUnavailable>().size()), 1);
+                expectEquals (static_cast<int> (rig.saved().songs.size()), 2);
+            }
+        }
+
         beginTest (utf8 ("Si no se puede escribir la copia, da failed y no deja entrada"));
         {
             Rig rig;
@@ -219,6 +277,23 @@ private:
         juce::MemoryBlock data;
         expect (file.loadFileAsData (data), "No está " + file.getFullPathName());
         expect (data == expected, "El contenido no es el mismo");
+    }
+
+    juce::String onlyId (const Rig& rig)
+    {
+        const auto library = rig.saved();
+        expectEquals (static_cast<int> (library.songs.size()), 1);
+        return library.songs.empty() ? juce::String() : library.songs.front().id;
+    }
+
+    void expectContent (const std::vector<SongContent>& contents, const juce::String& id, const juce::MemoryBlock& data)
+    {
+        expectEquals (static_cast<int> (contents.size()), 1);
+        if (contents.size() == 1)
+        {
+            expectEquals (contents.front().id, id);
+            expect (contents.front().data == data, "El contenido no es el mismo");
+        }
     }
 
     void expectDuplicate (const std::vector<AddResult>& results, const juce::String& fileName)

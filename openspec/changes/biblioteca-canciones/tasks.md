@@ -8,7 +8,7 @@ Cada tarea se hace con TDD. Entre corchetes, los criterios de la issue 44 que cu
 - [x] 1.2 `LibraryStore` guarda y recupera canciones, carpetas y todos sus datos [1]; un índice que no se entiende se aparta como `.damaged`. Verificar en `ctest`.
 - [x] 1.3 `LibraryController` añade una canción: copia, datos y SHA-256; el original no se toca y la canción sigue al borrarlo; si no se puede escribir, `failed` sin dejar entrada [2, 3]. Verificar en `ctest`.
 - [x] 1.4 Un contenido idéntico, con cualquier nombre, da `duplicate` y no añade nada [4]. Verificar en `ctest`.
-- [ ] 1.5 Abrir devuelve el contenido; con la copia borrada o cambiada da `songUnavailable` y las demás abren [2, 11]. Verificar en `ctest`.
+- [x] 1.5 Abrir devuelve el contenido; con la copia borrada o cambiada da `songUnavailable` y las demás abren [2, 11]. Verificar en `ctest`.
 - [ ] 1.6 Quitar borra entrada y copia, no el original [8]. Verificar en `ctest`.
 - [ ] 1.7 Crear y renombrar carpetas, con los nombres que no valen rechazados sin cambios. Verificar en `ctest`.
 - [ ] 1.8 Mover varias canciones y borrar una carpeta, que las deja en «Sin carpeta» con sus datos [7]. Verificar en `ctest`.

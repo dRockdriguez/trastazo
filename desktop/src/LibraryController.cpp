@@ -6,6 +6,14 @@
 
 namespace trastazo
 {
+namespace
+{
+juce::String sha256Of (const juce::MemoryBlock& data)
+{
+    return juce::SHA256 (data.getData(), data.getSize()).toHexString();
+}
+}
+
 LibraryController::LibraryController (const juce::File& folderToUse)
     : songs (folderToUse.getChildFile ("songs")), store (folderToUse), library (store.load())
 {
@@ -24,6 +32,22 @@ void LibraryController::apply (const AddSong& command)
         send (library);
 }
 
+void LibraryController::apply (const OpenSong& command)
+{
+    const auto song = std::find_if (library.songs.begin(), library.songs.end(),
+                                    [&command] (const LibrarySong& other) { return other.id == command.id; });
+    juce::MemoryBlock data;
+    if (song != library.songs.end() && copyOf (*song).loadFileAsData (data) && sha256Of (data) == song->sha256)
+        send (SongContent { command.id, std::move (data) });
+    else
+        send (SongUnavailable { command.id });
+}
+
+juce::File LibraryController::copyOf (const LibrarySong& song) const
+{
+    return songs.getChildFile (song.id + "." + song.extension);
+}
+
 AddOutcome LibraryController::add (const AddSong& command)
 {
     LibrarySong song;
@@ -34,12 +58,12 @@ AddOutcome LibraryController::add (const AddSong& command)
     song.artist = command.artist;
     song.instruments = command.instruments;
     song.size = static_cast<juce::int64> (command.data.getSize());
-    song.sha256 = juce::SHA256 (command.data.getData(), command.data.getSize()).toHexString();
+    song.sha256 = sha256Of (command.data);
     if (std::any_of (library.songs.begin(), library.songs.end(), [&song] (const LibrarySong& other)
                      { return other.size == song.size && other.sha256 == song.sha256; }))
         return AddOutcome::duplicate;
 
-    const auto copy = songs.getChildFile (song.id + "." + song.extension);
+    const auto copy = copyOf (song);
     if (songs.createDirectory().failed() || ! copy.replaceWithData (command.data.getData(), command.data.getSize()))
         return AddOutcome::failed;
 
