@@ -145,6 +145,8 @@ public:
                    .withUserScript (String::fromUTF8 (PruebaData::grabar_js, PruebaData::grabar_jsSize))
                    .withEventListener ("soundCommand", [this] (const var& v) { if (const auto orden = parseCommand (v)) control.handle (*orden); })
                    .withEventListener ("medida", [this] (const var& v) { medir (v); })
+                   .withEventListener ("ejemploListo", [this] (const var&) { arrancar(); })
+                   .withEventListener ("copia", [this] (const var& v) { copia = "brillo " + String ((double) v["brillo"], 1) + ", " + v["colores"].toString() + " colores"; })
                    .withEventListener ("camara", [this] (const var& v) { camaraLista (v); })
                    .withEventListener ("grabacionEmpezada", [this] (const var& v) { grabacionEmpezada (v); })
                    .withEventListener ("grabacionFallida", [this] (const var& v) { fallar (v["error"].toString()); })
@@ -176,7 +178,6 @@ public:
             Timer::callAfterDelay (4000, [this]
             {
                 web.evaluateJavascript ("window.prueba.abrirEjemplo('" + Base64::toBase64 (PruebaData::demo_gp, (size_t) PruebaData::demo_gpSize) + "'); 0;");
-                Timer::callAfterDelay (6000, [this] { arrancar(); });
                 Timer::callAfterDelay (150000, [this] { fallar (u ("no ha terminado a tiempo")); });
             });
     }
@@ -323,6 +324,7 @@ private:
         l.add ("Sin grabar: " + antes.texto());
         l.add ("Grabando:   " + medida.texto());
         l.add (u ("Vídeo:      ") + String (enVideo, 1) + u (" imágenes/s, ") + String (megas, 1) + " MB, " + formato);
+        l.add ("Copia:      " + copia);
         l.add (u ("Cámara:     ") + camara);
         l.add ("Sonido:     " + String (prueba::sonidoPerdido()) + " muestras perdidas; el trozo que más ha tardado, " + String (peorTrozo, 1) + " ms");
         const auto estado = control.state();
@@ -372,7 +374,7 @@ private:
     int cortesAlEmpezar = 0;
     double horaEmpezada = 0, segundosReales = 0, peorTrozo = 0;
     bool ritmoMirado = false, sinLimite = false;
-    String camara, formato, resultado;
+    String camara, formato, copia, resultado;
     File carpeta;
     std::unique_ptr<FileOutputStream> video;
     std::unique_ptr<EscritorSonido> sonido;

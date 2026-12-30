@@ -92,6 +92,9 @@
     const lienzo = document.createElement('canvas');
     lienzo.width = ANCHO;
     lienzo.height = Math.round((ANCHO * autopista.height) / autopista.width / 2) * 2;
+    // Dentro de la página, aunque no se vea: suelto, WebKit puede grabarlo vacío.
+    lienzo.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:1px;opacity:.01;pointer-events:none';
+    document.body.append(lienzo);
     const dibujo = lienzo.getContext('2d', { alpha: false });
     const tipo = ['video/mp4;codecs=avc1.64002A', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t));
     if (!tipo) throw new Error('No se puede grabar en MP4');
@@ -107,6 +110,17 @@
       ultima = ahora;
       dibujo.drawImage(autopista, 0, 0, lienzo.width, lienzo.height);
       copiadas++;
+      if (copiadas === 60) {
+        // Para saber si la autopista llega al lienzo: una copia vacía es toda negra.
+        const { data } = dibujo.getImageData(lienzo.width / 4, lienzo.height / 4, lienzo.width / 2, lienzo.height / 2);
+        let suma = 0;
+        const colores = new Set();
+        for (let i = 0; i < data.length; i += 404) {
+          suma += data[i] + data[i + 1] + data[i + 2];
+          colores.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+        }
+        emitir('copia', { brillo: suma / (data.length / 404) / 3, colores: colores.size });
+      }
       if (!camara?.videoWidth) return;
       const ancho = lienzo.width * 0.24;
       const alto = (ancho * camara.videoHeight) / camara.videoWidth;
@@ -129,6 +143,7 @@
       );
     });
     actual.addEventListener('stop', () => {
+      lienzo.remove();
       envio = envio.then(() => emitir('grabacionTerminada', { copiadas }));
     });
     actual.start(250);
@@ -138,16 +153,24 @@
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const lista = new DataTransfer();
     lista.items.add(new File([bytes], 'demo.gp'));
-    const selector = document.querySelector('input[type=file]');
+    const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
+    const hasta = async (buscar) => {
+      for (let i = 0; i < 300; i++) {
+        const elemento = buscar();
+        if (elemento) return elemento;
+        await esperar(100);
+      }
+      throw new Error(`no aparece: ${buscar}`);
+    };
+    const selector = await hasta(() => document.querySelector('input[type=file]'));
     selector.files = lista.files;
     selector.dispatchEvent(new Event('change'));
-    const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
-    await esperar(3000);
-    document.querySelector('input[name=played-track]:not(:disabled)').click();
+    (await hasta(() => document.querySelector('input[name=played-track]:not(:disabled)'))).click();
     await esperar(300);
     boton('Tocar').click();
-    await esperar(1000);
-    boton('Reproducir').click();
+    await hasta(() => document.querySelector('.highway canvas'));
+    await esperar(500);
+    emitir('ejemploListo', {});
     // La canción de ejemplo es corta.
     setInterval(() => boton('Reproducir')?.click(), 300);
   }
