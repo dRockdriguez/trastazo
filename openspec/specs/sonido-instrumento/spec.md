@@ -40,7 +40,7 @@ En el apartado Sonido, la app SHALL permitir elegir la entrada de la guitarra, u
 - **THEN** la app la usa a 44100 Hz y la guitarra suena por la salida
 
 ### Requirement: Encender y apagar la guitarra
-El botón «Escuchar mi guitarra» SHALL encender y apagar el sonido de la entrada en la salida, y verse en las dos pantallas. SHALL estar apagado al abrir la app y desactivado mientras no haya una entrada y una salida en uso. Cambiar de entrada o de salida SHALL apagar la guitarra; cambiar de pantalla, no. Sin plugin, la guitarra suena sin efectos.
+El botón «Escuchar mi guitarra» SHALL encender y apagar el sonido de la entrada en la salida, y estar en las dos pantallas: en la preparación, dentro del panel Sonido. SHALL estar apagado al abrir la app y desactivado mientras no haya una entrada y una salida en uso. Cambiar de entrada o de salida SHALL apagar la guitarra; cambiar de pantalla, no. Sin plugin, la guitarra suena sin efectos.
 
 #### Scenario: Encender y apagar
 - **GIVEN** entrada y salida elegidas y la guitarra apagada
@@ -51,7 +51,7 @@ El botón «Escuchar mi guitarra» SHALL encender y apagar el sonido de la entra
 - **GIVEN** la guitarra encendida y la canción en marcha en el juego
 - **WHEN** el usuario vuelve a la preparación
 - **THEN** la canción se pausa y la guitarra sigue encendida
-- **AND** el botón aparece encendido en las dos pantallas
+- **AND** el botón aparece encendido en el juego y en el panel Sonido de la preparación
 
 #### Scenario: Cambiar de interfaz
 - **GIVEN** la guitarra encendida
@@ -71,7 +71,7 @@ La app SHALL mostrar en las dos pantallas el nivel de la señal que entra, antes
 - **THEN** la página recibe al menos 30 valores del nivel
 
 ### Requirement: Volumen de la guitarra
-La app SHALL permitir ajustar el volumen de la guitarra o el bajo del usuario del 0 al 100 %, después del plugin y antes del volumen principal. El control se llama «Mi instrumento». Al principio está al 50 %. SHALL verse en las dos pantallas con el mismo valor.
+La app SHALL permitir ajustar el volumen de la guitarra o el bajo del usuario del 0 al 100 %, después del plugin y antes del volumen principal. El control se llama «Mi instrumento». Al principio está al 50 %. SHALL estar en las dos pantallas con el mismo valor: en la preparación, dentro del panel Sonido.
 
 #### Scenario: Después del plugin
 - **GIVEN** la guitarra encendida, un plugin que baja la señal a la mitad, el volumen al 50 %, el principal al 100 % y la canción en pausa
@@ -86,7 +86,7 @@ La app SHALL permitir ajustar el volumen de la guitarra o el bajo del usuario de
 #### Scenario: Mismo valor en las dos pantallas
 - **GIVEN** el volumen al 50 %
 - **WHEN** el usuario lo pone al 80 % en el juego y vuelve a la preparación
-- **THEN** en la preparación ve el 80 %
+- **THEN** al abrir el panel Sonido ve el 80 %
 
 ### Requirement: Elegir un plugin
 La app SHALL mostrar los plugins VST3 y AudioUnit instalados, con su nombre y su formato, y permitir elegir uno o ninguno. Solo sirven los de efecto. SHALL poder abrirse la ventana del plugin elegido para ajustar su sonido.

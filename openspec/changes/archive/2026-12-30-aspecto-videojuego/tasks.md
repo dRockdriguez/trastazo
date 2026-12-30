@@ -27,4 +27,4 @@ Los números de criterio son los de «Qué se comprueba» de la issue #57.
 - [x] 4.2 En la app de Mac: recorrer la preparación solo con el teclado, con el foco siempre visible, y Esc con una lista desplegada (criterios 3 y 4).
 - [x] 4.3 En la app de Mac, sin conexión: repasar todo lo que se puede hacer en las dos pantallas y ver fondo y letra (criterios 1, 2 y 9).
 - [x] 4.4 Comparar la fluidez con «Copiar medidas», 60 s en `main` y en la rama: 59 imágenes/s o más y como mucho 1 menos (criterio 8).
-- [ ] 4.5 **David, en Mac y en Windows:** parece un videojuego y se maneja con comodidad; de paso, Esc con una lista desplegada en Windows (criterio 10).
+- [x] 4.5 **David, en Mac y en Windows:** parece un videojuego y se maneja con comodidad; de paso, Esc con una lista desplegada en Windows (criterio 10).
