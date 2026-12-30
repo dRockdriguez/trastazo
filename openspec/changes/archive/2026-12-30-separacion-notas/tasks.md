@@ -34,5 +34,5 @@ Solo el grupo 7 exige que David pruebe con el instrumento.
 
 ## 7. Pruebas de David
 
-- [ ] 7.1 **David, con el instrumento:** tocando una canción rápida, las notas siguientes se leen mejor que antes, y el resalte ayuda y no parpadea de forma molesta (criterio 14).
-- [ ] 7.2 **David, con el instrumento:** con la separación al 200 % en una canción rápida, la autopista va fluida (criterio 15).
+- [x] 7.1 **David, con el instrumento:** tocando una canción rápida, las notas siguientes se leen mejor que antes, y el resalte ayuda y no parpadea de forma molesta (criterio 14).
+- [x] 7.2 **David, con el instrumento:** con la separación al 200 % en una canción rápida, la autopista va fluida (criterio 15).
