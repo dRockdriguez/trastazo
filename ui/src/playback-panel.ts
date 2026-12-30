@@ -144,8 +144,12 @@ export function createPlaybackPanel(
   playButton.addEventListener('click', () => {
     if (!song) return;
     const { player } = song;
-    if (player.isPlaying()) player.pause();
-    else player.play();
+    if (player.isPlaying()) {
+      pause();
+      return;
+    }
+    player.play();
+    if (highway) recording?.start(highway.canvas, player.songEnd);
   });
   restartButton.addEventListener('click', () => song?.player.restart());
   clearLoopButton.addEventListener('click', () => {
@@ -166,8 +170,16 @@ export function createPlaybackPanel(
     setHidden(countInElement, countIn === null);
     if (!viewAt) return;
     minimap.advance(seconds, barText);
-    highway?.draw(viewAt(seconds));
+    if (!highway) return;
+    highway.draw(viewAt(seconds));
+    recording?.addImage(highway.canvas);
   });
+
+  function pause(): void {
+    if (!song) return;
+    song.player.pause();
+    recording?.stop(song.player.songEnd() ?? environment.now());
+  }
 
   function seekToBar(index: number): void {
     if (!song) return;
@@ -269,7 +281,7 @@ export function createPlaybackPanel(
       legend.element.hidden = highway === null;
       recording?.enterGame(highway !== null);
     },
-    pause: () => song?.player.pause(),
+    pause,
     isSongMoving: () => song !== null && song.player.isPlaying() && song.player.countIn() === null,
   };
 }

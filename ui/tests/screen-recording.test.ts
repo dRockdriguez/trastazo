@@ -1,13 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SoundState } from '../src/sound-bridge';
-import type { VideoCommand } from '../src/video-bridge';
+import { createVideoBridge, type VideoCommand } from '../src/video-bridge';
 import type { VideoEncoding } from '../src/video-encoder';
+import { createFakeEncoding, createFakeVideoApp, flush, soundEvent, soundOf } from './fake-video';
 import {
+  chooseSpeed,
   click,
   createFakeDesktopApp,
   createFakeHighway,
   disableCountIn,
+  drag,
   elapse,
+  elapseMinimized,
   findButton,
   findVisible,
   frame,
@@ -19,6 +23,8 @@ import {
   play,
   root,
   select,
+  setLead,
+  songClock,
   startApp,
   startAppInBrowser,
   statusMessage,
@@ -140,10 +146,11 @@ async function startInGame({
 }: Options = {}) {
   const app = createFakeDesktopApp({ ...STATE, system });
   const cameras = createFakeCameras(names);
-  const videoCommands: VideoCommand[] = [];
-  const prepare = vi.fn(async () => ({}) as VideoEncoding);
+  const videoApp = createFakeVideoApp({ replies: true });
+  const { encoding, recordings } = createFakeEncoding();
+  const prepare = vi.fn(async () => encoding);
   startApp(createHighway, app.bridge, {
-    bridge: { onEvent: () => {}, send: (command) => void videoCommands.push(command) },
+    bridge: videoApp.bridge,
     mediaDevices: cameras.mediaDevices,
     canRecord: () => canRecord,
     prepare,
@@ -151,12 +158,12 @@ async function startInGame({
   app.sendState();
   await openQuintet();
   select('Guitarra solista');
-  return { cameras, videoCommands, prepare };
+  return { cameras, videoApp, videoCommands: videoApp.commands, prepare, recordings };
 }
 
 /** Deja que termine todo lo que ya tiene respuesta. No pasa el tiempo. */
 async function settle(): Promise<void> {
-  for (let turn = 0; turn < 50; turn++) await Promise.resolve();
+  await flush();
   frame();
 }
 
@@ -563,5 +570,271 @@ describe('Sistema que no puede grabar', () => {
     expectSongPlays();
     expect(cameras.requests).toEqual([]);
     expect(videoCommands).toEqual([]);
+  });
+});
+
+const SAMPLE_RATE = 1000;
+/** Cada cuánto manda sonido la app, en segundos. */
+const SOUND_PERIOD = 0.05;
+const QUINTET_SECONDS = 50 / 3;
+
+/** Abre el juego con el botón ya encendido. */
+async function startReadyToRecord(options: Options = {}) {
+  const context = await startInGame(options);
+  await pressRecord();
+  const { videoApp } = context;
+
+  /** Como la app: solo manda sonido desde `start` y mientras el botón siga encendido para ella. */
+  const isSending = () => videoApp.sent('start').length > 0 && videoApp.sent('arm').at(-1)!.on;
+
+  /** Pasa el tiempo poco a poco, con un fotograma y un trozo de sonido cada vez. */
+  function run(seconds: number, pass: (seconds: number) => void = elapse): void {
+    for (let index = 0; index < Math.round(seconds / SOUND_PERIOD); index++) {
+      const heardFrom = songClock();
+      pass(SOUND_PERIOD);
+      const samples = Array.from({ length: SOUND_PERIOD * SAMPLE_RATE * 2 }, () => 0.5);
+      if (isSending()) videoApp.emit(soundEvent(heardFrom, samples, SAMPLE_RATE));
+    }
+  }
+
+  return { ...context, run };
+}
+
+/** Lo que dura cada vídeo cerrado, en segundos. */
+const durations = (recordings: Awaited<ReturnType<typeof startInGame>>['recordings']) =>
+  recordings.flatMap(({ ends }) => ends);
+
+/** El tiempo grabado que se lee en el juego, o null si no hay aviso. */
+const recordedTime = () =>
+  [...game().querySelectorAll('*')]
+    .filter(isVisible)
+    // Solo el texto propio, porque el de dentro puede estar oculto.
+    .map((element) => [...element.childNodes].map((node) => (node instanceof Text ? node.data : '')).join(''))
+    .map((text) => /(?<![\d:])\d+:\d\d(?![\d:])/.exec(text)?.[0])
+    .find((found) => found !== undefined) ?? null;
+
+describe('Al cargar la página', () => {
+  it('le dice a la app que borre lo que hubiera, una sola vez', async () => {
+    const sent: unknown[] = [];
+    const backend = {
+      addEventListener: () => {},
+      emitEvent: (event: string, data: unknown) => void sent.push([event, data]),
+    };
+    startApp(createFakeHighway, createFakeDesktopApp(STATE).bridge, {
+      bridge: createVideoBridge({ __JUCE__: { backend } } as unknown as Window)!,
+      mediaDevices: createFakeCameras([FRONT]).mediaDevices,
+      canRecord: () => true,
+      prepare: async () => createFakeEncoding().encoding,
+    });
+
+    expect(sent).toEqual([['videoCommand', { type: 'reset' }]]);
+  });
+});
+
+describe('Cuándo empieza y termina', () => {
+  it('Con cuenta atrás: al pausar en el segundo 3 de la canción, el vídeo dura 5 segundos', async () => {
+    const { recordings, videoApp, run } = await startReadyToRecord();
+    const pressedAt = songClock();
+    click('Reproducir');
+    expect(videoApp.sent('start')).toEqual([expect.objectContaining({ from: pressedAt })]);
+
+    run(5);
+    expect(visibleBar()).toBe('Compás 2 de 8');
+    expect(durations(recordings)).toEqual([]);
+    click('Pausar');
+    run(0.1);
+    await settle();
+
+    expect(durations(recordings)).toEqual([expect.closeTo(5.02, 3)]);
+    expect(recordings[0]!.images[0]!.seconds).toBeLessThanOrEqual(0.2);
+    expect(videoApp.sent('finish')).toHaveLength(1);
+    expect(videoApp.sent('discard')).toEqual([]);
+  });
+
+  it('con antelación en las órdenes, acaba 20 ms después de que la canción se pare', async () => {
+    const { recordings, run } = await startReadyToRecord();
+    setLead(0.1);
+    click('Reproducir');
+    run(3);
+    click('Pausar');
+    run(0.3);
+    await settle();
+
+    expect(durations(recordings)).toEqual([expect.closeTo(3.12, 3)]);
+    expect(recordings[0]!.images.at(-1)!.seconds).toBeGreaterThan(3.04);
+  });
+
+  it('Repetir un trozo: tres vueltas de 4 segundos son un solo vídeo de 12', async () => {
+    const { recordings, videoApp, run } = await startReadyToRecord();
+    disableCountIn();
+    drag(0.5, 3.5, QUINTET_SECONDS);
+    click('Reproducir');
+    run(12);
+    click('Pausar');
+    run(0.1);
+    await settle();
+
+    expect(durations(recordings)).toEqual([expect.closeTo(12.02, 3)]);
+    expect(videoApp.sent('start')).toHaveLength(1);
+    expect(videoApp.sent('finish')).toHaveLength(1);
+  });
+
+  it('saltar, volver al principio y cambiar la velocidad no la cortan', async () => {
+    const { recordings, videoApp, run } = await startReadyToRecord();
+    disableCountIn();
+    click('Reproducir');
+    run(1);
+    drag(10, 10, QUINTET_SECONDS);
+    run(1);
+    click('Volver al principio');
+    run(1);
+    chooseSpeed(50);
+    run(1);
+    await settle();
+    expect(durations(recordings)).toEqual([]);
+
+    click('Pausar');
+    run(0.1);
+    await settle();
+
+    expect(durations(recordings)).toEqual([expect.closeTo(4.02, 3)]);
+    expect(videoApp.sent('start')).toHaveLength(1);
+  });
+
+  it('Final de la canción: termina en su último instante, sin pulsar nada, también a otra velocidad', async () => {
+    const { recordings, videoApp, run } = await startReadyToRecord();
+    disableCountIn();
+    chooseSpeed(50);
+    // El último compás dura 1,714 segundos: a la mitad de velocidad, 3,429.
+    drag(16, 16, QUINTET_SECONDS);
+    click('Reproducir');
+    run(3.3);
+    expect(durations(recordings)).toEqual([]);
+    run(0.4);
+    await settle();
+
+    expect(durations(recordings)).toEqual([expect.closeTo(3.429, 2)]);
+    expect(videoApp.sent('finish')).toHaveLength(1);
+  });
+
+  it('Final de la canción, minimizada: termina igual sin que se pinte ningún fotograma', async () => {
+    const { recordings, videoApp, run } = await startReadyToRecord();
+    disableCountIn();
+    drag(16, 16, QUINTET_SECONDS);
+    click('Reproducir');
+    run(1);
+    run(2, elapseMinimized);
+    await flush();
+
+    expect(durations(recordings)).toEqual([expect.closeTo(1.714, 2)]);
+    const sound = soundOf(recordings[0]!);
+    expect(sound.length / 2 / SAMPLE_RATE).toBeCloseTo(1.714, 2);
+    expect(sound.every((sample) => sample === 0.5)).toBe(true);
+    expect(videoApp.sent('finish')).toHaveLength(1);
+  });
+
+  it('Volver a la preparación mientras graba: termina con todo su sonido, y la cámara y el botón se apagan', async () => {
+    const { cameras, recordings, videoApp, run } = await startReadyToRecord();
+    setLead(0.1);
+    click('Reproducir');
+    run(3);
+    goToPreparation();
+    expect(cameras.live()).toEqual([]);
+    run(0.8);
+    await settle();
+
+    expect(durations(recordings)).toEqual([expect.closeTo(3.12, 3)]);
+    const sound = soundOf(recordings[0]!);
+    expect(sound).toHaveLength(3.12 * SAMPLE_RATE * 2);
+    expect(sound.at(-1)).toBe(0.5);
+    expect(videoApp.sent('finish')).toHaveLength(1);
+    expect(videoApp.sent('arm').at(-1)).toEqual(DISARM);
+    play();
+    expectAllOff(cameras);
+  });
+
+  it('Encenderlo con la canción en marcha: no graba hasta que se pausa y se vuelve a reproducir', async () => {
+    const { recordings, videoApp } = await startInGame();
+    click('Reproducir');
+    elapse(3);
+    await pressRecord();
+    expect(recordButton()).toEqual(ON);
+    elapse(1);
+    click('Pausar');
+    elapse(1);
+    await settle();
+    expect(recordings).toEqual([]);
+    expect(videoApp.sent('start')).toEqual([]);
+
+    click('Reproducir');
+    expect(videoApp.sent('start')).toHaveLength(1);
+  });
+
+  it('Apagarlo: la siguiente reproducción no se graba', async () => {
+    const { recordings, videoApp, run } = await startReadyToRecord();
+    await pressRecord();
+    click('Reproducir');
+    run(3);
+    click('Pausar');
+    run(0.1);
+    await settle();
+
+    expect(recordings).toEqual([]);
+    expect(videoApp.sent('start')).toEqual([]);
+    expect(recordedTime()).toBeNull();
+  });
+});
+
+describe('Mientras graba', () => {
+  it('cada imagen es la autopista recién pintada, en el mismo fotograma', async () => {
+    const { recordings, run } = await startReadyToRecord();
+    click('Reproducir');
+    run(1);
+    const { canvas } = highways.at(-1)!;
+    const { images, options } = recordings[0]!;
+    expect(options.highway).toBe(canvas);
+
+    for (let index = 0; index < 3; index++) {
+      const before = images.length;
+      elapse(SOUND_PERIOD);
+      expect(images).toHaveLength(before + 1);
+      expect(images.at(-1)!.highway).toBe(canvas);
+      expect(images.at(-1)!.paint).toBe(Number(canvas.dataset.paint));
+    }
+  });
+
+  it('Tiempo grabado: a los 65 segundos el aviso dice 1:05, y al terminar desaparece', async () => {
+    const { recordings, run } = await startReadyToRecord();
+    drag(0.5, 3.5, QUINTET_SECONDS);
+    expect(recordedTime()).toBeNull();
+    click('Reproducir');
+    run(5);
+    expect(recordedTime()).toBe('0:05');
+    // Más de lo que dura la canción, que al repetir un trozo no acaba.
+    run(60);
+    await settle();
+    expect(durations(recordings)).toEqual([]);
+    expect(recordedTime()).toBe('1:05');
+
+    click('Pausar');
+    run(0.1);
+    await settle();
+    expect(recordedTime()).toBeNull();
+  });
+
+  it('no se puede apagar el botón ni cambiar de cámara hasta que termina', async () => {
+    const { cameras, run } = await startReadyToRecord();
+    expect(cameraList().disabled).toBe(false);
+    click('Reproducir');
+    run(1);
+    expect(recordButton()).toEqual({ ...ON, disabled: true });
+    expect(cameraList().disabled).toBe(true);
+    expect(cameras.live()).toEqual([FRONT]);
+
+    click('Pausar');
+    run(0.1);
+    await settle();
+    expect(recordButton()).toEqual(ON);
+    expect(cameraList().disabled).toBe(false);
   });
 });

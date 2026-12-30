@@ -9,6 +9,8 @@ import { readTestScore } from './helpers';
 
 interface FakeHighway {
   container: HTMLElement;
+  /** Lleva en `data-paint` cuántas veces se ha pintado. */
+  canvas: HTMLCanvasElement;
   lastView: View | null;
   destroyed: boolean;
 }
@@ -24,12 +26,16 @@ let frameCallbacks: (() => void)[];
 export let highways: FakeHighway[];
 
 export function createFakeHighway(container: HTMLElement): Highway {
-  const fake: FakeHighway = { container, lastView: null, destroyed: false };
+  const canvas = document.createElement('canvas');
+  const fake: FakeHighway = { container, canvas, lastView: null, destroyed: false };
   highways.push(fake);
+  let paint = 0;
   return {
+    canvas,
     draw: (view) => {
       if (fake.destroyed) throw new Error('Se ha pintado una autopista ya destruida');
       fake.lastView = view;
+      canvas.dataset.paint = String(++paint);
     },
     destroy: () => {
       fake.destroyed = true;
@@ -129,6 +135,11 @@ export function frame(): void {
 export function elapse(secondCount: number): void {
   clock += secondCount;
   frame();
+}
+
+/** Pasa el tiempo con la ventana minimizada: no se pinta ningún fotograma. */
+export function elapseMinimized(secondCount: number): void {
+  clock += secondCount;
 }
 
 /** Adelanta el reloj de la canción, como al corregirlo con el del audio, sin que pase el tiempo. */

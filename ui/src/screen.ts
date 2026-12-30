@@ -59,7 +59,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     fold: (open) => bridge?.send({ type: 'setTracksPanelOpen', open }),
   });
   const sound = bridge && createSound(bridge, tracksPanel);
-  const recording = sound && video && createRecording(video, sound.system);
+  const recording = sound && video && createRecording({ ...environment, video }, sound.system);
   const playback = createPlaybackPanel(environment, tracksPanel.element, sound?.metronome ?? null, recording);
   if (bridge) {
     const reportFrame = createFrameReport(environment.frameNow, bridge.send);

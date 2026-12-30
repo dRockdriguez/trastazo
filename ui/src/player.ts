@@ -15,6 +15,8 @@ export interface Player {
   /** Número de la cuenta atrás que toca mostrar, o null si no se está contando. */
   countIn(): number | null;
   loop(): Loop | null;
+  /** Hora de `now` a la que la canción se para, según la última orden, o null si repite un trozo. */
+  songEnd(): number | null;
   /** Si la canción ha terminado, empieza desde el principio del trozo o, si no hay, de la canción. */
   play(): void;
   /** Cancela la cuenta atrás. */
@@ -48,6 +50,11 @@ function durationOf(countIn: CountIn): number {
   return countIn.beats * countIn.secondsPerBeat;
 }
 
+/** Pasado el final del trozo, la canción sigue sin repetirlo. */
+function repeats(seconds: number, loop: Transport['loop']): loop is NonNullable<Transport['loop']> {
+  return loop !== null && seconds < loop.to;
+}
+
 /**
  * `now` da la hora en segundos, desde cualquier origen. `duration` es la de la canción, también en segundos.
  * `countInAt` da la cuenta atrás que toca en un segundo de la canción.
@@ -67,6 +74,8 @@ export function createPlayer(
     { startsAt: -Infinity, playing: false, seconds: 0, countIn: NO_COUNT_IN, loop, speed },
   ];
 
+  let songEnd: number | null = -Infinity;
+
   function fullCountInAt(seconds: number): CountIn {
     if (!countInEnabled) return NO_COUNT_IN;
     const { beats, secondsPerBeat } = countInAt(seconds);
@@ -85,12 +94,19 @@ export function createPlayer(
     }
 
     const target = seconds + songTime;
-    if (loop === null || seconds >= loop.to || target < loop.to) {
+    if (!repeats(seconds, loop) || target < loop.to) {
       return { seconds: Math.min(target, duration), countIn: NO_COUNT_IN };
     }
 
     const passDuration = durationOf(loop.countIn) + loop.to - loop.from;
     return advance({ seconds: loop.from, countIn: loop.countIn }, loop, (target - loop.to) % passDuration);
+  }
+
+  function songEndAfter({ startsAt, playing, seconds, countIn, loop, speed }: Transport): number | null {
+    // Puede haber acabado antes de que la orden tome efecto.
+    if (!playing) return Math.min(songEnd ?? Infinity, startsAt);
+    if (repeats(seconds, loop)) return null;
+    return startsAt + (durationOf(countIn) + duration - seconds) / speed;
   }
 
   function stateOf(transport: Transport, clock: number): State {
@@ -127,6 +143,7 @@ export function createPlayer(
       speed,
     };
     transports = [...transports.slice(transports.indexOf(transportAt(clock))), transport];
+    songEnd = songEndAfter(transport);
     onTransport(transport);
   }
 
@@ -143,6 +160,7 @@ export function createPlayer(
     isPlaying,
     countIn: () => Math.ceil(state().countIn.beats) || null,
     loop: () => loop && { from: loop.from, to: loop.to },
+    songEnd: () => songEnd,
     play() {
       if (isPlaying()) return;
       schedule((state) => {
