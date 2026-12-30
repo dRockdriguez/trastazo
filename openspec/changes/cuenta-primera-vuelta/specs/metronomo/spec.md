@@ -8,7 +8,7 @@ En la app de Mac, cada número de la cuenta atrás SHALL sonar con un clic, más
 - **WHEN** el usuario pulsa «Reproducir»
 - **THEN** suenan 4 clics, a los 0,000, 0,500, 1,000 y 1,500 segundos, y a los 2,000 empieza la canción, sin más clics
 
-#### Scenario: Vueltas de un trozo
+#### Scenario: Cada vuelta de un trozo
 - **GIVEN** la misma canción con un trozo de 6 segundos y la misma configuración
 - **WHEN** da 3 vueltas
 - **THEN** suenan los 4 clics de la cuenta antes de la primera y ninguno más
