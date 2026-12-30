@@ -4,6 +4,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <optional>
 #include <variant>
 
 // Mensajes de la biblioteca entre la app y la página. Los ejemplos están en desktop/protocol.
@@ -22,8 +23,11 @@ struct OpenSong { juce::String id; };
 struct RemoveSong { juce::String id; };
 struct CreateFolder { juce::String name; };
 struct RenameFolder { juce::String id; juce::String name; };
+struct DeleteFolder { juce::String id; };
+struct MoveSongs { juce::StringArray ids; std::optional<juce::String> folderId; }; // sin carpeta, «Sin carpeta»
 
-using LibraryCommand = std::variant<AddSong, OpenSong, RemoveSong, CreateFolder, RenameFolder>;
+using LibraryCommand = std::variant<AddSong, OpenSong, RemoveSong, CreateFolder, RenameFolder, DeleteFolder,
+                                    MoveSongs>;
 
 enum class AddOutcome { added, duplicate, failed };
 

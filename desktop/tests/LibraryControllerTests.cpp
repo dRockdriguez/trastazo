@@ -34,7 +34,19 @@ struct TemporaryFolder
 
 struct Rig
 {
-    Rig() { controller.onEvent = [this] (const LibraryEvent& event) { events.push_back (event); }; }
+    // Con una biblioteca ya guardada, como al volver a abrir la app.
+    explicit Rig (const Library& initial = {}) : controller (prepare (initial))
+    {
+        controller.onEvent = [this] (const LibraryEvent& event) { events.push_back (event); };
+    }
+
+    juce::File prepare (const Library& initial) const
+    {
+        if (! initial.songs.empty() || ! initial.folders.empty())
+            LibraryStore (temporary.library()).save (initial);
+
+        return temporary.library();
+    }
 
     void add (const juce::String& fileName, const juce::MemoryBlock& data)
     {
@@ -55,9 +67,36 @@ struct Rig
     }
 
     const TemporaryFolder temporary;
-    LibraryController controller { temporary.library() };
+    LibraryController controller;
     std::vector<LibraryEvent> events;
 };
+
+// Tres canciones en «Sin carpeta», con datos que no son los de recién añadida, y dos carpetas vacías.
+Library playedLibrary()
+{
+    Library library;
+    library.folders = { { "rock", "Rock" }, { "directo", "Directo" } };
+
+    for (const auto* id : { "uno", "dos", "tres" })
+    {
+        LibrarySong song;
+        song.id = id;
+        song.fileName = song.id + ".gp";
+        song.extension = "gp";
+        song.title = "Tema " + song.id;
+        song.artist = "Grupo";
+        song.instruments = { "bass" };
+        song.size = 3;
+        song.sha256 = abcSha256;
+        song.timesPlayed = 3;
+        song.secondsPlayed = 40.5;
+        song.lastPlayedAt = 1'798'588'800'123;
+        song.lastTrack = 1;
+        library.songs.push_back (song);
+    }
+
+    return library;
+}
 
 class LibraryControllerTests final : public juce::UnitTest
 {
@@ -412,6 +451,89 @@ public:
             expectNames (rig.saved(), { "Directo" });
         }
 
+        beginTest (utf8 ("Mover varias: las marcadas pasan a la carpeta, la otra sigue en «Sin carpeta», y pueden volver"));
+        {
+            Rig rig (playedLibrary());
+
+            rig.controller.handle (MoveSongs { { "uno", "tres" }, juce::String ("rock") });
+            expectFolders (rig.saved(), { "rock", "-", "rock" });
+            expectLastListed (rig, { "rock", "-", "rock" });
+
+            rig.controller.handle (MoveSongs { { "tres", "dos" }, juce::String ("directo") });
+            expectFolders (rig.saved(), { "rock", "directo", "directo" });
+
+            rig.controller.handle (MoveSongs { { "uno", "dos" }, std::nullopt });
+            expectFolders (rig.saved(), { "-", "-", "directo" });
+            expectLastListed (rig, { "-", "-", "directo" });
+
+            expectEquals (static_cast<int> (rig.all<Library>().size()), 3);
+            expectData (rig.saved());
+        }
+
+        beginTest (utf8 ("Mover a una carpeta que no está no cambia nada"));
+        {
+            Rig rig (playedLibrary());
+
+            rig.controller.handle (MoveSongs { { "uno" }, juce::String ("no-existe") });
+
+            expectFolders (rig.saved(), { "-", "-", "-" });
+            expect (rig.all<Library>().empty(), "No ha cambiado nada: no se manda la biblioteca");
+        }
+
+        beginTest (utf8 ("Borrar una carpeta deja sus canciones en «Sin carpeta» con sus datos y no toca las demás"));
+        {
+            Rig rig (playedLibrary());
+            rig.controller.handle (MoveSongs { { "uno", "dos" }, juce::String ("rock") });
+            rig.controller.handle (MoveSongs { { "tres" }, juce::String ("directo") });
+            rig.events.clear();
+
+            rig.controller.handle (DeleteFolder { "rock" });
+
+            const auto library = rig.saved();
+            expectNames (library, { "Directo" });
+            expectFolders (library, { "-", "-", "directo" });
+            expectData (library);
+
+            expectEquals (static_cast<int> (rig.all<Library>().size()), 1);
+            expectLastListed (rig, { "-", "-", "directo" });
+            if (! rig.all<Library>().empty())
+                expectNames (rig.all<Library>().back(), { "Directo" });
+        }
+
+        beginTest (utf8 ("Borrar una carpeta que no está no cambia nada"));
+        {
+            Rig rig (playedLibrary());
+
+            rig.controller.handle (DeleteFolder { "no-existe" });
+
+            expectNames (rig.saved(), { "Rock", "Directo" });
+            expect (rig.all<Library>().empty(), "No ha cambiado nada: no se manda la biblioteca");
+        }
+
+        beginTest (utf8 ("Si no se puede escribir el índice, mover o borrar la carpeta da writeFailed y no cambia nada"));
+        {
+            Rig rig (playedLibrary());
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            expect (index.deleteFile());
+            expect (index.getChildFile ("ocupado").create().wasOk());
+
+            rig.controller.handle (MoveSongs { { "uno" }, juce::String ("rock") });
+            rig.controller.handle (DeleteFolder { "directo" });
+
+            expectEquals (static_cast<int> (rig.all<WriteFailed>().size()), 2);
+            for (const auto& listed : rig.all<Library>())
+            {
+                expectNames (listed, { "Rock", "Directo" });
+                expectFolders (listed, { "-", "-", "-" });
+            }
+
+            // Tampoco aparece después, al cambiar algo que sí se puede guardar.
+            expect (index.deleteRecursively());
+            rig.controller.handle (CreateFolder { "Ensayo" });
+            expectNames (rig.saved(), { "Rock", "Directo", "Ensayo" });
+            expectFolders (rig.saved(), { "-", "-", "-" });
+        }
+
         beginTest (utf8 ("Si no se puede escribir la copia, da failed y no deja entrada"));
         {
             Rig rig;
@@ -452,6 +574,44 @@ private:
         juce::MemoryBlock data;
         expect (file.loadFileAsData (data), "No está " + file.getFullPathName());
         expect (data == expected, "El contenido no es el mismo");
+    }
+
+    // La carpeta de cada canción, en orden; «-» es «Sin carpeta».
+    void expectFolders (const Library& library, const juce::StringArray& folders)
+    {
+        juce::StringArray actual;
+        for (const auto& song : library.songs)
+            actual.add (song.folderId.value_or ("-"));
+
+        expectEquals (actual.joinIntoString (" "), folders.joinIntoString (" "));
+    }
+
+    void expectLastListed (const Rig& rig, const juce::StringArray& folders)
+    {
+        const auto listed = rig.all<Library>();
+        expect (! listed.empty(), "Falta el suceso con la biblioteca");
+        if (! listed.empty())
+            expectFolders (listed.back(), folders);
+    }
+
+    // Las canciones de `playedLibrary` siguen con todos sus datos.
+    void expectData (const Library& library)
+    {
+        const auto wanted = playedLibrary().songs;
+        expectEquals (static_cast<int> (library.songs.size()), static_cast<int> (wanted.size()));
+        if (library.songs.size() != wanted.size())
+            return;
+
+        for (size_t i = 0; i < wanted.size(); ++i)
+        {
+            expectEquals (library.songs[i].id, wanted[i].id);
+            expectEquals (library.songs[i].title, wanted[i].title);
+            expectEquals (library.songs[i].sha256, wanted[i].sha256);
+            expectEquals (library.songs[i].timesPlayed, wanted[i].timesPlayed);
+            expectEquals (library.songs[i].secondsPlayed, wanted[i].secondsPlayed);
+            expect (library.songs[i].lastPlayedAt == wanted[i].lastPlayedAt, "lastPlayedAt");
+            expect (library.songs[i].lastTrack == wanted[i].lastTrack, "lastTrack");
+        }
     }
 
     void expectNames (const Library& library, const juce::StringArray& names)

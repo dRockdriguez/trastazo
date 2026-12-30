@@ -97,6 +97,37 @@ void LibraryController::apply (const RenameFolder& command)
     publish (std::move (updated));
 }
 
+void LibraryController::apply (const DeleteFolder& command)
+{
+    auto updated = library;
+    if (std::erase_if (updated.folders, [&command] (const LibraryFolder& folder) { return folder.id == command.id; }) == 0)
+        return;
+
+    for (auto& song : updated.songs)
+        if (song.folderId == command.id)
+            song.folderId.reset();
+
+    publish (std::move (updated));
+}
+
+void LibraryController::apply (const MoveSongs& command)
+{
+    const auto exists = [this] (const juce::String& id)
+    {
+        return std::any_of (library.folders.begin(), library.folders.end(),
+                            [&id] (const LibraryFolder& folder) { return folder.id == id; });
+    };
+    if (command.folderId.has_value() && ! exists (*command.folderId))
+        return;
+
+    auto updated = library;
+    for (auto& song : updated.songs)
+        if (command.ids.contains (song.id))
+            song.folderId = command.folderId;
+
+    publish (std::move (updated));
+}
+
 bool LibraryController::publish (Library updated)
 {
     if (! keep (std::move (updated)))

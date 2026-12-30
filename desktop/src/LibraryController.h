@@ -25,6 +25,8 @@ private:
     void apply (const RemoveSong&);
     void apply (const CreateFolder&);
     void apply (const RenameFolder&);
+    void apply (const DeleteFolder&);
+    void apply (const MoveSongs&);
     /** Si no está ya, guarda la copia y después el índice. Si algo falla, no queda ni entrada ni copia. */
     AddOutcome add (const AddSong&);
     /** Escribe el índice y, solo si se ha podido, se queda con él. */
