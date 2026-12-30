@@ -55,8 +55,8 @@ Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código 
 
 ## 8. Comprobación final
 
-- [ ] 8.1 Todo en verde: la orden C++ y `cd ui && npm test && npm run lint && npm run build`; `npx -y @fission-ai/openspec@2.4.2 validate reconocer-notas --strict`. Repetir la medida de 3.6 y ponerla en el pull request, con el `revisor-audio` y el `evaluador-deteccion`.
-- [ ] 8.2 Si el cambio toca algo propio de Mac o Windows, lanzar su workflow; si no, generar la app con `scripts/build-mac.command` para las pruebas de David.
+- [x] 8.1 Todo en verde: la orden C++ y `cd ui && npm test && npm run lint && npm run build`; `npx -y @fission-ai/openspec@2.4.2 validate reconocer-notas --strict`. Repetir la medida de 3.6 y ponerla en el pull request, con el `revisor-audio` y el `evaluador-deteccion`.
+- [x] 8.2 Si el cambio toca algo propio de Mac o Windows, lanzar su workflow; si no, generar la app con `scripts/build-mac.command` para las pruebas de David.
 
 ## 9. Pruebas de David
 

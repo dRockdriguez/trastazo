@@ -50,7 +50,6 @@ std::optional<Takes> readTakes (const juce::File& file)
 
 namespace
 {
-constexpr double tolerance = 0.1;       // s, el margen de acierto
 constexpr double searchTolerance = 0.25; // s, para encontrar el desfase de la grabación
 constexpr int blockSize = 64;
 const std::vector<int> wrongSteps { -12, -7, -5, -2, -1, 1, 2, 5, 7, 12 };

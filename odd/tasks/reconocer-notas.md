@@ -63,3 +63,4 @@ El detalle de cada grupo está en `openspec/changes/reconocer-notas/tasks.md`.
 - Entrega: un solo pull request (una issue, un tema), aunque pasa de 400 líneas.
 - Riesgo: ítem 4 (hilo de análisis y callback de audio). Revisan `revisor`, `revisor-audio` y `evaluador-deteccion`.
 - `revisor`: S6 fallaba al saltar en marcha; corregido con test (RED y GREEN observados). Revisión nativa no disponible: `lens_context_budget_exceeded`.
+- `revisor-audio` sin bloqueantes (cuatro leves). `evaluador-deteccion`: S4 cumplido (97,1 / 90,9 / 0,4 / 6,5 / 1,0 %); sin alinear cada toma, acordes 81,8 %. S3 comprobado solo con audio y reloj simulados.
