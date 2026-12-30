@@ -16,6 +16,7 @@ export function createRemovalDialog(onConfirm: (id: string) => void): {
   const question = document.createElement('h2');
   question.id = 'removal-question';
   const element = document.createElement('dialog');
+  element.className = 'removal';
   element.setAttribute('aria-labelledby', question.id);
 
   const cancelButton = createButton('Cancelar');

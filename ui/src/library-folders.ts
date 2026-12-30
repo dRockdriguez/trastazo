@@ -29,6 +29,8 @@ export interface FolderPanel {
 export function createFolderPanel({ send, onName, onShow, onMove }: FolderPanelOptions): FolderPanel {
   let folders: LibraryFolder[] = [];
   let shown = ALL;
+  /** La carpeta, con su nombre, que se puso en el campo de renombrar. */
+  let named = '';
 
   const list = document.createElement('nav');
   list.setAttribute('aria-label', 'Carpetas');
@@ -55,6 +57,7 @@ export function createFolderPanel({ send, onName, onShow, onMove }: FolderPanelO
   renaming.element.append(deleteButton);
 
   const element = document.createElement('div');
+  element.className = 'folders';
   element.append(list, creation.element, renaming.element);
 
   const target = document.createElement('select');
@@ -63,6 +66,7 @@ export function createFolderPanel({ send, onName, onShow, onMove }: FolderPanelO
   const moveButton = createButton('Mover');
   moveButton.addEventListener('click', () => onMove(target.value || null));
   const mover = document.createElement('div');
+  mover.className = 'mover';
   mover.append(targetLabel, moveButton);
 
   function show(view: string): void {
@@ -83,7 +87,10 @@ export function createFolderPanel({ send, onName, onShow, onMove }: FolderPanelO
     );
     const folder = folders.find(({ id }) => id === shown);
     renaming.element.hidden = !folder;
-    renaming.box.value = folder?.name ?? '';
+    // Solo si cambia la carpeta o su nombre, para no borrar lo que se esté escribiendo.
+    const nowNamed = folder ? `${folder.id} ${folder.name}` : '';
+    if (nowNamed !== named) renaming.box.value = folder?.name ?? '';
+    named = nowNamed;
   }
 
   return {

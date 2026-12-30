@@ -11,6 +11,8 @@ body {
 }
 
 /* Tienen su propio display, que ganaría al del navegador. */
+.library[hidden],
+.folders form[hidden],
 .preparation[hidden],
 .game[hidden],
 .count-in[hidden] {
@@ -58,6 +60,7 @@ ul {
 }
 
 /* El foco solo marca dónde empieza la pantalla: no hay nada que pulsar en ella. */
+.library:focus,
 .preparation:focus,
 .game:focus {
   outline: none;
@@ -75,7 +78,12 @@ ul {
   padding: 2rem 1rem 0;
 }
 
-.open-score {
+.preparation > button {
+  align-self: flex-start;
+}
+
+.open-score,
+.add-songs {
   position: relative;
   align-self: flex-start;
   padding: 0.625rem 1.25rem;
@@ -85,13 +93,15 @@ ul {
   cursor: pointer;
 }
 
-.open-score:focus-within {
+.open-score:focus-within,
+.add-songs:focus-within {
   outline: 3px solid;
   outline-offset: 2px;
 }
 
 /* El botón es la etiqueta. El selector del navegador diría siempre que no hay ningún archivo. */
-.open-score input {
+.open-score input,
+.add-songs input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -186,6 +196,194 @@ input[type='checkbox'] {
   font-size: 1.25rem;
 }
 
+/* Biblioteca: las herramientas arriba y, debajo, las carpetas al lado de las canciones. */
+.library {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  grid-template-areas:
+    'toolbar toolbar'
+    'notice notice'
+    'folders catalog';
+  align-content: start;
+  gap: 1rem;
+  box-sizing: border-box;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.toolbar {
+  grid-area: toolbar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.toolbar label:not(.add-songs),
+.mover label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* El buscador se queda con lo que dejan los demás. */
+.toolbar label:has([type='search']) {
+  flex: 1 1 14rem;
+}
+
+.toolbar [type='search'] {
+  flex: 1;
+}
+
+.library [role='alert'] {
+  grid-area: notice;
+}
+
+.folders {
+  grid-area: folders;
+}
+
+.folders,
+.folders nav,
+.folders form,
+.folders label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.folders {
+  gap: 1.5rem;
+}
+
+/* En columna, el campo crecería hasta llenar el hueco. */
+.folders input {
+  box-sizing: border-box;
+  height: 44px;
+  flex: none;
+}
+
+.folders nav button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.catalog {
+  grid-area: catalog;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.mover {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.mover select {
+  max-width: 16rem;
+}
+
+.songs:not(:empty) {
+  border: 1px solid #2b3d4d;
+  border-radius: 0.75rem;
+  background: #0f1b26;
+}
+
+/* El título en una línea y los datos debajo, en columnas que se alinean entre canciones. */
+.songs li {
+  display: grid;
+  grid-template-columns: auto repeat(2, minmax(0, 1fr)) repeat(3, 4.75rem) auto;
+  align-items: center;
+  gap: 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.songs li + li {
+  border-top: 1px solid #2b3d4d;
+}
+
+.songs li:has(:checked) {
+  background: #1b3040;
+}
+
+/* Para que el fondo de una marcada no se salga de las esquinas de la lista. */
+.songs li:first-child {
+  border-radius: 0.75rem 0.75rem 0 0;
+}
+
+.songs li:last-child {
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+
+.songs li:only-child {
+  border-radius: 0.75rem;
+}
+
+.songs input {
+  grid-row: span 2;
+}
+
+.songs li button:first-of-type {
+  grid-column: 2 / -2;
+  justify-self: start;
+  max-width: 100%;
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.songs li button:last-of-type {
+  grid-column: -2;
+  grid-row: 1 / span 2;
+}
+
+.songs span {
+  color: #a9bccb;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* La confirmación antes de quitar una canción. */
+.removal {
+  box-sizing: border-box;
+  width: min(28rem, 100vw - 2rem);
+  padding: 1.5rem;
+  border: 1px solid #2b3d4d;
+  border-radius: 0.75rem;
+  background: #0f1b26;
+  color: inherit;
+}
+
+.removal[open] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.removal::backdrop {
+  background: rgb(7 17 27 / 80%);
+}
+
+.removal h2,
+.removal p {
+  flex-basis: 100%;
+}
+
+.removal h2 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
 /* Sonido: una tarjeta, que solo existe en la app de escritorio. */
 .sound {
   display: flex;
@@ -211,7 +409,10 @@ input[type='checkbox'] {
 
 /* Las tres listas empiezan a la misma altura, detrás de "Entrada", "Salida" y "Plugin". */
 .sound select,
-.recording select {
+.recording select,
+.library select,
+.library input[type='search'],
+.library input[type='text'] {
   min-width: 0;
   min-height: 44px;
   padding: 0.5rem;

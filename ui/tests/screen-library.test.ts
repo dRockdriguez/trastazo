@@ -800,6 +800,21 @@ describe('Carpetas', () => {
     expect(shownSongs()).toEqual(['Tres', 'Uno']);
   });
 
+  it('el nombre que se está escribiendo no se pierde al llegar la biblioteca otra vez', () => {
+    const app = startWithFolders(ONE);
+    const nameBox = () => visible<HTMLInputElement>('input[type="text"]', 'Nombre de la carpeta');
+    showFolder('Rock');
+    type('Nombre de la carpeta', 'Dire');
+
+    app.send({ type: 'library', folders: [ROCK, LIVE], songs: [ONE, TWO] });
+    expect(nameBox().value).toBe('Dire');
+
+    showFolder('En vivo');
+    expect(nameBox().value).toBe('En vivo');
+    showFolder('Rock');
+    expect(nameBox().value).toBe('Rock');
+  });
+
   it('se puede cambiar solo las mayúsculas del nombre de una carpeta', () => {
     const app = startWithFolders(ONE);
     showFolder('Rock');

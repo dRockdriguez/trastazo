@@ -72,6 +72,7 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
   emptyExplanation.hidden = true;
 
   const songList = document.createElement('ul');
+  songList.className = 'songs';
   songList.setAttribute('aria-label', 'Canciones');
 
   const searchBox = document.createElement('input');
@@ -134,17 +135,14 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
   const element = document.createElement('section');
   element.className = 'library';
   element.setAttribute('aria-label', 'Biblioteca');
-  element.append(
-    label,
-    searchLabel,
-    orderLabel,
-    notice,
-    folders.element,
-    folders.mover,
-    emptyExplanation,
-    songList,
-    removal.element,
-  );
+  const toolbar = document.createElement('div');
+  toolbar.className = 'toolbar';
+  toolbar.append(label, searchLabel, orderLabel);
+  /** Lo que va al lado de la lista de carpetas. */
+  const catalog = document.createElement('div');
+  catalog.className = 'catalog';
+  catalog.append(folders.mover, emptyExplanation, songList);
+  element.append(toolbar, notice, folders.element, catalog, removal.element);
 
   bridge.onEvent((event) => {
     if (event.type === 'library') {
