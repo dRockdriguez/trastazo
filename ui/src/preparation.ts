@@ -11,8 +11,21 @@ export interface PreparationActions {
   play(): void;
 }
 
-/** La pantalla donde se eligen el archivo y la pista. `soundPanel` es null en el navegador, sin la app de escritorio. */
-export function createPreparation(soundPanel: HTMLElement | null, actions: PreparationActions): HTMLElement {
+export interface Preparation {
+  element: HTMLElement;
+  /** Abre una partitura ya leída, como al elegir su archivo. */
+  show(score: Score, fileName: string): void;
+}
+
+/**
+ * La pantalla donde se eligen el archivo y la pista. `soundPanel` es null en el navegador, sin la app de escritorio.
+ * Con `backToLibrary`, en vez de abrir un archivo se vuelve a la biblioteca.
+ */
+export function createPreparation(
+  soundPanel: HTMLElement | null,
+  actions: PreparationActions,
+  backToLibrary: (() => void) | null,
+): Preparation {
   const selector = document.createElement('input');
   selector.type = 'file';
   selector.accept = '.gp3,.gp4,.gp5,.gpx,.gp';
@@ -20,6 +33,12 @@ export function createPreparation(soundPanel: HTMLElement | null, actions: Prepa
   const label = createElementWithText('label', 'Abrir partitura');
   label.className = 'open-score';
   label.append(selector);
+
+  let opener: HTMLElement = label;
+  if (backToLibrary) {
+    opener = createButton('Volver a la biblioteca');
+    opener.addEventListener('click', backToLibrary);
+  }
 
   const notice = document.createElement('p');
   notice.setAttribute('role', 'alert');
@@ -38,7 +57,7 @@ export function createPreparation(soundPanel: HTMLElement | null, actions: Prepa
   const element = document.createElement('section');
   element.className = 'preparation';
   element.setAttribute('aria-label', 'Preparación');
-  element.append(label, notice, scoreArea, ...(soundPanel ? [soundPanel] : []), start);
+  element.append(opener, notice, scoreArea, ...(soundPanel ? [soundPanel] : []), start);
 
   let latestOpening = 0;
 
@@ -57,16 +76,20 @@ export function createPreparation(soundPanel: HTMLElement | null, actions: Prepa
       notice.textContent = noticeText(file.name, scoreArea.hasChildNodes());
       return;
     }
-    notice.textContent = '';
-    const title = score.title.trim() || file.name;
-    actions.open(score, title);
-    showScore(score, title);
+    show(score, file.name);
   });
 
   playButton.addEventListener('click', () => {
     latestOpening++;
     actions.play();
   });
+
+  function show(score: Score, fileName: string): void {
+    notice.textContent = '';
+    const title = score.title.trim() || fileName;
+    actions.open(score, title);
+    showScore(score, title);
+  }
 
   function showScore(score: Score, title: string): void {
     const selectedTrackArea = document.createElement('div');
@@ -99,7 +122,7 @@ export function createPreparation(soundPanel: HTMLElement | null, actions: Prepa
     playButton.disabled = text !== '';
   }
 
-  return element;
+  return { element, show };
 }
 
 /** Devuelve `null` si el archivo no se puede leer. Cualquier otro error se deja pasar. */
@@ -112,8 +135,14 @@ export async function readScoreFile(file: File): Promise<{ score: Score; bytes: 
   }
 
   const bytes = new Uint8Array(content);
+  const score = readScore(bytes);
+  return score && { score, bytes };
+}
+
+/** Devuelve `null` si el contenido no se puede leer. Cualquier otro error se deja pasar. */
+export function readScore(bytes: Uint8Array): Score | null {
   try {
-    return { score: parseScore(bytes), bytes };
+    return parseScore(bytes);
   } catch (error) {
     if (error instanceof UnreadableFileError) return null;
     throw error;

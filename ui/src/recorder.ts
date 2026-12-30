@@ -1,4 +1,4 @@
-import { toBase64 } from './base64';
+import { fromBase64, toBase64 } from './base64';
 import type { CameraFrame } from './camera-frame';
 import {
   cameraDelay,
@@ -436,6 +436,6 @@ function copyInto(copy: HTMLCanvasElement, highway: HTMLCanvasElement): HTMLCanv
 }
 
 function toSamples(base64: string): Float32Array {
-  const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+  const bytes = fromBase64(base64);
   return new Float32Array(bytes.buffer);
 }

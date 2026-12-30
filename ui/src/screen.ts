@@ -2,6 +2,7 @@ import { createButton, createPercentageSlider } from './elements';
 import { createFrameReport } from './frame-report';
 import { createHighway } from './highway';
 import { createLibrary } from './library';
+import { createLibraryBridge } from './library-bridge';
 import { createPlaybackPanel, type Environment } from './playback-panel';
 import { createPreparation } from './preparation';
 import { createRecording } from './recording';
@@ -17,6 +18,7 @@ import { canRecord, prepare } from './video-encoder';
 const frameNow = () => performance.now() / 1000;
 const soundBridge = createSoundBridge(window);
 const videoBridge = createVideoBridge(window);
+const libraryBridge = createLibraryBridge(window);
 const songClock = soundBridge ? createSongClock(soundBridge, frameNow) : { now: frameNow, lead: () => 0 };
 
 const browserEnvironment: Environment = {
@@ -38,8 +40,10 @@ const browserEnvironment: Environment = {
     canRecord: () => Boolean(navigator.mediaDevices) && canRecord(),
     prepare: () => prepare(),
   },
-  // Se conecta cuando se pueda abrir una canción desde la biblioteca.
-  library: null,
+  library: libraryBridge && {
+    bridge: libraryBridge,
+    onEverySecond: (tick) => void setInterval(tick, 1000),
+  },
 };
 
 interface OpenScore {
@@ -73,6 +77,8 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     environment.onEachFrame(() => reportFrame(playback.isSongMoving()));
   }
 
+  // Al juego solo se llega desde la preparación: al salir de ella, la canción y la grabación ya están paradas.
+  const backToLibrary = environment.library && (() => showStage(library!));
   const preparation = createPreparation(sound?.panel ?? null, {
     open(score, title) {
       current = { score, title, selection: createSelection(score) };
@@ -92,13 +98,13 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
       showStage(game);
       playback.selectTrack(playedTrack);
     },
-  });
+  }, backToLibrary);
 
   const backButton = createButton('Volver a la preparación');
   backButton.addEventListener('click', () => {
     playback.pause();
     recording?.leaveGame();
-    showStage(preparation);
+    showStage(preparation.element);
   });
   const songTitle = document.createElement('h1');
   const trackName = document.createElement('p');
@@ -115,12 +121,17 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     header.after(sound.gameNotices);
   }
 
-  if (recording) preparation.prepend(recording.preparationNotice);
+  if (recording) preparation.element.prepend(recording.preparationNotice);
 
-  const library = environment.library && createLibrary(environment.library.bridge);
-  if (library) preparation.hidden = true;
+  const library =
+    environment.library &&
+    createLibrary(environment.library.bridge, (score, fileName) => {
+      preparation.show(score, fileName);
+      showStage(preparation.element);
+    });
+  if (library) preparation.element.hidden = true;
 
-  const stages = [...(library ? [library] : []), preparation, game];
+  const stages = [...(library ? [library] : []), preparation.element, game];
   // Para que puedan recibir el foco al mostrarlas, sin entrar en el orden del tabulador.
   for (const stage of stages) stage.tabIndex = -1;
   root.replaceChildren(...stages, ...(recording ? [recording.closingNotice, recording.recordedVideo] : []));

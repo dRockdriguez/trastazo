@@ -1,14 +1,15 @@
-import { toBase64 } from './base64';
-import { createElementWithText } from './elements';
+import { fromBase64, toBase64 } from './base64';
+import { createButton, createElementWithText } from './elements';
+import type { Score } from './score-reader';
 import type { LibraryBridge, LibraryCommand, LibraryInstrument, LibrarySong } from './library-bridge';
-import { readScoreFile, unreadableText, UNKNOWN_ARTIST } from './preparation';
+import { readScore, readScoreFile, unreadableText, UNKNOWN_ARTIST } from './preparation';
 
 const INSTRUMENT_NAMES: Record<LibraryInstrument, string> = { guitar: 'Guitarra', bass: 'Bajo', drums: 'Batería' };
 
 const shortDate = new Intl.DateTimeFormat('es', { dateStyle: 'short' });
 
-/** La pantalla con las canciones guardadas en la app de escritorio. */
-export function createLibrary(bridge: LibraryBridge): HTMLElement {
+/** La pantalla con las canciones guardadas en la app de escritorio. `open` recibe la canción elegida, ya leída. */
+export function createLibrary(bridge: LibraryBridge, open: (score: Score, fileName: string) => void): HTMLElement {
   const selector = document.createElement('input');
   selector.type = 'file';
   selector.accept = '.gp3,.gp4,.gp5,.gpx,.gp';
@@ -37,6 +38,25 @@ export function createLibrary(bridge: LibraryBridge): HTMLElement {
     }
   });
 
+  /** La última canción pedida, mientras no llegue su contenido. */
+  let requested: LibrarySong | null = null;
+
+  function request(song: LibrarySong): void {
+    requested = song;
+    notice.replaceChildren();
+    bridge.send({ type: 'openSong', id: song.id });
+  }
+
+  /** Sin contenido, la copia falta. Lo que llegue de una canción pedida antes se ignora. */
+  function receive(id: string, data: string | null): void {
+    if (requested?.id !== id) return;
+    const { title, fileName } = requested;
+    requested = null;
+    const score = data === null ? null : readScore(fromBase64(data));
+    if (score) open(score, fileName);
+    else report(`No se puede abrir "${title || fileName}". Su copia falta o está dañada.`);
+  }
+
   const emptyExplanation = createElementWithText(
     'p',
     'Todavía no hay canciones. Añade la primera con «Añadir canciones», eligiendo archivos de Guitar Pro.',
@@ -55,10 +75,16 @@ export function createLibrary(bridge: LibraryBridge): HTMLElement {
   bridge.onEvent((event) => {
     if (event.type === 'library') {
       emptyExplanation.hidden = event.songs.length > 0;
-      songList.replaceChildren(...event.songs.map(createSongRow));
+      songList.replaceChildren(...event.songs.map((song) => createSongRow(song, () => request(song))));
     } else if (event.type === 'addResult') {
       if (event.result === 'duplicate') report(`"${event.fileName}" ya está en la biblioteca.`);
       else if (event.result === 'failed') report(`No se ha podido guardar "${event.fileName}".`);
+    } else if (event.type === 'songContent') {
+      receive(event.id, event.data);
+    } else if (event.type === 'songUnavailable') {
+      receive(event.id, null);
+    } else if (event.type === 'writeFailed') {
+      report('No se ha podido guardar el cambio en la biblioteca.');
     }
   });
   bridge.send({ type: 'requestLibrary' });
@@ -82,11 +108,13 @@ async function addCommand(file: File): Promise<LibraryCommand | null> {
   };
 }
 
-function createSongRow(song: LibrarySong): HTMLLIElement {
+function createSongRow(song: LibrarySong, onChoose: () => void): HTMLLIElement {
   const { title, fileName, artist, instruments, timesPlayed, secondsPlayed, lastPlayedAt } = song;
+  const choose = createButton(title || fileName);
+  choose.addEventListener('click', onChoose);
   const row = document.createElement('li');
   row.append(
-    createElementWithText('strong', title || fileName),
+    choose,
     createElementWithText('span', artist || UNKNOWN_ARTIST),
     createElementWithText('span', instruments.map((instrument) => INSTRUMENT_NAMES[instrument]).join(', ')),
     createElementWithText('span', timesPlayed === 1 ? '1 vez' : `${timesPlayed} veces`),

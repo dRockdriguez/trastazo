@@ -3,14 +3,20 @@ import type { LibrarySong } from '../src/library-bridge';
 import { createFakeLibraryApp, type FakeLibraryApp } from './fake-library';
 import { readTestScore } from './helpers';
 import {
+  click,
   createFakeHighway,
   damagedFile,
+  disableCountIn,
+  elapse,
   findButton,
   findVisible,
   isVisible,
+  preparation,
   root,
+  select,
   startApp,
   startAppInBrowser,
+  state,
   textOf,
 } from './screen-helpers';
 
@@ -288,5 +294,118 @@ describe('Añadir canciones', () => {
     await vi.waitFor(() => expect(addCommands(app)).toHaveLength(1));
 
     expect(addSongsSelector()[0]!.value).toBe('');
+  });
+});
+
+const QUINTET: LibrarySong = { ...SONG, id: 'quinteto', fileName: 'quintet.gp', title: 'Ejercicio de prueba' };
+const REPEATS: LibrarySong = { ...SONG, id: 'repeticiones', fileName: 'repeats.gp', title: 'Con repeticiones' };
+
+function startWithSongs(...songs: LibrarySong[]): FakeLibraryApp {
+  const app = startDesktopApp();
+  app.send({ type: 'library', folders: [], songs });
+  return app;
+}
+
+const songData = (score: string) => Buffer.from(readTestScore(score)).toString('base64');
+
+/** Lo que se ve al elegir una canción cuya copia está bien. */
+async function openSong(app: FakeLibraryApp, song: LibrarySong): Promise<void> {
+  const name = song.title || song.fileName;
+  click(name);
+  expect(app.commands().at(-1)).toEqual({ type: 'openSong', id: song.id });
+  app.send({ type: 'songContent', id: song.id, data: songData(song.fileName) });
+  await vi.waitFor(() => expect(isShown('Preparación')).toBe(true));
+  expect(preparation().querySelector('h1')?.textContent).toBe(name);
+}
+
+describe('Elegir una canción de la biblioteca', () => {
+  it('Elegir una canción y volver: la preparación sin «Abrir partitura» y después las dos canciones', async () => {
+    const app = startWithSongs(QUINTET, REPEATS);
+
+    await openSong(app, QUINTET);
+
+    expect(isShown('Biblioteca')).toBe(false);
+    expect(textOf(preparation())).toContain('Trastazo');
+    expect(preparation().querySelectorAll('li')).toHaveLength(5);
+    expect(findVisible('input[type="file"]', 'Abrir partitura')).toHaveLength(0);
+    expect(textOf(preparation())).not.toContain('Abrir partitura');
+
+    click('Volver a la biblioteca');
+
+    expect(isShown('Biblioteca')).toBe(true);
+    expect(isShown('Preparación')).toBe(false);
+    expect(songRows()).toHaveLength(2);
+  });
+
+  it('una canción sin título se abre con el nombre de su archivo', async () => {
+    const untitled = { ...SONG, fileName: 'untitled.gp', title: '', artist: '' };
+    const app = startWithSongs(untitled);
+
+    await openSong(app, untitled);
+  });
+
+  it('elegir otra vez la canción abierta la abre de nuevo desde el principio y en pausa', async () => {
+    const app = startWithSongs(REPEATS);
+    await openSong(app, REPEATS);
+    select('Guitarra');
+    disableCountIn();
+    click('Reproducir');
+    elapse(5);
+    expect(state()).toMatchObject({ isPlaying: true, bar: 'Compás 3 de 8' });
+    click('Volver a la preparación');
+    click('Volver a la biblioteca');
+
+    await openSong(app, REPEATS);
+    select('Guitarra');
+
+    expect(state()).toMatchObject({ isPlaying: false, bar: 'Compás 1 de 8' });
+  });
+});
+
+describe('Copia que falta o está dañada', () => {
+  async function expectWarningAndThenOpens(app: FakeLibraryApp): Promise<void> {
+    await vi.waitFor(() => expect(libraryNotice()).toContain('Ejercicio de prueba'));
+    expect(isShown('Biblioteca')).toBe(true);
+    expect(isShown('Preparación')).toBe(false);
+
+    await openSong(app, REPEATS);
+  }
+
+  it('Copia borrada: un aviso nombra la canción sin salir de la biblioteca, y la otra se abre', async () => {
+    const app = startWithSongs(QUINTET, REPEATS);
+
+    click('Ejercicio de prueba');
+    app.send({ type: 'songUnavailable', id: QUINTET.id });
+
+    await expectWarningAndThenOpens(app);
+  });
+
+  it('Copia que no se puede leer: el mismo aviso sin salir de la biblioteca, y la otra se abre', async () => {
+    const app = startWithSongs(QUINTET, REPEATS);
+
+    click('Ejercicio de prueba');
+    app.send({ type: 'songContent', id: QUINTET.id, data: Buffer.from('esto no es Guitar Pro').toString('base64') });
+
+    await expectWarningAndThenOpens(app);
+  });
+
+  it('una canción sin título se nombra en el aviso con su archivo', () => {
+    const app = startWithSongs({ ...SONG, title: '' });
+
+    click('ensayo.gp');
+    app.send({ type: 'songUnavailable', id: SONG.id });
+
+    expect(libraryNotice()).toContain('ensayo.gp');
+  });
+});
+
+describe('Lo que no se puede escribir', () => {
+  it('si la app no ha podido guardar un cambio, la biblioteca lo avisa', () => {
+    const app = startWithSongs(SONG);
+    expect(libraryNotice()).toBe('');
+
+    app.send({ type: 'writeFailed' });
+
+    expect(libraryNotice()).toMatch(/no se ha(n)? podido guardar/i);
   });
 });
