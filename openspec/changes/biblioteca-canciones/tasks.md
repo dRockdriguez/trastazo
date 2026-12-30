@@ -31,7 +31,7 @@ Cada tarea se hace con TDD. Entre corchetes, los criterios de la issue 44 que cu
 - [x] 3.6 Quitar pide confirmación; cancelar no manda nada y confirmar manda quitar [8]. Verificar con `npm test`.
 - [x] 3.7 Buscar por título o artista sin mayúsculas ni tildes y en todas las carpetas [9]. Verificar con `npm test`.
 - [x] 3.8 Ordenar por título, artista, veces y última vez. Verificar con `npm test`.
-- [ ] 3.9 Ver carpetas, crear, renombrar, borrar y mover las canciones marcadas [7]. Verificar con `npm test`.
+- [x] 3.9 Ver carpetas, crear, renombrar, borrar y mover las canciones marcadas [7]. Verificar con `npm test`.
 - [ ] 3.10 Pintar 500 canciones tarda menos de 1 s [10]. Verificar con `npm test`.
 - [ ] 3.11 Estilos de la biblioteca en `style.css`, sin desplazamiento horizontal a 800 y 1440 píxeles de ancho (aspecto, sin test previo). Verificar en la app.
 

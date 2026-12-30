@@ -1,10 +1,10 @@
-import type { LibrarySong } from './library-bridge';
+import type { LibraryFolder, LibrarySong } from './library-bridge';
 
 /** El nombre con el que se ve la canción: su título o, si no tiene, el nombre del archivo. */
 export const songName = ({ title, fileName }: LibrarySong) => title || fileName;
 
 /** Para comparar sin mayúsculas ni tildes, también si la tilde llega como carácter aparte. */
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Las canciones cuyo nombre o artista contiene `text`. */
 export function searchSongs(songs: LibrarySong[], text: string): LibrarySong[] {
@@ -33,3 +33,15 @@ const COMPARISONS: Record<SongOrder, Comparison> = {
 export function sortSongs(songs: LibrarySong[], order: SongOrder): LibrarySong[] {
   return [...songs].sort((a, b) => COMPARISONS[order](a, b) || byTitle(a, b));
 }
+
+/** Los dos apartados de la lista que no son carpetas. */
+export const ALL_SONGS_NAME = 'Todas';
+export const UNFILED_NAME = 'Sin carpeta';
+
+/** `name` llega sin espacios sobrantes. No puede estar vacío ni repetir, sin mayúsculas ni tildes, otro de la lista. */
+export function isValidFolderName(name: string, otherFolders: LibraryFolder[]): boolean {
+  const taken = [ALL_SONGS_NAME, UNFILED_NAME, ...otherFolders.map((folder) => folder.name)];
+  return name !== '' && !taken.some((other) => plain(other) === plain(name));
+}
+
+export const sortFolders = (folders: LibraryFolder[]) => [...folders].sort((a, b) => collator.compare(a.name, b.name));

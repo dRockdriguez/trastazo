@@ -652,3 +652,258 @@ describe('Ordenar', () => {
     expect(textOf(orderSelector().selectedOptions[0]!)).toBe('Veces tocada');
   });
 });
+
+const folderList = () => {
+  const list = root.querySelector<HTMLElement>('section[aria-label="Biblioteca"] [aria-label="Carpetas"]');
+  if (!list) throw new Error('No hay ninguna lista de carpetas');
+  return list;
+};
+
+const folderButtons = () => [...folderList().querySelectorAll('button')].filter(isVisible);
+
+function folderButton(name: string): HTMLButtonElement {
+  const found = folderButtons().find((candidate) => textOf(candidate) === name);
+  if (!found) throw new Error(`No existe la carpeta "${name}" en la lista`);
+  return found;
+}
+
+const showFolder = (name: string) => folderButton(name).click();
+
+const folderNames = () => folderButtons().map(textOf);
+
+const shownFolder = () => folderButtons().filter((found) => found.getAttribute('aria-pressed') === 'true').map(textOf);
+
+function type(name: string, value: string): void {
+  visible<HTMLInputElement>('input[type="text"]', name).value = value;
+}
+
+function createFolder(name: string): void {
+  type('Nueva carpeta', name);
+  click('Crear carpeta');
+}
+
+function renameShownFolder(name: string): void {
+  type('Nombre de la carpeta', name);
+  click('Renombrar carpeta');
+}
+
+function mark(...names: string[]): void {
+  for (const name of names) visible<HTMLInputElement>('input[type="checkbox"]', `Marcar ${name}`).click();
+}
+
+function moveMarkedTo(folder: string): void {
+  const selector = visible<HTMLSelectElement>('select', 'Mover a');
+  const option = [...selector.options].find((candidate) => textOf(candidate) === folder);
+  if (!option) throw new Error(`No se puede mover a "${folder}"`);
+  selector.value = option.value;
+  selector.dispatchEvent(new Event('change', { bubbles: true }));
+  findButton('Mover')?.click();
+}
+
+const folderCommands = (app: FakeLibraryApp) =>
+  app.commands().filter(({ type }) => ['createFolder', 'renameFolder', 'deleteFolder', 'moveSongs'].includes(type));
+
+const shownSongs = () => songRows().map((row) => row.match(/Uno|Dos|Tres/)?.[0]);
+
+describe('Carpetas', () => {
+  const ROCK = { id: 'rock', name: 'Rock' };
+  const LIVE = { id: 'directo', name: 'En vivo' };
+  const ONE = { ...SONG, id: 'uno', title: 'Uno' };
+  const TWO = { ...SONG, id: 'dos', title: 'Dos' };
+  const THREE = { ...SONG, id: 'tres', title: 'Tres', folderId: 'rock' };
+
+  function startWithFolders(...songs: LibrarySong[]): FakeLibraryApp {
+    const app = startDesktopApp();
+    app.send({ type: 'library', folders: [ROCK, LIVE], songs });
+    return app;
+  }
+
+  it('la lista lateral tiene «Todas», «Sin carpeta» y cada carpeta, con «Todas» a la vista al principio', () => {
+    startWithFolders(ONE, TWO, THREE);
+
+    expect(folderNames().slice(0, 2)).toEqual(['Todas', 'Sin carpeta']);
+    expect(folderNames().slice(2).sort()).toEqual(['En vivo', 'Rock']);
+    expect(shownFolder()).toEqual(['Todas']);
+    expect(shownSongs()).toEqual(['Dos', 'Tres', 'Uno']);
+  });
+
+  it('al elegir una carpeta se ven solo sus canciones, y una sin ninguna no muestra la explicación', () => {
+    startWithFolders(ONE, TWO, THREE);
+
+    for (const [folder, songs] of [
+      ['Sin carpeta', ['Dos', 'Uno']],
+      ['Rock', ['Tres']],
+      ['En vivo', []],
+      ['Todas', ['Dos', 'Tres', 'Uno']],
+    ] as const) {
+      showFolder(folder);
+      expect(shownFolder()).toEqual([folder]);
+      expect(shownSongs()).toEqual(songs);
+      expect(emptyExplanations()).toHaveLength(0);
+    }
+  });
+
+  it('con texto en la búsqueda se mira en todas las carpetas, y al borrarlo vuelve la elegida', () => {
+    startWithFolders(ONE, TWO, THREE);
+    showFolder('Sin carpeta');
+
+    search('tres');
+    expect(shownSongs()).toEqual(['Tres']);
+
+    search('');
+    expect(shownSongs()).toEqual(['Dos', 'Uno']);
+  });
+
+  it('crear una carpeta manda su nombre sin espacios sobrantes, y aparece cuando la app contesta', () => {
+    const app = startWithFolders(ONE);
+
+    createFolder('  Ensayo  ');
+
+    expect(folderCommands(app)).toEqual([{ type: 'createFolder', name: 'Ensayo' }]);
+    expect(visible<HTMLInputElement>('input[type="text"]', 'Nueva carpeta').value).toBe('');
+    app.send({ type: 'library', folders: [ROCK, LIVE, { id: 'ensayo', name: 'Ensayo' }], songs: [ONE] });
+    expect(folderNames()).toContain('Ensayo');
+  });
+
+  it('renombrar y borrar solo se ofrecen con una carpeta a la vista, no con «Todas» ni «Sin carpeta»', () => {
+    startWithFolders(ONE);
+
+    for (const folder of ['Todas', 'Sin carpeta']) {
+      showFolder(folder);
+      expect(findButton('Renombrar carpeta')).toBeUndefined();
+      expect(findButton('Borrar carpeta')).toBeUndefined();
+    }
+
+    showFolder('Rock');
+    expect(visible<HTMLInputElement>('input[type="text"]', 'Nombre de la carpeta').value).toBe('Rock');
+    expect(findButton('Renombrar carpeta')).toBeDefined();
+    expect(findButton('Borrar carpeta')).toBeDefined();
+  });
+
+  it('Renombrar y borrar: «Rock» pasa a «Directo», se borra sin preguntar y sus canciones quedan en «Sin carpeta»', () => {
+    const app = startWithFolders(ONE, THREE);
+    showFolder('Rock');
+
+    renameShownFolder(' Directo ');
+    expect(folderCommands(app)).toEqual([{ type: 'renameFolder', id: 'rock', name: 'Directo' }]);
+    app.send({ type: 'library', folders: [{ id: 'rock', name: 'Directo' }, LIVE], songs: [ONE, THREE] });
+    expect(shownFolder()).toEqual(['Directo']);
+    expect(shownSongs()).toEqual(['Tres']);
+
+    click('Borrar carpeta');
+    expect(folderCommands(app).at(-1)).toEqual({ type: 'deleteFolder', id: 'rock' });
+    app.send({ type: 'library', folders: [LIVE], songs: [ONE, { ...THREE, folderId: null }] });
+
+    expect(folderNames()).toEqual(['Todas', 'Sin carpeta', 'En vivo']);
+    expect(shownFolder()).toEqual(['Todas']);
+    showFolder('Sin carpeta');
+    expect(shownSongs()).toEqual(['Tres', 'Uno']);
+  });
+
+  it('se puede cambiar solo las mayúsculas del nombre de una carpeta', () => {
+    const app = startWithFolders(ONE);
+    showFolder('Rock');
+
+    renameShownFolder('ROCK');
+
+    expect(folderCommands(app)).toEqual([{ type: 'renameFolder', id: 'rock', name: 'ROCK' }]);
+  });
+
+  const INVALID = ['', '   ', 'Rock', ' rock ', 'RÓCK', 'Sin carpeta', 'sin CARPETA', 'Todas', 'tódas'];
+
+  it.each(INVALID)('crear «%s» no vale: se dice y no se manda nada', (name) => {
+    const app = startWithFolders(ONE);
+
+    createFolder(name);
+
+    expect(libraryNotice()).toMatch(/nombre/i);
+    expect(folderCommands(app)).toEqual([]);
+    expect(folderNames()).toHaveLength(4);
+  });
+
+  it.each(['', '  ', 'en vivo', 'En Vívo', 'Sin carpeta', 'Todas'])(
+    'renombrar «Rock» a «%s» no vale: se dice y no se manda nada',
+    (name) => {
+      const app = startWithFolders(ONE);
+      showFolder('Rock');
+
+      renameShownFolder(name);
+
+      expect(libraryNotice()).toMatch(/nombre/i);
+      expect(folderCommands(app)).toEqual([]);
+      expect(folderNames()).toContain('Rock');
+    },
+  );
+
+  it('el aviso del nombre se quita al crear después una que sí vale', () => {
+    startWithFolders(ONE);
+    createFolder('Rock');
+
+    createFolder('Ensayo');
+
+    expect(libraryNotice()).toBe('');
+  });
+
+  it('Mover varias: se marcan dos y se mueven a «Rock»; «Rock» tiene esas dos y «Sin carpeta», la otra', () => {
+    const songs = [ONE, TWO, { ...THREE, folderId: null }];
+    const app = startWithFolders(...songs);
+    mark('Uno', 'Dos');
+
+    moveMarkedTo('Rock');
+
+    const [command, ...others] = folderCommands(app);
+    expect(others).toEqual([]);
+    if (command?.type !== 'moveSongs') throw new Error('No se ha mandado mover');
+    expect(command.folderId).toBe('rock');
+    expect([...command.ids].sort()).toEqual(['dos', 'uno']);
+    app.send({
+      type: 'library',
+      folders: [ROCK, LIVE],
+      songs: [{ ...ONE, folderId: 'rock' }, { ...TWO, folderId: 'rock' }, songs[2]!],
+    });
+    showFolder('Rock');
+    expect(shownSongs()).toEqual(['Dos', 'Uno']);
+    showFolder('Sin carpeta');
+    expect(shownSongs()).toEqual(['Tres']);
+  });
+
+  it('a «Sin carpeta» se mueve sin carpeta', () => {
+    const app = startWithFolders(THREE);
+    mark('Tres');
+
+    moveMarkedTo('Sin carpeta');
+
+    expect(folderCommands(app)).toEqual([{ type: 'moveSongs', ids: ['tres'], folderId: null }]);
+  });
+
+  it('sin ninguna marcada, no se manda nada', () => {
+    const app = startWithFolders(ONE);
+
+    findButton('Mover')?.click();
+
+    expect(folderCommands(app)).toEqual([]);
+  });
+
+  it('las movidas quedan sin marcar, y no se vuelven a mover', () => {
+    const app = startWithFolders(ONE, TWO);
+    mark('Uno');
+    moveMarkedTo('Rock');
+    app.send({ type: 'library', folders: [ROCK, LIVE], songs: [{ ...ONE, folderId: 'rock' }, TWO] });
+
+    expect(visible<HTMLInputElement>('input[type="checkbox"]', 'Marcar Uno').checked).toBe(false);
+    findButton('Mover')?.click();
+    expect(folderCommands(app)).toHaveLength(1);
+  });
+
+  it('las marcas siguen al ordenar, y solo se mueven las que están a la vista', () => {
+    const app = startWithFolders(ONE, TWO, THREE);
+    mark('Uno', 'Tres');
+    chooseOrder('Artista');
+    expect(visible<HTMLInputElement>('input[type="checkbox"]', 'Marcar Uno').checked).toBe(true);
+
+    showFolder('Sin carpeta');
+    moveMarkedTo('En vivo');
+
+    expect(folderCommands(app)).toEqual([{ type: 'moveSongs', ids: ['uno'], folderId: 'directo' }]);
+  });
+});

@@ -1,11 +1,11 @@
 import { fromBase64, toBase64 } from './base64';
-import { createButton, createElementWithText } from './elements';
+import { createElementWithText } from './elements';
 import type { Score } from './score-reader';
-import type { LibraryBridge, LibraryCommand, LibraryInstrument, LibrarySong } from './library-bridge';
+import type { LibraryBridge, LibraryCommand, LibrarySong } from './library-bridge';
+import { createFolderPanel } from './library-folders';
 import { searchSongs, songName, type SongOrder, sortSongs } from './library-list';
-import { readScore, readScoreFile, unreadableText, UNKNOWN_ARTIST } from './preparation';
-
-const INSTRUMENT_NAMES: Record<LibraryInstrument, string> = { guitar: 'Guitarra', bass: 'Bajo', drums: 'Batería' };
+import { createRemovalDialog, createSongRow } from './library-song';
+import { readScore, readScoreFile, unreadableText } from './preparation';
 
 /** En el orden en que se ofrecen. El primero es el que viene elegido. */
 const ORDER_NAMES: Record<SongOrder, string> = {
@@ -14,8 +14,6 @@ const ORDER_NAMES: Record<SongOrder, string> = {
   timesPlayed: 'Veces tocada',
   lastPlayed: 'Última vez',
 };
-
-const shortDate = new Intl.DateTimeFormat('es', { dateStyle: 'short' });
 
 /** La pantalla con las canciones guardadas en la app de escritorio. `open` recibe la canción elegida y su partitura. */
 export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: LibrarySong) => void): HTMLElement {
@@ -91,25 +89,68 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
   /** Todas las de la biblioteca, se vean o no. */
   let songs: LibrarySong[] = [];
 
+  /** Los `id` de las canciones marcadas para moverlas. */
+  const marked = new Set<string>();
+
+  /** Con texto en la búsqueda se mira en todas las carpetas. */
+  function shownSongs(): LibrarySong[] {
+    const text = searchBox.value;
+    const inView = text ? songs : songs.filter((song) => folders.contains(song));
+    return sortSongs(searchSongs(inView, text), orderSelector.value as SongOrder);
+  }
+
   function showSongs(): void {
     songList.replaceChildren(
-      ...sortSongs(searchSongs(songs, searchBox.value), orderSelector.value as SongOrder).map((song) =>
-        createSongRow(song, () => request(song), () => removal.ask(song)),
+      ...shownSongs().map((song) =>
+        createSongRow(song, {
+          marked: marked.has(song.id),
+          onMark: (on) => void (on ? marked.add(song.id) : marked.delete(song.id)),
+          onChoose: () => request(song),
+          onRemove: () => removal.ask(song),
+        }),
       ),
     );
   }
+
+  const folders = createFolderPanel({
+    send: (command) => bridge.send(command),
+    onName(valid) {
+      notice.replaceChildren();
+      if (!valid) report('Ese nombre no vale: no puede estar vacío, repetido ni ser «Todas» o «Sin carpeta».');
+    },
+    onShow: showSongs,
+    onMove(folderId) {
+      // Solo las que están a la vista: las demás no se ven marcadas.
+      const ids = shownSongs().map(({ id }) => id).filter((id) => marked.has(id));
+      if (ids.length === 0) return;
+      bridge.send({ type: 'moveSongs', ids, folderId });
+      for (const id of ids) marked.delete(id);
+      showSongs();
+    },
+  });
 
   const removal = createRemovalDialog((id) => bridge.send({ type: 'removeSong', id }));
 
   const element = document.createElement('section');
   element.className = 'library';
   element.setAttribute('aria-label', 'Biblioteca');
-  element.append(label, searchLabel, orderLabel, notice, emptyExplanation, songList, removal.element);
+  element.append(
+    label,
+    searchLabel,
+    orderLabel,
+    notice,
+    folders.element,
+    folders.mover,
+    emptyExplanation,
+    songList,
+    removal.element,
+  );
 
   bridge.onEvent((event) => {
     if (event.type === 'library') {
       emptyExplanation.hidden = event.songs.length > 0;
       songs = event.songs;
+      folders.update(event.folders);
       showSongs();
     } else if (event.type === 'addResult') {
       if (event.result === 'duplicate') report(`"${event.fileName}" ya está en la biblioteca.`);
@@ -141,66 +182,4 @@ async function addCommand(file: File): Promise<LibraryCommand | null> {
     artist: score.artist.trim(),
     instruments: [...new Set(instruments)],
   };
-}
-
-/** La confirmación antes de quitar una canción. Escape la cierra, como «Cancelar». */
-function createRemovalDialog(onConfirm: (id: string) => void): {
-  element: HTMLDialogElement;
-  ask(song: LibrarySong): void;
-} {
-  let songId = '';
-  const question = document.createElement('h2');
-  question.id = 'removal-question';
-  const element = document.createElement('dialog');
-  element.setAttribute('aria-labelledby', question.id);
-
-  const cancelButton = createButton('Cancelar');
-  cancelButton.addEventListener('click', () => element.close());
-  const removeButton = createButton('Quitar');
-  removeButton.addEventListener('click', () => {
-    element.close();
-    onConfirm(songId);
-  });
-  element.append(
-    question,
-    createElementWithText('p', 'Se borran su copia y sus datos. El archivo original no se toca.'),
-    cancelButton,
-    removeButton,
-  );
-
-  return {
-    element,
-    ask(song) {
-      songId = song.id;
-      question.textContent = `¿Quitar "${songName(song)}"?`;
-      element.showModal();
-    },
-  };
-}
-
-function createSongRow(song: LibrarySong, onChoose: () => void, onRemove: () => void): HTMLLIElement {
-  const { artist, instruments, timesPlayed, secondsPlayed, lastPlayedAt } = song;
-  const choose = createButton(songName(song));
-  choose.addEventListener('click', onChoose);
-  const remove = createButton('Quitar');
-  remove.setAttribute('aria-label', `Quitar ${songName(song)}`);
-  remove.addEventListener('click', onRemove);
-  const row = document.createElement('li');
-  row.append(
-    choose,
-    createElementWithText('span', artist || UNKNOWN_ARTIST),
-    createElementWithText('span', instruments.map((instrument) => INSTRUMENT_NAMES[instrument]).join(', ')),
-    createElementWithText('span', timesPlayed === 1 ? '1 vez' : `${timesPlayed} veces`),
-    createElementWithText('span', durationText(secondsPlayed)),
-    createElementWithText('span', lastPlayedAt === null ? 'Nunca' : shortDate.format(lastPlayedAt)),
-    remove,
-  );
-  return row;
-}
-
-/** Como «45 s», «3 min» o «1 h 5 min», sin redondear hacia arriba. */
-function durationText(seconds: number): string {
-  if (seconds < 60) return `${Math.floor(seconds)} s`;
-  const minutes = Math.floor(seconds / 60);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
