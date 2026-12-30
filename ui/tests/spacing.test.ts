@@ -10,7 +10,7 @@ const SEPARATIONS = [
 ];
 
 /** Una nota de guitarra en la cuerda más grave, en el traste 5. Tiempos en segundos. */
-const note = (start: number, duration = 0.25) => ({ start, duration, string: 1, fret: 5, dead: false });
+const note = (start: number, duration = 0.25) => ({ start, duration, string: 1, fret: 5, dead: false, key: 45, unpicked: false });
 const snare = (start: number) => ({ start, piece: 'snare' as const, hiHatStroke: null });
 
 const notesAt = (starts: number[], seconds: number, separation: number) =>

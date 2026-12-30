@@ -15,8 +15,11 @@ const notes = (...rows: Row[]) =>
     dead: false,
   }));
 
+/** Sin la altura ni si se pica, que se comprueban en `score-reader.test.ts`. */
 const notesOf = (name: string) =>
-  parseScore(readTestScore('ties.gp')).tracks.find((track) => track.name === name)!.notes;
+  parseScore(readTestScore('ties.gp'))
+    .tracks.find((track) => track.name === name)!
+    .notes.map(({ key: _key, unpicked: _unpicked, ...note }) => note);
 
 describe('Nota ligada: alarga la anterior y no aparece como nota nueva', () => {
   it('dentro del compás; la siguiente en el mismo traste, sin ligar, sí es nueva', () => {

@@ -3,7 +3,7 @@ import type { NoteEvent } from '../src/timeline';
 import { createMinimap, summarizeBars } from '../src/minimap';
 
 const events = (...starts: number[]): NoteEvent[] =>
-  starts.map((start) => ({ start, duration: 0.1, string: 1, fret: 1, dead: false }));
+  starts.map((start) => ({ start, duration: 0.1, string: 1, fret: 1, dead: false, key: 41, unpicked: false }));
 
 describe('Resumen de los compases', () => {
   it('la altura es la cantidad de ataques por segundo, comparada con la del compás más cargado', () => {

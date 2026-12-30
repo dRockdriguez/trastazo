@@ -224,6 +224,48 @@ public:
             }
         }
 
+        beginTest (utf8 ("Se lee setCheckedNotes, con notas, acordes y vacío, como en checked-notes.json"));
+        {
+            const auto examples = readExample ("checked-notes.json");
+            expectEquals (examples.size(), 2);
+            const auto first = parseCommand (examples[0]);
+            const auto* checked = first.has_value() ? std::get_if<SetCheckedNotes> (&*first) : nullptr;
+            expect (checked != nullptr);
+            if (checked != nullptr)
+            {
+                expectEquals (checked->target, 3);
+                expect (checked->strings == std::vector<int> { 40, 45, 50, 55, 59, 64 });
+                expectEquals (static_cast<int> (checked->notes.size()), 2);
+                if (checked->notes.size() == 2)
+                {
+                    expect (same (checked->notes[0].start, 0.0) && checked->notes[0].keys == std::vector<int> { 40 });
+                    expect (same (checked->notes[1].start, 2.25) && checked->notes[1].keys == std::vector<int> { 47, 52, 56 });
+                }
+            }
+            const auto second = parseCommand (examples[1]);
+            const auto* none = second.has_value() ? std::get_if<SetCheckedNotes> (&*second) : nullptr;
+            expect (none != nullptr && none->target == 4 && none->strings.empty() && none->notes.empty());
+        }
+
+        beginTest (utf8 ("setCheckedNotes mal formado se ignora"));
+        for (const auto* text : { R"({"type":"setCheckedNotes","strings":[],"notes":[]})",
+                                  R"({"type":"setCheckedNotes","target":-1,"strings":[],"notes":[]})",
+                                  R"({"type":"setCheckedNotes","target":1,"notes":[]})",
+                                  R"({"type":"setCheckedNotes","target":1,"strings":[200],"notes":[]})",
+                                  R"({"type":"setCheckedNotes","target":1,"strings":[]})",
+                                  R"({"type":"setCheckedNotes","target":1,"strings":[],"notes":[[1]]})",
+                                  R"({"type":"setCheckedNotes","target":1,"strings":[],"notes":[[-1,[40]]]})",
+                                  R"({"type":"setCheckedNotes","target":1,"strings":[],"notes":[[1,40]]})",
+                                  R"({"type":"setCheckedNotes","target":1,"strings":[],"notes":[[1,["40"]]]})" })
+            expect (! parseCommand (juce::JSON::parse (text)).has_value(), text);
+
+        beginTest (utf8 ("noteMarks sale como en note-marks.json"));
+        {
+            const auto expected = readExample ("note-marks.json");
+            expect (expected.isObject(), "No se ha podido leer note-marks.json");
+            expect (sameJson (toVar (NoteMarks { 3, { { 0, true }, { 1, false } } }), expected));
+        }
+
         beginTest (utf8 ("Se leen todas las órdenes de sound-commands.json"));
         {
             const auto commands = readExample ("sound-commands.json");

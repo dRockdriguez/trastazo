@@ -53,6 +53,10 @@ export interface Note {
   fret: number;
   /** Las que Guitar Pro escribe con una X. */
   dead: boolean;
+  /** Número MIDI de lo que suena, con la afinación y la cejilla de la pista. */
+  key: number;
+  /** No se vuelve a picar: hammer-on, pull-off, ligado con la mano izquierda o destino de un slide ligado. */
+  unpicked: boolean;
 }
 
 export interface DrumHit {

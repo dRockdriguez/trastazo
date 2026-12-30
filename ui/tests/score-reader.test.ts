@@ -138,3 +138,35 @@ describe('Instrumentos parecidos', () => {
     expect(congas).toMatchObject({ name: 'Congas', kind: 'drums', instrument: 'Batería', strings: [] });
   });
 });
+
+describe('Qué se comprueba de cada nota: su altura y si se pica', () => {
+  const notesOf = (name: string) =>
+    parseScore(readTestScore('techniques.gp')).tracks.find((track) => track.name === name)!.notes;
+  const picking = () => notesOf('Técnicas').map(({ string, fret, unpicked }) => [string, fret, unpicked]);
+
+  it('Notas muertas, ligados y slides: no se pican los destinos del hammer-on, del pull-off y del slide ligado, ni el ligado de mano izquierda', () => {
+    expect(picking().slice(0, 8)).toEqual([
+      [1, 0, false], // muerta: se pica, pero no lleva marca por muerta
+      [2, 5, false], // origen del hammer-on
+      [2, 7, true],
+      [3, 7, false], // origen del pull-off
+      [3, 5, true],
+      [4, 3, true], // mano izquierda
+      [4, 5, false], // origen del slide ligado
+      [4, 7, true],
+    ]);
+  });
+
+  it('Slide que se vuelve a picar: la nota de destino se pica', () => {
+    expect(picking().slice(8, 10)).toEqual([
+      [5, 5, false],
+      [5, 7, false],
+    ]);
+  });
+
+  it('Afinación de la pista: la altura sale de la afinación y de la cejilla', () => {
+    expect(notesOf('Drop D con cejilla').map(({ key }) => key)).toEqual([40, 69]);
+    // La 2.ª cuerda, traste 5, es un Re3.
+    expect(notesOf('Técnicas')[1]!.key).toBe(50);
+  });
+});

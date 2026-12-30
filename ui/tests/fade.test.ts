@@ -9,7 +9,7 @@ const SIXTEENTH = 60 / 160 / 4;
 const starts = Array.from({ length: 100 }, (_, index) => index * SIXTEENTH);
 
 const guitar = createScene(
-  starts.map((start) => ({ start, duration: SIXTEENTH, string: 1, fret: 5, dead: false })),
+  starts.map((start) => ({ start, duration: SIXTEENTH, string: 1, fret: 5, dead: false, key: 45, unpicked: false })),
   6,
 );
 const drums = createDrumScene(starts.map((start) => ({ start, piece: 'snare' as const, hiHatStroke: null })));

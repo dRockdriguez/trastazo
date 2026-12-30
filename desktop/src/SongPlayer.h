@@ -1,5 +1,6 @@
 #pragma once
 
+#include "NoteFeed.h"
 #include "SongSynth.h"
 #include "Transport.h"
 
@@ -38,8 +39,9 @@ public:
     void setTrackVolume (int track, float volume);
     void setTrackEnabled (int track, bool on);
 
-    /** Suma la canción a los dos canales. `blockTime` es la hora de la primera muestra. */
-    void addTo (juce::AudioBuffer<float>& stereo, int numSamples, double blockTime);
+    /** Suma la canción a los dos canales. `blockTime` es la hora de la primera muestra. A `feed`,
+        si lo hay, le dice qué trozos de canción caen en el bloque. */
+    void addTo (juce::AudioBuffer<float>& stereo, int numSamples, double blockTime, NoteFeed* feed = nullptr);
 
 private:
     struct Track;
@@ -74,6 +76,8 @@ private:
 
     // Del hilo de audio.
     juce::AudioBuffer<float>* output = nullptr; // solo durante un bloque
+    NoteFeed* noteFeed = nullptr;               // también
+    double outputTime = 0.0;                    // hora de la primera muestra del bloque
     bool startsRun = true; // hay que buscar las primeras notas y clics desde el punto nuevo
     std::optional<std::int64_t> samplesToSilence; // tras el final de la canción
 };

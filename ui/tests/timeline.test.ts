@@ -13,6 +13,8 @@ const note = (bar: number, position: number, duration = 1): Note => ({
   string: 1,
   fret: bar,
   dead: false,
+  key: 40 + bar,
+  unpicked: false,
 });
 
 const tempo = (bar: number, position: number, beatsPerMinute: number): Tempo => ({
@@ -75,12 +77,12 @@ describe('Cada nota llega en su momento', () => {
 
   it('cada evento lleva la cuerda, el traste y si es muerta, y es de la pista pedida', () => {
     const twoTracks = score(1, { notes: [note(1, 0)] });
-    twoTracks.tracks.push(track([{ bar: 1, position: 2, duration: 1, string: 4, fret: 12, dead: true }]));
+    twoTracks.tracks.push(track([{ bar: 1, position: 2, duration: 1, string: 4, fret: 12, dead: true, key: 62, unpicked: false }]));
 
     const events = createTimeline(twoTracks).events(1);
 
     expect(events).toEqual([
-      { start: expect.closeTo(1, DECIMALS), duration: expect.closeTo(0.5, DECIMALS), string: 4, fret: 12, dead: true },
+      { start: expect.closeTo(1, DECIMALS), duration: expect.closeTo(0.5, DECIMALS), string: 4, fret: 12, dead: true, key: 62, unpicked: false },
     ]);
   });
 });
@@ -408,5 +410,19 @@ describe('Ver los golpes de la pista de batería', () => {
     expect(line.drumEvents(1).map(({ start }) => start)).toEqual(seconds(0, 0.0625));
     expect(line.events(0).map(({ start }) => start)).toEqual(seconds(0.0625));
     expect(line.duration).toBeCloseTo(2.0625, DECIMALS);
+  });
+});
+
+describe('Qué se comprueba de cada nota en cada pasada', () => {
+  it('cada vez que suena lleva su altura y si se pica', () => {
+    const slurred = { ...note(1, 1), key: 52, unpicked: true };
+    const events = createTimeline(score(1, { notes: [note(1, 0), slurred], playOrder: [1, 1] })).events(0);
+
+    expect(events.map(({ key, unpicked }) => [key, unpicked])).toEqual([
+      [41, false],
+      [52, true],
+      [41, false],
+      [52, true],
+    ]);
   });
 });

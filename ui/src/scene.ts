@@ -1,3 +1,4 @@
+import type { ShownMark } from './marks';
 import type { NoteEvent } from './timeline';
 
 /** Las notas que duran más de 0,3 segundos llevan estela. El margen absorbe los errores de redondeo. */
@@ -24,6 +25,39 @@ export interface VisibleNote {
   group: number | null;
   /** Es lo próximo que hay que tocar, sola o con el resto de su acorde. */
   next: boolean;
+}
+
+/** La marca de una nota o de un acorde, que se dibuja sobre la línea. */
+export interface VisibleMark {
+  hit: boolean;
+  /** Puesto de la cuerda contando desde abajo. En un acorde, la de más arriba. */
+  level: number;
+  /** El traste, o el centro de los que se pisan en un acorde. null si todas las cuerdas van al aire. */
+  fret: number | null;
+  chord: boolean;
+}
+
+export function visibleMarks(marks: ShownMark[], stringCount: number, lowOnTop: boolean): VisibleMark[] {
+  return marks.map(({ hit, notes }) => {
+    const frets = notes.map(({ fret }) => fret).filter((fret) => fret > 0);
+    return {
+      hit,
+      level: Math.max(...notes.map(({ string }) => stringLevel(string, stringCount, lowOnTop))),
+      fret: frets.length === 0 ? null : (Math.min(...frets) + Math.max(...frets)) / 2,
+      chord: notes.length > 1,
+    };
+  });
+}
+
+/**
+ * Las marcas que se ven. Van de la nota más antigua a la más reciente, y la que queda pisada por una
+ * posterior no se dibuja: un ✓ encima de un ✗ no se entiende.
+ */
+export function uncovered<T extends { x: number; y: number }>(marks: T[], size: number): T[] {
+  return marks.filter(
+    (mark, index) =>
+      !marks.slice(index + 1).some((later) => Math.abs(later.x - mark.x) < size && Math.abs(later.y - mark.y) < size),
+  );
 }
 
 export interface HighwayScene {
