@@ -98,9 +98,10 @@ describe('Mantener espacio pulsado', () => {
   it('cuenta como una sola pulsación', () => {
     disableCountIn();
     key('keydown');
-    const repeated = [key('keydown', { repeat: true }), key('keydown', { repeat: true })];
-    expect(repeated.map(({ defaultPrevented }) => defaultPrevented)).toEqual([true, true]);
-    expect(state().isPlaying).toBe(true);
+    for (let repetition = 0; repetition < 3; repetition++) {
+      expect(key('keydown', { repeat: true }).defaultPrevented).toBe(true);
+      expect(state().isPlaying).toBe(true);
+    }
     expect(key('keyup').defaultPrevented).toBe(true);
     expect(state().isPlaying).toBe(true);
   });
