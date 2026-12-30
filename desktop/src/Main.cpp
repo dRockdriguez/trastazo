@@ -2,6 +2,7 @@
 #include "Bridge.h"
 #include "JuceAudioDevices.h"
 #include "JucePluginHost.h"
+#include "NoteChecker.h"
 #include "Platform.h"
 #include "SoundBank.h"
 #include "SoundData.h"
@@ -112,7 +113,8 @@ struct Trastazo
     Trastazo() { controller.start(); }
 
     SoundBank sounds { SoundData::default_sf3, SoundData::default_sf3Size };
-    AudioEngine engine { AudioEngine::systemClock, [this] { return std::make_unique<BankSynth> (sounds); } };
+    NoteChecker notes; // antes que el motor, que le escribe desde el hilo de audio
+    AudioEngine engine { AudioEngine::systemClock, [this] { return std::make_unique<BankSynth> (sounds); }, &notes };
     JuceAudioDevices devices { engine, platform::createDeviceFamilies() };
     JucePluginHost plugins;
     SystemPermission permission;

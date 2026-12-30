@@ -28,7 +28,7 @@ El audio está en C++ y mandarlo a la página costaría retardo. La página mand
 `SongPlayer` publica a un observador lo que ya recibe de `Transport`: cada trozo `(muestra, desde, hasta, velocidad)`. La hora real de una nota con `from ≤ start < to` es `hora del trozo + (start - from) / velocidad`. Así el margen de 100 ms se compara en tiempo real a cualquier velocidad, y bucles, cuentas y saltos salen solos. Los trozos atrasados (`count` 0) no esperan notas. Alternativa descartada: un segundo `Transport` para el juez.
 
 ### 4. Hora de la entrada
-La muestra `i` de la entrada vale `blockTime + i / fs - (latencia de salida + latencia de entrada)`, con lo que declara el aparato. La tarea 4.1 confirma en el código de JUCE 9.0.7 si esas cifras ya incluyen el bloque y ajusta la fórmula. No hay calibración (fuera de alcance).
+La muestra `i` de la entrada vale `blockTime + i / fs - (latencia de salida + latencia de entrada)`, con lo que declara el aparato. Confirmado en JUCE 9.0.7 (CoreAudio): las dos cifras ya incluyen el bloque, así que la fórmula no cambia. No hay calibración (fuera de alcance).
 
 ### 5. Ataques y notas
 - El juez guarda el último segundo de audio y de ataques. Un ataque se analiza cuando está toda su ventana (120 ms guitarra, 150 bajo, 160 acordes), y puede ser anterior a que se publique el trozo de su nota.
@@ -58,6 +58,14 @@ La página manda las cuerdas al aire. Bajo si la más aguda es ≤ 50 (MIDI); si
 **Criterio 3 (rapidez).** Tests del juez con audio y reloj simulados: el ✓ se emite antes de `ataque + ventana + 20 ms` y el ✗ antes de `momento + 0,27 s`. El presupuesto del ✓ de un acorde es el peor: 160 ms de ventana + entrada (~5 ms) + análisis (≤ 10 ms) + mensaje y fotograma (~20 ms) = 195 ms. El total real lo confirma David (9.1).
 
 **Criterio 4 (grabaciones).** Las ocho tomas están en este Mac, en `~/Desktop/grabaciones/` (MP3, 44,1 kHz): `g1-notas`, `g2-rapida`, `g3-acordes`, `g4-tecnicas`, `g5-ruido`, `b1-notas`, `b2-rapida`, `b3-ruido`. No se suben. Un ejecutable `TrastazoEvaluate <carpeta>`, fuera de la app y de CI, repite `evaluar.py` pasando el audio por `NoteJudge` en bloques de 64: alineación por la mediana del desfase, margen de 100 ms, notas y acordes equivocados a propósito y ruidos. Las tomas se describen en `desktop/evaluation/takes.json`, generado una vez desde `tomas.py` (datos, sin audio). Los MP3 se convierten a WAV con `afconvert` en un directorio temporal. CI solo usa señales sintéticas generadas en los tests.
+
+### 11. Cómo ha quedado al implementarlo
+- `NoteFeed.h` es la interfaz por la que `AudioEngine` entrega la entrada y los trozos de `SongPlayer`. `Main.cpp` crea el `NoteChecker` y se lo pasa al motor; con la guitarra apagada no recibe nada.
+- Los acordes y las notas se puntúan con `NoteDetector::share`, la misma en el juez y en la alineación de la medida.
+- Con más de 96 kHz la entrada se diezma a la mitad más de una vez, hasta los 48 kHz.
+- Una nota cuyo margen empieza antes de que se oiga la entrada, o con un hueco en ella, queda sin marca.
+- En la medida, los ruidos se comprueban con el detector en cada ataque, como `evaluar.py`; lo demás pasa por `NoteJudge`. La regla del roce no cambia ninguna cifra.
+- Un análisis en Release (Apple Silicon): mediana 0,25 ms, el 95 % menos de 0,28 ms y máximo 6,2 ms, la primera vez, al construir las plantillas.
 
 ## Risks / Trade-offs
 

@@ -92,8 +92,8 @@ struct AudioEngine::Plugin
     juce::MidiBuffer midi;
 };
 
-AudioEngine::AudioEngine (std::function<double()> clockToUse, SongPlayer::SynthFactory createSynth)
-    : clock (std::move (clockToUse)), audioClock (clock), songPlayer (std::move (createSynth))
+AudioEngine::AudioEngine (std::function<double()> clockToUse, SongPlayer::SynthFactory createSynth, NoteFeed* noteFeedToUse)
+    : clock (std::move (clockToUse)), noteFeed (noteFeedToUse), audioClock (clock), songPlayer (std::move (createSynth))
 {
 }
 
@@ -113,6 +113,7 @@ void AudioEngine::prepare (double newSampleRate, int newMaximumBlock)
     if (plugin != nullptr)
         plugin->prepare (newSampleRate, newMaximumBlock);
 
+    inputRate = newSampleRate;
     songPlayer.prepare (newSampleRate, newMaximumBlock);
     juce::AudioBuffer<float> newMix (2, newMaximumBlock);
     {
@@ -161,6 +162,8 @@ void AudioEngine::audioDeviceAboutToStart (juce::AudioIODevice* device)
     const auto block = device->getCurrentBufferSizeSamples();
     prepare (rate, block);
     audioClock.open (rate, block, device->getOutputLatencyInSamples());
+    // Las dos cifras del aparato ya incluyen su bloque.
+    inputDelay = (device->getOutputLatencyInSamples() + device->getInputLatencyInSamples()) / rate;
 }
 
 void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, int numInputs,
@@ -181,12 +184,17 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
     else
         inputPeak = 0.0f;
 
+    // La entrada limpia, antes del plugin, los volúmenes y la mezcla: nada de eso cambia el resultado.
+    auto* const feed = listening ? noteFeed : nullptr;
+    if (feed != nullptr && guitar != nullptr && inputRate > 0.0)
+        feed->input (blockTime - inputDelay, inputRate, guitar, numSamples);
+
     const juce::SpinLock::ScopedTryLockType scoped (mixLock);
     if (! scoped.isLocked() || numSamples > mix.getNumSamples())
         return;
 
     mix.clear (0, numSamples);
-    songPlayer.addTo (mix, numSamples, blockTime);
+    songPlayer.addTo (mix, numSamples, blockTime, feed);
     if (guitar != nullptr)
         addInstrument (guitar, numSamples);
     writeOutput (outputs, numOutputs, numSamples);

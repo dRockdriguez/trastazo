@@ -44,6 +44,9 @@ set(core_sources
     src/JuceAudioDevices.cpp
     src/JucePluginHost.cpp
     src/Measurements.cpp
+    src/NoteChecker.cpp
+    src/NoteDetector.cpp
+    src/NoteJudge.cpp
     src/PageServer.cpp
     src/PluginSession.cpp
     src/SettingsStore.cpp
@@ -126,6 +129,7 @@ target_link_libraries(Trastazo PRIVATE
     Page
     Sound
     juce::juce_audio_utils
+    juce::juce_dsp
     juce::juce_gui_extra
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
@@ -158,8 +162,10 @@ add_test_plugin(TrastazoTestSynth tests/plugin/TestSynthPlugin.cpp Synt IS_SYNTH
 
 juce_add_console_app(TrastazoTests PRODUCT_NAME "TrastazoTests")
 file(GLOB test_files CONFIGURE_DEPENDS tests/*.cpp)
-target_sources(TrastazoTests PRIVATE ${core_sources} ${test_files})
-target_include_directories(TrastazoTests PRIVATE src)
+# La medida del detector con grabaciones: fuera de la app y de la compilación normal.
+set(evaluation_sources evaluation/Evaluation.cpp)
+target_sources(TrastazoTests PRIVATE ${core_sources} ${evaluation_sources} ${test_files})
+target_include_directories(TrastazoTests PRIVATE src evaluation)
 target_compile_definitions(TrastazoTests PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
@@ -170,6 +176,7 @@ target_compile_definitions(TrastazoTests PRIVATE
     JUCE_MODAL_LOOPS_PERMITTED=1
     TRASTAZO_PROTOCOL_DIR="${CMAKE_CURRENT_SOURCE_DIR}/protocol"
     TRASTAZO_PAGE_DIR="${page_dir}"
+    TRASTAZO_EVALUATION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/evaluation"
     TRASTAZO_EFFECT_PLUGIN="$<GENEX_EVAL:$<TARGET_PROPERTY:TrastazoHalfGain_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>"
     TRASTAZO_INSTRUMENT_PLUGIN="$<GENEX_EVAL:$<TARGET_PROPERTY:TrastazoTestSynth_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
 add_dependencies(TrastazoTests TrastazoHalfGain_VST3 TrastazoTestSynth_VST3)
@@ -181,6 +188,21 @@ target_link_libraries(TrastazoTests PRIVATE
     Page
     Sound
     juce::juce_audio_utils
+    juce::juce_dsp
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags)
+
+juce_add_console_app(TrastazoEvaluate PRODUCT_NAME "TrastazoEvaluate")
+set_target_properties(TrastazoEvaluate PROPERTIES EXCLUDE_FROM_ALL TRUE)
+target_sources(TrastazoEvaluate PRIVATE ${evaluation_sources} evaluation/Main.cpp src/NoteDetector.cpp src/NoteJudge.cpp)
+target_include_directories(TrastazoEvaluate PRIVATE src evaluation)
+target_compile_definitions(TrastazoEvaluate PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    TRASTAZO_EVALUATION_DIR="${CMAKE_CURRENT_SOURCE_DIR}/evaluation")
+target_link_libraries(TrastazoEvaluate PRIVATE
+    juce::juce_audio_formats
+    juce::juce_dsp
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
 
