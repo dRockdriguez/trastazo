@@ -51,8 +51,10 @@ set(core_sources
     src/SongPlayer.cpp
     src/SoundBank.cpp
     src/SoundController.cpp
+    src/SoundConverter.cpp
     src/SoundProtocol.cpp
     src/Transport.cpp
+    src/VideoController.cpp
     src/VideoFile.cpp
     src/VideoProtocol.cpp
     src/VideoServer.cpp

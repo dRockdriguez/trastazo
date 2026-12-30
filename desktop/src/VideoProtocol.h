@@ -36,6 +36,9 @@ struct VideoSaveFailed { juce::int64 id; };
 struct VideoDiscarded { juce::int64 id; };
 struct VideoFinishRequested {};
 
+using VideoEvent = std::variant<VideoSound, VideoWritten, VideoFailed, VideoReady, VideoSaved, VideoSaveCancelled,
+                                VideoSaveFailed, VideoDiscarded, VideoFinishRequested>;
+
 juce::var toVar (const VideoSound& event);
 juce::var toVar (const VideoWritten& event);
 juce::var toVar (const VideoFailed& event);
