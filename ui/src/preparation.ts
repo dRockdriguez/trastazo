@@ -2,6 +2,8 @@ import { createButton, createElementWithText, createLabeledControl } from './ele
 import { UnreadableFileError, parseScore, type Score, type Track } from './score-reader';
 import { trackDetails } from './track-details';
 
+export const UNKNOWN_ARTIST = 'Artista desconocido';
+
 export interface PreparationActions {
   /** `title` es el de la partitura o, si no tiene, el nombre del archivo. */
   open(score: Score, title: string): void;
@@ -80,7 +82,7 @@ export function createPreparation(soundPanel: HTMLElement | null, actions: Prepa
     );
     scoreArea.replaceChildren(
       createElementWithText('h1', title),
-      createElementWithText('p', score.artist.trim() || 'Artista desconocido'),
+      createElementWithText('p', score.artist.trim() || UNKNOWN_ARTIST),
       tracks,
       selectedTrackArea,
     );

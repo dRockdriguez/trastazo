@@ -93,3 +93,88 @@ describe('Biblioteca vacía', () => {
     expect(addSongsSelector()).toHaveLength(1);
   });
 });
+
+/** Las canciones de la lista, con sus textos separados aunque estén en elementos distintos. */
+function songRows(): string[] {
+  const rows = root.querySelectorAll('section[aria-label="Biblioteca"] [aria-label="Canciones"] li');
+  return [...rows].filter(isVisible).map((row) => {
+    const texts: string[] = [];
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) texts.push(walker.currentNode.textContent ?? '');
+    return texts.join(' ').replace(/\s+/g, ' ').trim();
+  });
+}
+
+function showSongs(...songs: Partial<LibrarySong>[]): void {
+  const app = startDesktopApp();
+  app.send({
+    type: 'library',
+    folders: [],
+    songs: songs.map((changes, index) => ({ ...SONG, id: `${SONG.id}-${index}`, ...changes })),
+  });
+}
+
+function onlyRow(song: Partial<LibrarySong>): string {
+  showSongs(song);
+  const rows = songRows();
+  expect(rows).toHaveLength(1);
+  return rows[0]!;
+}
+
+/** El dato entero: «0 s» no vale dentro de «30 s» ni «1 vez» dentro de «11 veces». */
+const datum = (text: string) => new RegExp(`(?<![\\p{L}\\d])${text}(?![\\p{L}\\d])`, 'u');
+
+describe('Datos de cada canción', () => {
+  it('Canción recién añadida: nombre del archivo, «Artista desconocido», sus instrumentos, 0 veces, 0 s y «Nunca»', () => {
+    const row = onlyRow({ fileName: 'ensayo.gp', title: '', artist: '', instruments: ['guitar', 'drums'] });
+
+    for (const text of ['ensayo\\.gp', 'Artista desconocido', 'Guitarra', 'Batería', '0 veces', '0 s', 'Nunca']) {
+      expect(row).toMatch(datum(text));
+    }
+    expect(row).not.toMatch(datum('Bajo'));
+  });
+
+  it('con título y artista se ven en vez de los textos por defecto, con sus veces, su tiempo y su última vez', () => {
+    const row = onlyRow({
+      fileName: 'archivo.gp5',
+      title: 'Canción del Árbol',
+      artist: 'Los Ejemplos',
+      instruments: ['bass'],
+      timesPlayed: 3,
+      secondsPlayed: 3900.5,
+      lastPlayedAt: new Date(2026, 11, 30, 12).getTime(),
+    });
+
+    for (const text of ['Canción del Árbol', 'Los Ejemplos', 'Bajo', '3 veces', '1 h 5 min']) {
+      expect(row).toMatch(datum(text));
+    }
+    expect(row).toMatch(/(?<!\d)30\/12\/(20)?26(?!\d)/);
+    for (const text of ['archivo\\.gp5', 'Artista desconocido', 'Guitarra', 'Batería', 'Nunca']) {
+      expect(row).not.toMatch(datum(text));
+    }
+  });
+
+  it('una sola vez se dice «1 vez»', () => {
+    expect(onlyRow({ timesPlayed: 1 })).toMatch(datum('1 vez'));
+  });
+
+  it.each([
+    [45, '45 s'],
+    [200, '3 min'],
+    [3900, '1 h 5 min'],
+  ])('%d segundos tocados se ven como «%s»', (secondsPlayed, text) => {
+    expect(onlyRow({ secondsPlayed })).toMatch(datum(text));
+  });
+
+  it('cada canción tiene su fila, y al llegar la biblioteca otra vez la lista se sustituye', () => {
+    const app = startDesktopApp();
+    const other = { ...SONG, id: 'otra', title: 'Otra' };
+    app.send({ type: 'library', folders: [], songs: [SONG, other] });
+    expect(songRows()).toHaveLength(2);
+
+    app.send({ type: 'library', folders: [], songs: [{ ...other, timesPlayed: 2 }] });
+
+    expect(songRows()).toEqual([expect.stringContaining('Otra')]);
+    expect(songRows()[0]).toMatch(datum('2 veces'));
+  });
+});
