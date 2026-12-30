@@ -33,8 +33,6 @@ Antes de compilar: `npm ci && npm run build` en `ui/` y en esta carpeta.
 
 GitHub genera la app en cada cambio de esta carpeta (flujo `Prototipo 004`) y hace una prueba corta con una cámara simulada.
 
-La app para Mac es solo para Apple Silicon.
-
 ## Prueba
 
 Una vez en el Mac y otra en el PC con Windows.

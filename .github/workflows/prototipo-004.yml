@@ -21,7 +21,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { sistema: mac, runner: macos-15, opciones: '-DCMAKE_BUILD_TYPE=Release' }
+          # Los Mac con Apple Silicon de GitHub no tienen máquinas libres; la app sale universal igualmente.
+          - { sistema: mac, runner: macos-15-intel, opciones: '-DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"' }
           - { sistema: windows, runner: windows-2025, opciones: '-A x64' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45

@@ -70,7 +70,7 @@ juce_add_gui_app(PruebaVideo
     CAMERA_PERMISSION_TEXT "Para grabarte mientras tocas."
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Para recibir la guitarra desde la interfaz de audio.")
-foreach(nombre AudioClock BankSynth BankVoice DeviceSession Hardware JsonValues JuceAudioDevices JucePluginHost
+foreach(nombre AudioClock OutputTap VideoProtocol BankSynth BankVoice DeviceSession Hardware JsonValues JuceAudioDevices JucePluginHost
         Measurements PageServer PluginSession SettingsStore SongPlayer SoundBank SoundController SoundProtocol
         Transport WindowsRules)
     target_sources(PruebaVideo PRIVATE "${app}/${nombre}.cpp")
