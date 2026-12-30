@@ -6,7 +6,7 @@ namespace trastazo
 {
 namespace
 {
-constexpr double volumeSaveDelaySeconds = 0.5;
+constexpr double sliderSaveDelaySeconds = 0.5;
 
 float toGain (int percentage) { return static_cast<float> (juce::jlimit (0, 100, percentage)) / 100.0f; }
 
@@ -178,6 +178,13 @@ bool SoundController::apply (const SetTrackEnabled& command)
     return false;
 }
 
+bool SoundController::apply (const SetNoteSpacing& command)
+{
+    settings.noteSpacing = juce::jlimit (100, 200, command.spacing);
+    sliderChangedAt = secondsNow();
+    return false;
+}
+
 void SoundController::tick()
 {
     if (onAudioClock)
@@ -189,7 +196,7 @@ void SoundController::tick()
     if ((std::exchange (isSendingLevel, hasInput) || hasInput) && onInputLevel)
         onInputLevel (hasInput ? peak : 0.0f);
 
-    if (volumeChangedAt.has_value() && secondsNow() - *volumeChangedAt >= volumeSaveDelaySeconds)
+    if (sliderChangedAt.has_value() && secondsNow() - *sliderChangedAt >= sliderSaveDelaySeconds)
         save();
 }
 
@@ -205,6 +212,7 @@ SoundState SoundController::state() const
     current.volume = settings.volume;
     current.masterVolume = settings.masterVolume;
     current.metronomeVolume = settings.metronomeVolume;
+    current.noteSpacing = settings.noteSpacing;
     current.tracksPanelOpen = settings.tracksPanelOpen;
     devices.addNotices (current.notices);
     plugins.addNotices (current.notices);
@@ -241,7 +249,7 @@ void SoundController::changeVolume (int& setting, int newVolume)
 {
     setting = juce::jlimit (0, 100, newVolume);
     applyVolumes();
-    volumeChangedAt = secondsNow();
+    sliderChangedAt = secondsNow();
 }
 
 void SoundController::applyVolumes()
@@ -253,7 +261,7 @@ void SoundController::applyVolumes()
 
 void SoundController::save()
 {
-    volumeChangedAt.reset();
+    sliderChangedAt.reset();
     store.save (settings);
 }
 

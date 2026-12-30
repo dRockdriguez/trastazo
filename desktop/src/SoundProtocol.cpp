@@ -98,11 +98,7 @@ juce::var toVar (const PluginChoice& choice)
                          { "status", toString (choice.status) } });
 }
 
-std::optional<int> readVolume (const juce::var& value)
-{
-    const auto volume = readNumber (value);
-    return volume.has_value() ? std::optional (juce::roundToInt (juce::jlimit (0.0, 100.0, *volume))) : std::nullopt;
-}
+std::optional<int> readVolume (const juce::var& value) { return readWithin (value, 0, 100); }
 
 // Tono, intensidad o programa: de 0 a 127.
 std::optional<int> readMidiValue (const juce::var& value)
@@ -242,6 +238,7 @@ juce::var toVar (const SoundState& state)
                          { "volume", state.volume },
                          { "masterVolume", state.masterVolume },
                          { "metronomeVolume", state.metronomeVolume },
+                         { "noteSpacing", state.noteSpacing },
                          { "tracksPanelOpen", state.tracksPanelOpen },
                          { "notices", toVar (state.notices) } });
 }
@@ -344,6 +341,11 @@ std::optional<SoundCommand> parseCommand (const juce::var& message)
 
         if (track.has_value() && on.has_value())
             return SetTrackEnabled { *track, *on };
+    }
+    else if (*type == "setNoteSpacing")
+    {
+        if (const auto spacing = readWithin (message["spacing"], 100, 200))
+            return SetNoteSpacing { *spacing };
     }
 
     return std::nullopt;

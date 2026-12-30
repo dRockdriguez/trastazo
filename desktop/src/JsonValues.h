@@ -17,4 +17,7 @@ std::optional<double> readNumber (const juce::var& value);
 // Un número que no es negativo.
 std::optional<double> readMeasure (const juce::var& value);
 std::optional<int> readCount (const juce::var& value);
+
+// Un entero; fuera del margen se ajusta al extremo.
+std::optional<int> readWithin (const juce::var& value, int lowest, int highest);
 }

@@ -395,7 +395,7 @@ public:
 
     void send (const SoundCommand& command) { controller->handle (command); }
 
-    // El estado, comprobando que la página ha recibido lo mismo. Los volúmenes y el panel no se mandan al cambiar.
+    // El estado, comprobando que la página ha recibido lo mismo. Los volúmenes, la separación y el panel no se mandan al cambiar.
     SoundState state()
     {
         const auto comparable = [] (SoundState value)
@@ -403,6 +403,7 @@ public:
             value.volume = 0;
             value.masterVolume = 0;
             value.metronomeVolume = 0;
+            value.noteSpacing = 100;
             value.tracksPanelOpen = true;
             return juce::JSON::toString (toVar (value));
         };

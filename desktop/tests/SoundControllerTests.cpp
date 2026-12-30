@@ -31,7 +31,7 @@ public:
 private:
     void testAnswers()
     {
-        beginTest (utf8 ("Las órdenes responden con el estado aunque no cambie; volúmenes, panel, imágenes y canción, no"));
+        beginTest (utf8 ("Las órdenes responden con el estado aunque no cambie; volúmenes, separación, panel, imágenes y canción, no"));
         {
             FakeMac mac (*this);
             mac.openApp();
@@ -48,6 +48,7 @@ private:
             expect (answers (OpenPluginWindow {}), "openPluginWindow");
             expect (answers (SelectPlugin { std::nullopt }), "selectPlugin");
             expect (! answers (SetVolume { 30 }), "setVolume");
+            expect (! answers (SetNoteSpacing { 180 }), "setNoteSpacing");
             expect (! answers (SetTracksPanelOpen { false }), "setTracksPanelOpen");
             expect (! answers (ReportFrames { 60, 1000.0, 0 }), "reportFrames");
             expect (! answers (bassAndDrums()), "loadSong");
@@ -118,6 +119,30 @@ private:
             mac.expectSounds (0.64f);
         }
 
+        beginTest (utf8 ("La separación se ajusta al margen de 100 a 200, sale en el estado y se guarda al cambiarla"));
+        {
+            FakeMac mac (*this);
+            mac.openApp();
+            expectEquals (mac.state().noteSpacing, 150);
+            for (const auto& [spacing, expected] : { std::pair (180, 180), std::pair (90, 100), std::pair (250, 200) })
+            {
+                mac.send (SetNoteSpacing { spacing });
+                expectEquals (mac.state().noteSpacing, expected);
+                mac.now += 1.0;
+                mac.controller->tick();
+                expectEquals (mac.store.load().noteSpacing, expected, "No se guarda");
+            }
+        }
+
+        beginTest (utf8 ("Volver a abrirla: la separación está al 180 %, como se dejó, aunque se cierre enseguida"));
+        {
+            FakeMac mac (*this);
+            mac.openApp();
+            mac.send (SetNoteSpacing { 180 });
+            mac.openApp();
+            expectEquals (mac.state().noteSpacing, 180);
+        }
+
         beginTest (utf8 ("Ajustes ilegibles: la app se abre como la primera vez"));
         {
             FakeMac mac (*this);
@@ -125,6 +150,7 @@ private:
             mac.openApp();
             expectEquals (mac.notices(), juce::String ("chooseDevices"));
             expectVolumes (mac, 50, 100, 50);
+            expectEquals (mac.state().noteSpacing, 150);
             expect (mac.state().tracksPanelOpen);
         }
     }
@@ -319,12 +345,13 @@ private:
             mac.expectSounds ((bass + drums) * 0.7f);
         }
 
-        beginTest (utf8 ("Ajustes de la versión anterior: principal al 100, metrónomo al 50 e instrumento al 80"));
+        beginTest (utf8 ("Ajustes de la versión anterior: principal al 100, metrónomo al 50, instrumento al 80 y separación al 150"));
         {
             FakeMac mac (*this);
             mac.settingsFile.replaceWithText (R"({ "version": 1, "volume": 80, "tracksPanelOpen": true })");
             mac.openApp();
             expectVolumes (mac, 80, 100, 50);
+            expectEquals (mac.state().noteSpacing, 150);
         }
     }
 
