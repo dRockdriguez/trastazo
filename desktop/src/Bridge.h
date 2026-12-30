@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LibraryController.h"
 #include "SoundController.h"
 #include "VideoController.h"
 
@@ -7,11 +8,11 @@
 
 namespace trastazo
 {
-/** La página, dentro de la ventana. Pasa los mensajes entre ella y los dos controladores. */
+/** La página, dentro de la ventana. Pasa los mensajes entre ella y los tres controladores. */
 class Bridge final : public juce::Component, private juce::Timer
 {
 public:
-    Bridge (SoundController&, VideoController&);
+    Bridge (SoundController&, VideoController&, LibraryController&);
     ~Bridge() override;
 
     void resized() override;
@@ -22,6 +23,7 @@ private:
 
     SoundController& sound;
     VideoController& video;
+    LibraryController& library;
     juce::WebBrowserComponent page;
     bool viewPrepared = false;
 

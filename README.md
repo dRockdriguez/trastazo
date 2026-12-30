@@ -6,9 +6,10 @@ Aplicación para practicar guitarra, bajo y batería con partituras de Guitar Pr
 - La batería electrónica entra por MIDI.
 - Se puede practicar con bucles y control de velocidad, y habrá un modo juego con puntuación.
 
-El proyecto está empezando. Tiene dos pantallas:
+El proyecto está empezando. La app tiene tres pantallas; el navegador, solo las dos últimas:
 
-- **Preparación:** se abre la partitura y se elige la pista que se va a tocar. En la app, también la entrada, la salida y el plugin de la guitarra.
+- **Biblioteca:** las canciones guardadas en la app. Es lo primero que se ve.
+- **Preparación:** se elige la pista que se va a tocar. En el navegador, aquí se abre la partitura; en la app, además se eligen la entrada, la salida y el plugin de la guitarra.
 - **Juego:** las notas llegan por una autopista en 3D, con botones para reproducir, pausar y volver al principio. La barra espaciadora también pausa y reanuda. Se puede elegir si la cuerda más grave va abajo o arriba.
 
 Para practicar un trozo:
@@ -28,6 +29,26 @@ En la app de Mac y Windows suena la canción, con sonidos generados a partir de 
 - Al bajar la velocidad, el tono no cambia.
 
 La app todavía no puntúa lo que tocas.
+
+## Biblioteca
+
+- «Añadir canciones» admite uno o varios archivos `.gp3`, `.gp4`, `.gp5`, `.gpx` o `.gp`. La app guarda una copia de cada uno y no toca el original, que después puedes mover o borrar. Avisa de los que no puede leer o guardar y de los que ya estaban, aunque tengan otro nombre.
+- Al pulsar el título de una canción se abre en la preparación, con la última pista que elegiste en ella. «Volver a la biblioteca» te trae de vuelta.
+- De cada una se ven el artista, los instrumentos, las veces tocada, el tiempo tocado y la última vez. El tiempo no cuenta las pausas ni la cuenta atrás. La canción suma una vez tocada cuando llega al final y ha sonado al menos la mitad.
+- «Buscar» mira en el título y el artista de todas las carpetas, sin distinguir mayúsculas ni tildes. «Ordenar por» ordena por título, artista, veces tocada o última vez.
+- Las carpetas son de un solo nivel: se crean, se renombran y se borran. Para mover canciones, márcalas, elige el destino en «Mover a» y pulsa «Mover». Al borrar una carpeta, sus canciones pasan a «Sin carpeta».
+- «Quitar» pide confirmación y borra la copia y los datos de la canción, no el original.
+
+La biblioteca se guarda en tu ordenador, en esta carpeta:
+
+| Sistema | Carpeta |
+| --- | --- |
+| Mac | `~/Library/Application Support/trastazo/library/` |
+| Windows | `%APPDATA%\trastazo\library\` |
+
+Dentro están `library.json`, con las canciones, las carpetas y sus datos, y `songs/`, con las copias. Al desinstalar la app, la biblioteca se conserva. Para hacer una copia de seguridad, copia la carpeta entera con la app cerrada.
+
+Para probar la app con 500 canciones, `node scripts/seed-library.mjs <carpeta>` crea una biblioteca de prueba en la carpeta que le indiques. Se niega si allí ya hay un `library.json`.
 
 ## Probar la app de Mac
 
@@ -90,7 +111,7 @@ ctest --test-dir desktop/build --output-on-failure
 
 ## Probar la interfaz en el navegador
 
-Es igual que la app, pero sin sonido. La autopista necesita un navegador con WebGL 2. Hace falta [Node.js](https://nodejs.org) 22 o posterior:
+Es igual que la app, pero sin sonido ni biblioteca. La autopista necesita un navegador con WebGL 2. Hace falta [Node.js](https://nodejs.org) 22 o posterior:
 
 ```sh
 cd ui

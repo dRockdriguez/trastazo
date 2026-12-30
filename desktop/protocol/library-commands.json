@@ -1,0 +1,16 @@
+[
+  { "type": "requestLibrary" },
+  { "type": "addSong", "fileName": "ensayo.gp", "data": "AAEC/f7/EA==", "title": "", "artist": "", "instruments": ["guitar", "drums"] },
+  { "type": "addSong", "fileName": "Canción del Árbol.gp5", "data": "AAEC/f7/EA==", "title": "Canción del Árbol", "artist": "Los Ejemplos", "instruments": ["bass"] },
+  { "type": "openSong", "id": "a1b2c3d4-0000-4000-8000-000000000001" },
+  { "type": "removeSong", "id": "a1b2c3d4-0000-4000-8000-000000000001" },
+  { "type": "createFolder", "name": "Rock" },
+  { "type": "renameFolder", "id": "f0d1e2c3-0000-4000-8000-000000000001", "name": "Directo" },
+  { "type": "deleteFolder", "id": "f0d1e2c3-0000-4000-8000-000000000001" },
+  { "type": "moveSongs", "ids": ["a1b2c3d4-0000-4000-8000-000000000001", "a1b2c3d4-0000-4000-8000-000000000002"], "folderId": "f0d1e2c3-0000-4000-8000-000000000001" },
+  { "type": "moveSongs", "ids": ["a1b2c3d4-0000-4000-8000-000000000001"], "folderId": null },
+  { "type": "setSongTrack", "id": "a1b2c3d4-0000-4000-8000-000000000001", "track": 0 },
+  { "type": "setSongTrack", "id": "a1b2c3d4-0000-4000-8000-000000000001", "track": 2 },
+  { "type": "recordPractice", "id": "a1b2c3d4-0000-4000-8000-000000000001", "seconds": 1, "completed": 0, "flush": false },
+  { "type": "recordPractice", "id": "a1b2c3d4-0000-4000-8000-000000000001", "seconds": 0.25, "completed": 1, "flush": true }
+]
