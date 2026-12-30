@@ -25,14 +25,14 @@ El audio está en C++ y mandarlo a la página costaría retardo. La página mand
 - `NoteChecker.{h,cpp}`: el hilo de análisis. El callback solo copia la entrada y los trozos a una cola `juce::AbstractFifo` de tamaño fijo; el hilo vacía la cola, llama al juez y pasa los resultados al hilo de mensajes con `callAsync`. NNLS y YIN no pueden ir en el callback.
 
 ### 3. El recorrido de la canción no se calcula dos veces
-`SongPlayer` publica a un observador lo que ya recibe de `Transport`: cada trozo `(muestra, desde, hasta, velocidad)`. La hora real de una nota con `from ≤ start < to` es `hora del trozo + (start - from) / velocidad`. Así el margen de 100 ms se compara en tiempo real a cualquier velocidad, y bucles, cuentas y saltos salen solos. Los trozos atrasados (`count` 0) no esperan notas. Alternativa descartada: un segundo `Transport` para el juez.
+`SongPlayer` publica a un observador lo que ya recibe de `Transport`: cada trozo `(muestra, desde, hasta, velocidad)`. La hora real de una nota con `from ≤ start < to` es `hora del trozo + (start - from) / velocidad`. Así el margen de 150 ms se compara en tiempo real a cualquier velocidad, y bucles, cuentas y saltos salen solos. Los trozos atrasados (`count` 0) no esperan notas. Alternativa descartada: un segundo `Transport` para el juez.
 
 ### 4. Hora de la entrada
 La muestra `i` de la entrada vale `blockTime + i / fs - (latencia de salida + latencia de entrada)`, con lo que declara el aparato. Confirmado en JUCE 9.0.7 (CoreAudio): las dos cifras ya incluyen el bloque, así que la fórmula no cambia. No hay calibración (fuera de alcance).
 
 ### 5. Ataques y notas
 - El juez guarda el último segundo de audio y de ataques. Un ataque se analiza cuando está toda su ventana (120 ms guitarra, 150 bajo, 160 acordes), y puede ser anterior a que se publique el trozo de su nota.
-- El ✓ sale con el primer ataque que pasa. El ✗ sale cuando vence `momento + 100 ms` y ya se han analizado todos los ataques de ese margen.
+- El ✓ sale con el primer ataque que pasa. El ✗ sale cuando vence `momento + 150 ms` y ya se han analizado todos los ataques de ese margen.
 - Cada ataque se gasta en la nota pendiente más antigua que acierte.
 - Roce antes de la nota: si dos ataques separados menos que la ventana pasan para la misma nota y el primero es mucho más débil (menos de la mitad de su novedad espectral), el primero se descarta. Es la única regla que no sale del prototipo: la fija el test del roce y la medida con las tomas no puede empeorar.
 - Las notas pendientes de un punto ya alcanzado se deciden aunque se pause; las no alcanzadas no. Si un trozo empieza antes de donde acabó el anterior, se descartan las pendientes desde ese punto.
@@ -55,9 +55,9 @@ La página manda las cuerdas al aire. Bajo si la más aguda es ≤ 50 (MIDI); si
 - Las dos entradas de la leyenda solo se añaden en la app de escritorio, para que el navegador siga igual.
 
 ### 10. Criterios 3 y 4
-**Criterio 3 (rapidez).** Tests del juez con audio y reloj simulados: el ✓ se emite antes de `ataque + ventana + 20 ms` y el ✗ antes de `momento + 0,27 s`. El presupuesto del ✓ de un acorde es el peor: 160 ms de ventana + entrada (~5 ms) + análisis (≤ 10 ms) + mensaje y fotograma (~20 ms) = 195 ms. El total real lo confirma David (9.1).
+**Criterio 3 (rapidez).** Tests del juez con audio y reloj simulados: el ✓ se emite antes de `ataque + ventana + 20 ms` y el ✗ antes de `momento + 0,33 s`. El presupuesto del ✓ de un acorde es el peor: 160 ms de ventana + entrada (~5 ms) + análisis (≤ 10 ms) + mensaje y fotograma (~20 ms) = 195 ms. El total real lo confirma David (9.1).
 
-**Criterio 4 (grabaciones).** Las ocho tomas están en este Mac, en `~/Desktop/grabaciones/` (MP3, 44,1 kHz): `g1-notas`, `g2-rapida`, `g3-acordes`, `g4-tecnicas`, `g5-ruido`, `b1-notas`, `b2-rapida`, `b3-ruido`. No se suben. Un ejecutable `TrastazoEvaluate <carpeta>`, fuera de la app y de CI, repite `evaluar.py` pasando el audio por `NoteJudge` en bloques de 64: alineación por la mediana del desfase, margen de 100 ms, notas y acordes equivocados a propósito y ruidos. Las tomas se describen en `desktop/evaluation/takes.json`, generado una vez desde `tomas.py` (datos, sin audio). Los MP3 se convierten a WAV con `afconvert` en un directorio temporal. CI solo usa señales sintéticas generadas en los tests.
+**Criterio 4 (grabaciones).** Las ocho tomas están en este Mac, en `~/Desktop/grabaciones/` (MP3, 44,1 kHz): `g1-notas`, `g2-rapida`, `g3-acordes`, `g4-tecnicas`, `g5-ruido`, `b1-notas`, `b2-rapida`, `b3-ruido`. No se suben. Un ejecutable `TrastazoEvaluate <carpeta>`, fuera de la app y de CI, repite `evaluar.py` pasando el audio por `NoteJudge` en bloques de 64: alineación por la mediana del desfase, margen de 150 ms, notas y acordes equivocados a propósito y ruidos. Las tomas se describen en `desktop/evaluation/takes.json`, generado una vez desde `tomas.py` (datos, sin audio). Los MP3 se convierten a WAV con `afconvert` en un directorio temporal. CI solo usa señales sintéticas generadas en los tests.
 
 ### 11. Cómo ha quedado al implementarlo
 - `NoteFeed.h` es la interfaz por la que `AudioEngine` entrega la entrada y los trozos de `SongPlayer`. `Main.cpp` crea el `NoteChecker` y se lo pasa al motor; con la guitarra apagada no recibe nada.

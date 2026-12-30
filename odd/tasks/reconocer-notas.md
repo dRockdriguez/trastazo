@@ -10,20 +10,20 @@ Comportamiento:
 
 - En el juego, con una pista de guitarra o bajo y **Escuchar mi guitarra** encendido, la app comprueba si el usuario toca cada nota de la partitura.
 - Al pasar por la línea, cada nota queda marcada con **✓** si la acierta o con **✗** si la falla. Lleva símbolo porque el verde y el rojo ya son colores de cuerda.
-- **Acierto:** suena la nota pedida y se ataca a menos de 100 ms de su momento, antes o después. Vale en cualquier cuerda y traste, porque el audio no los distingue. Tocar la nota correcta a destiempo cuenta como fallo.
+- **Acierto:** suena la nota pedida y se ataca a menos de 150 ms de su momento, antes o después. Vale en cualquier cuerda y traste, porque el audio no los distingue. Tocar la nota correcta a destiempo cuenta como fallo.
 - **Acorde:** lleva una sola marca. Se acierta si suena al menos el 70 % de sus notas.
 - **Sin marca:** las notas muertas y las que no se vuelven a picar, como ligados y slides. El detector aún no las reconoce y saldrían como fallos falsos.
 - Se compara con la afinación de la pista, así que hay que afinar como pide la partitura.
 
 Criterios:
 
-- **S1** La nota correcta a tiempo da ✓. Otra nota, la misma en otra octava, no tocar o atacar a más de 100 ms da ✗.
+- **S1** La nota correcta a tiempo da ✓. Otra nota, la misma en otra octava, no tocar o atacar a más de 150 ms da ✗.
 - **S2** Cada ataque vale para una sola nota: si la partitura pide dos iguales seguidas y se toca una, la otra es ✗.
-- **S3** El ✓ sale menos de 0,2 s después del ataque. El ✗, menos de 0,3 s después de que la nota pase por la línea.
+- **S3** El ✓ sale menos de 0,2 s después del ataque. El ✗, menos de 0,35 s después de que la nota pase por la línea.
 - **S4** Con las grabaciones de David, reconoce al menos el 95 % de las notas sueltas y el 85 % de los acordes. Da por buenas como mucho el 5 % de las notas equivocadas, el 10 % de los acordes equivocados y el 5 % de los ruidos.
 - **S5** Las notas muertas, los ligados y los slides no llevan marca.
 - **S6** Al repetir un trozo, saltar o volver al principio, las marcas de lo que se va a tocar se borran.
-- **S7** A menos velocidad, el margen sigue siendo de 100 ms.
+- **S7** A menos velocidad, el margen sigue siendo de 150 ms.
 - **S8** Con la guitarra apagada, con batería o en el navegador, no hay marcas y todo sigue como ahora.
 - **S9** El plugin, su volumen y la canción que suena por la app no cambian el resultado.
 - **S10** La leyenda explica ✓ y ✗.
@@ -64,3 +64,4 @@ El detalle de cada grupo está en `openspec/changes/reconocer-notas/tasks.md`.
 - Riesgo: ítem 4 (hilo de análisis y callback de audio). Revisan `revisor`, `revisor-audio` y `evaluador-deteccion`.
 - `revisor`: S6 fallaba al saltar en marcha; corregido con test (RED y GREEN observados). Revisión nativa no disponible: `lens_context_budget_exceeded`.
 - `revisor-audio` sin bloqueantes (cuatro leves). `evaluador-deteccion`: S4 cumplido (97,1 / 90,9 / 0,4 / 6,5 / 1,0 %); sin alinear cada toma, acordes 81,8 %. S3 comprobado solo con audio y reloj simulados.
+- **L3** (2026-12-30) «vale, es un poco complicado, deberíamos ser algo más flexibles a la hora de determinar si está bien o mal» y «en los dos» (notas sueltas y acordes). Margen 100 → 150 ms, plazo del ✗ 0,3 → 0,35 s. Medida: notas 99,4 %, acordes 95,5 %, equivocadas 0,6 %, acordes equivocados 7,0 %, ruidos 1,0 %; notas no repetidas aceptadas 8,0 % (antes 4,0 %).

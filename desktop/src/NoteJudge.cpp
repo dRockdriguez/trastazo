@@ -9,7 +9,7 @@ namespace trastazo
 namespace
 {
 // Lo que puede separarse el ataque del momento de la nota, en segundos reales.
-constexpr double margin = 0.1;
+constexpr double margin = 0.15;
 // Un ataque con menos de esta parte de la novedad del siguiente es un roce.
 constexpr float scrapeRatio = 0.5f;
 // El redondeo de las horas.

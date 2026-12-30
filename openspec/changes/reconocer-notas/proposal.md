@@ -9,7 +9,7 @@ La app enseña las notas y deja tocar encima de la canción, pero no dice si se 
 ## What Changes
 
 - En el juego, con una pista de guitarra o bajo y «Escuchar mi guitarra» encendido, la app comprueba cada nota de la partitura y, al pasar por la línea, la marca con ✓ o ✗.
-- Acierto: suena la nota pedida (no otra ni su octava) y se ataca a menos de 100 ms de su momento, también a menos velocidad. Vale en cualquier cuerda y traste.
+- Acierto: suena la nota pedida (no otra ni su octava) y se ataca a menos de 150 ms de su momento, también a menos velocidad. Vale en cualquier cuerda y traste.
 - Un acorde lleva una sola marca y se acierta si suena al menos el 70 % de sus notas.
 - Cada ataque vale para una sola nota.
 - Las notas muertas, los ligados y los slides no llevan marca.

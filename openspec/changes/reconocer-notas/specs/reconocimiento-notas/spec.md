@@ -42,19 +42,19 @@ Al pasar por la línea, cada nota comprobada SHALL quedar marcada con ✓ si se 
 - **THEN** esa nota no lleva marca
 
 ### Requirement: Qué es un acierto
-Una nota SHALL acertarse si suena su altura, según la afinación de la pista, y se ataca a menos de 100 ms de su momento, antes o después, en cualquier cuerda y traste. Si no, SHALL fallarse. El margen MUST ser de 100 ms reales a cualquier velocidad.
+Una nota SHALL acertarse si suena su altura, según la afinación de la pista, y se ataca a menos de 150 ms de su momento, antes o después, en cualquier cuerda y traste. Si no, SHALL fallarse. El margen MUST ser de 150 ms reales a cualquier velocidad.
 
 #### Scenario: Nota correcta a tiempo
-- **WHEN** se pide un La2 y se ataca un La2 90 ms antes o 90 ms después de su momento
+- **WHEN** se pide un La2 y se ataca un La2 140 ms antes o 140 ms después de su momento
 - **THEN** la nota lleva ✓
 
 #### Scenario: Fallos
-- **WHEN** se pide un La2 y se toca un La♯2, un La3, un La1, nada, o un La2 a 110 ms de su momento
+- **WHEN** se pide un La2 y se toca un La♯2, un La3, un La1, nada, o un La2 a 160 ms de su momento
 - **THEN** la nota lleva ✗
 
 #### Scenario: Media velocidad
 - **GIVEN** la canción al 50 %
-- **WHEN** la nota correcta se ataca 90 ms reales después de su momento, y otra, 110 ms reales después del suyo
+- **WHEN** la nota correcta se ataca 140 ms reales después de su momento, y otra, 160 ms reales después del suyo
 - **THEN** la primera lleva ✓ y la segunda ✗
 
 #### Scenario: Afinación de la pista
@@ -76,7 +76,7 @@ Cada ataque SHALL contar para una sola nota o acorde de la partitura.
 - **THEN** solo una de las dos lleva ✓
 
 ### Requirement: Acordes
-Un acorde SHALL llevar una sola marca, y SHALL acertarse si suena al menos el 70 % de sus notas comprobadas, atacadas a menos de 100 ms de su momento.
+Un acorde SHALL llevar una sola marca, y SHALL acertarse si suena al menos el 70 % de sus notas comprobadas, atacadas a menos de 150 ms de su momento.
 
 #### Scenario: Acorde de cuatro notas
 - **WHEN** suenan tres de las cuatro notas pedidas
@@ -103,13 +103,13 @@ Las notas muertas y las que no se vuelven a picar (notas ligadas, hammer-on, pul
 - **THEN** el acorde lleva ✓
 
 ### Requirement: Rapidez de la marca
-El ✓ SHALL verse menos de 0,2 s después del ataque, y el ✗ menos de 0,3 s después de que la nota pase por la línea.
+El ✓ SHALL verse menos de 0,2 s después del ataque, y el ✗ menos de 0,35 s después de que la nota pase por la línea.
 
 #### Scenario: Guitarra, bajo y acordes
 - **GIVEN** una interfaz con 64 muestras por bloque
 - **WHEN** se acierta o se falla una nota de guitarra, una de bajo y un acorde
 - **THEN** cada ✓ se ve en menos de 0,2 s desde el ataque
-- **AND** cada ✗, en menos de 0,3 s desde que la nota pasa por la línea
+- **AND** cada ✗, en menos de 0,35 s desde que la nota pasa por la línea
 
 ### Requirement: Calidad del reconocimiento
 Con las grabaciones de David, la app SHALL reconocer al menos el 95 % de las notas sueltas y el 85 % de los acordes, y SHALL dar por buenas como mucho el 5 % de las notas equivocadas, el 10 % de los acordes equivocados y el 5 % de los ruidos (límites del prototipo 001).

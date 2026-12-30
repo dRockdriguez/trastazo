@@ -24,11 +24,11 @@ Cada tarea se hace con TDD, un comportamiento cada vez: test que falla, código 
 
 ## 3. Juez (`NoteJudge`, `NoteJudgeTests.cpp`; audio y horas simulados)
 
-- [x] 3.1 Acierto y fallo (criterios 1 y 7): ±90 ms ✓; ±110 ms, otra nota, octava o nada ✗; al 50 % el margen son 100 ms reales. Prueba: C++.
+- [x] 3.1 Acierto y fallo (criterios 1 y 7): ±140 ms ✓; ±160 ms, otra nota, octava o nada ✗; al 50 % el margen son 150 ms reales. Prueba: C++.
 - [x] 3.2 Un ataque, una nota (criterio 2): dos iguales a 150 ms y un ataque; roce 40 ms antes; dos ataques a 94 ms dan dos ✓. Prueba: C++.
 - [x] 3.3 Acordes (criterio 1): una sola marca; 3 de 4 ✓ y 2 de 4 ✗. Prueba: C++.
 - [x] 3.4 Recorrido (criterios 6 y 8): nota no alcanzada al pausar, sin marca; alcanzada, se decide; salto atrás y vuelta de trozo descartan pendientes; ataque temprano tras la cuenta atrás; sin notas o apagado, nada. Prueba: C++.
-- [x] 3.5 Plazos (criterio 3): ✓ antes de `ataque + ventana + 20 ms` y ✗ antes de `momento + 0,27 s` en nota, bajo y acorde; anotar lo que tarda un análisis en Release. Prueba: C++.
+- [x] 3.5 Plazos (criterio 3): ✓ antes de `ataque + ventana + 20 ms` y ✗ antes de `momento + 0,33 s` en nota, bajo y acorde; anotar lo que tarda un análisis en Release. Prueba: C++.
 - [x] 3.6 `TrastazoEvaluate` (criterio 4): alineación, aciertos, aceptaciones falsas y ruidos como `evaluar.py`, sobre `NoteJudge`. Test con una toma sintética escrita en un directorio temporal. Prueba: C++. Después, la medida real: `T=$(mktemp -d); for f in ~/Desktop/grabaciones/*.mp3; do afconvert -f WAVE -d LEI16 "$f" "$T/$(basename "${f%.mp3}").wav"; done; cmake -S desktop -B desktop/build-eval -DCMAKE_BUILD_TYPE=Release && cmake --build desktop/build-eval --target TrastazoEvaluate --parallel && desktop/build-eval/TrastazoEvaluate_artefacts/Release/TrastazoEvaluate "$T"`. Cumplido: ≥ 95 % notas, ≥ 85 % acordes, ≤ 5 / 10 / 5 % de notas, acordes y ruidos aceptados. No subir audio ni `build-eval/`.
 
 ## 4. Motor

@@ -124,21 +124,21 @@ public:
     {
         const auto oneNote = [] (std::vector<Pluck> plucks) { return Run { { { 1.0, { 45 } } }, std::move (plucks) }; };
 
-        beginTest (utf8 ("Nota correcta a tiempo: ✓ 90 ms antes o después"));
-        expectMarks (oneNote ({ { 0.91, 45 } }), "✓", "90 ms antes");
-        expectMarks (oneNote ({ { 1.09, 45 } }), "✓", "90 ms después");
+        beginTest (utf8 ("Nota correcta a tiempo: ✓ 140 ms antes o después"));
+        expectMarks (oneNote ({ { 0.86, 45 } }), "✓", "140 ms antes");
+        expectMarks (oneNote ({ { 1.14, 45 } }), "✓", "140 ms después");
 
-        beginTest (utf8 ("Fallos: otra nota, otra octava, nada o a 110 ms"));
+        beginTest (utf8 ("Fallos: otra nota, otra octava, nada o a 160 ms"));
         expectMarks (oneNote ({ { 1.0, 46 } }), "✗", "La#2");
         expectMarks (oneNote ({ { 1.0, 57 } }), "✗", "La3");
         expectMarks (oneNote ({ { 1.0, 33 } }), "✗", "La1");
         expectMarks (oneNote ({}), "✗", "nada");
-        expectMarks (oneNote ({ { 0.89, 45 } }), "✗", "110 ms antes");
-        expectMarks (oneNote ({ { 1.11, 45 } }), "✗", "110 ms después");
+        expectMarks (oneNote ({ { 0.84, 45 } }), "✗", "160 ms antes");
+        expectMarks (oneNote ({ { 1.16, 45 } }), "✗", "160 ms después");
 
-        beginTest (utf8 ("Media velocidad: el margen son 100 ms reales"));
+        beginTest (utf8 ("Media velocidad: el margen son 150 ms reales"));
         // Los segundos de las púas son reales: la nota del segundo 0,5 cae 1 s después de empezar.
-        expectMarks ({ { { 0.5, { 45 } }, { 1.5, { 45 } } }, { { 1.09, 45 }, { 3.11, 45 } }, 0.5, 5.0 }, "✓✗", "al 50 %");
+        expectMarks ({ { { 0.5, { 45 } }, { 1.5, { 45 } } }, { { 1.14, 45 }, { 3.16, 45 } }, 0.5, 5.0 }, "✓✗", "al 50 %");
 
         beginTest (utf8 ("Afinación de la pista: el Re2 de la 6.ª al aire en Drop D"));
         expectMarks ({ { { 1.0, { 38 } } }, { { 1.0, 38 } }, 1.0, 4.0, { 38, 45, 50, 55, 59, 64 } }, "✓", "Re2");
@@ -246,20 +246,21 @@ public:
             };
 
             beginTest (utf8 ("Plazos (") + name + utf8 ("): el ✓ sale antes de ataque + ventana + 20 ms"));
-            for (const auto second : { 0.91, 1.0, 1.09 })
+            for (const auto second : { 0.86, 1.0, 1.14 })
             {
                 const auto decision = playing (asked, second);
                 expect (decision.hit);
-                expectLessThan (decision.at - (songStart + second), window + 0.02);
+                // Un ataque muy adelantado no se puede marcar hasta que la canción llega a la nota.
+                expectLessThan (decision.at - (songStart + second), std::max (window, 1.0 - second) + 0.02);
             }
 
-            beginTest (utf8 ("Plazos (") + name + utf8 ("): el ✗ sale antes de momento + 0,27 s"));
-            for (const auto second : { -1.0, 1.095 })
+            beginTest (utf8 ("Plazos (") + name + utf8 ("): el ✗ sale antes de momento + 0,33 s"));
+            for (const auto second : { -1.0, 1.145 })
             {
                 const auto decision = playing (second < 0.0 ? std::vector<int> {} : wrong, second);
                 expect (! decision.hit);
                 expectEquals (decision.times, 1);
-                expectLessThan (decision.at - (songStart + 1.0), 0.27);
+                expectLessThan (decision.at - (songStart + 1.0), 0.33);
             }
         }
 
