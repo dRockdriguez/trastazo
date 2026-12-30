@@ -60,7 +60,7 @@ const STRING_ENTRIES: Entry[] = [
     text: 'Marco: acorde, todas a la vez',
   },
   {
-    drawing: `<rect x="9" y="5" width="30" height="18" fill="none" stroke="${NOTE_COLOR}" stroke-width="2"/>`,
+    drawing: `<rect x="9" y="5" width="30" height="18" fill="none" stroke="${NOTE_COLOR}" stroke-width="2"/>${symbol('5')}`,
     text: 'Hueco: toca cuando la nota llegue aquí',
   },
   { drawing: symbol('3 4 5', '#ffc94d'), text: 'Trastes donde va la mano' },

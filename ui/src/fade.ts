@@ -15,5 +15,9 @@ export const BAR_LINE_ORDER = FLOOR_ORDER + 1;
 export function opacityAt(timeLeft: number): number {
   const distance = Math.min(Math.max((timeLeft - OPAQUE_SECONDS) / (VISIBLE_SECONDS - OPAQUE_SECONDS), 0), 1);
   const opacity = 1 - (1 - FARTHEST_OPACITY) * distance ** 0.7;
+  return toStep(opacity);
+}
+
+export function toStep(opacity: number): number {
   return Math.round(opacity * STEPS) / STEPS;
 }

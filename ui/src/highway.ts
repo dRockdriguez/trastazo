@@ -26,9 +26,11 @@ import {
   VISIBLE_SECONDS,
   FRETS,
   handZone,
+  slotsIn,
+  showsOwnText,
   type VisibleNote,
 } from './scene';
-import { BAR_LINE_ORDER, opacityAt } from './fade';
+import { BAR_LINE_ORDER, opacityAt, toStep } from './fade';
 import {
   HORIZON_COLOR,
   createBackdrop,
@@ -72,6 +74,9 @@ export class No3DError extends Error {
 
 // Medidas de la escena. Un traste mide 1 de ancho; la línea está en z = 0 y el fondo, en z negativa.
 const VISIBLE_FRETS = 12;
+const NOTE_WIDTH = 0.86;
+const NOTE_HEIGHT = 0.46;
+const TEXT_SIZE = 0.5;
 /** Más ancho que la ventana: una cuerda al aire se toca sin pisar ningún traste. */
 const OPEN_STRING_WIDTH = 40;
 const WHITE = new Color(0xffffff);
@@ -80,8 +85,6 @@ const UNITS_PER_SECOND = 15;
 const STRING_SPACING = 0.62;
 const FIRST_STRING_Y = 0.55;
 const FAR_Z = -VISIBLE_SECONDS * UNITS_PER_SECOND;
-/** Con cuánta antelación se marca en la cuerda el hueco donde caerá una nota. */
-const SLOT_LEAD_TIME = 1;
 // Las notas se pintan de lejos a cerca, y en cada una, el frente y después el número.
 const FACE_ORDER = 0.001;
 const TEXT_ORDER = 0.002;
@@ -281,8 +284,8 @@ export function createHighway(container: HTMLElement): Highway {
       const x = note.open ? center : note.fret - 0.5;
       const y = sceneY(note.level);
       const z = -Math.max(note.timeLeft, 0) * UNITS_PER_SECOND;
-      const width = note.open ? OPEN_STRING_WIDTH : 0.86;
-      const height = note.open ? 0.16 : 0.46;
+      const width = note.open ? OPEN_STRING_WIDTH : NOTE_WIDTH;
+      const height = note.open ? 0.16 : NOTE_HEIGHT;
 
       const opacity = opacityAt(note.timeLeft);
 
@@ -305,20 +308,10 @@ export function createHighway(container: HTMLElement): Highway {
         face.renderOrder = z + FACE_ORDER;
         face.position.set(x, y, z + 0.085);
         face.scale.set(width, height, 1);
-        if (note.timeLeft > 0 && note.timeLeft < SLOT_LEAD_TIME) {
-          const marker = slots.nextItem();
-          marker.material.color.set(note.color).multiplyScalar(1 - note.timeLeft / SLOT_LEAD_TIME);
-          marker.position.set(x, y, 0.05);
-          marker.scale.set(width, height, 1);
-        }
       }
 
-      const text = texts.nextItem();
-      text.material = labelFor(note.text, opacity);
-      text.position.set(x, y, z + 0.1);
-      text.scale.set(0.5, 0.5, 1);
       // Las notas cercanas se pintan encima de las lejanas; sin esto el número de detrás asoma.
-      text.renderOrder = z + TEXT_ORDER;
+      if (showsOwnText(note)) drawText(note.text, opacity, x, y, z + 0.1, z + TEXT_ORDER);
 
       if (note.tail > 0) {
         const length = note.tail * UNITS_PER_SECOND;
@@ -339,6 +332,15 @@ export function createHighway(container: HTMLElement): Highway {
       // El marco se ciñe a las notas pisadas y solo crece en altura con las cuerdas al aire.
       if (note.group !== null) expand(chords, note.group, x, y, width, z, note.open, opacity);
     }
+    for (const { fret, level, color, text, intensity } of slotsIn(notes)) {
+      const x = fret - 0.5;
+      const y = sceneY(level);
+      const marker = slots.nextItem();
+      marker.material.color.set(color).multiplyScalar(intensity);
+      marker.position.set(x, y, 0.05);
+      marker.scale.set(NOTE_WIDTH, NOTE_HEIGHT, 1);
+      drawText(text, toStep(intensity), x, y, 0.06, TEXT_ORDER);
+    }
     for (const bounds of chords.values()) {
       const { bottom, top, z, opacity } = bounds;
       // Un acorde solo con cuerdas al aire no tiene trastes a los que ceñirse.
@@ -352,6 +354,14 @@ export function createHighway(container: HTMLElement): Highway {
       border.scale.set(right - left + 0.3, top - bottom + 0.75, 0.05);
     }
     for (const pool of notePools) pool.finish();
+  }
+
+  function drawText(content: string, opacity: number, x: number, y: number, z: number, order: number): void {
+    const text = texts.nextItem();
+    text.material = labelFor(content, opacity);
+    text.position.set(x, y, z);
+    text.scale.set(TEXT_SIZE, TEXT_SIZE, 1);
+    text.renderOrder = order;
   }
 
   function destroy(): void {

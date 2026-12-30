@@ -92,6 +92,39 @@ export function stringsInUse(notes: VisibleNote[]): Set<number> {
   return new Set(notes.filter(({ timeLeft }) => timeLeft <= LEAD_TIME).map(({ string }) => string));
 }
 
+/** Con cuánta antelación se marca en la cuerda el hueco donde caerá una nota. */
+const SLOT_LEAD_TIME = 1;
+/** Desde aquí la nota ya se ve encima de su hueco. */
+const SLOT_OVERLAP_TIME = 0.1;
+
+/** El sitio de la cuerda donde va a caer una nota. */
+export interface Slot {
+  string: number;
+  level: number;
+  color: string;
+  fret: number;
+  text: string;
+  /** De 0 a 1: crece según se acerca la nota. */
+  intensity: number;
+}
+
+/** Los huecos que se ven. Si van a caer varias notas en el mismo sitio, manda la primera. */
+export function slotsIn(notes: VisibleNote[]): Slot[] {
+  const slots = new Map<string, Slot>();
+  for (const { timeLeft, string, level, color, fret, text, open } of notes) {
+    if (open || timeLeft <= 0 || timeLeft >= SLOT_LEAD_TIME) continue;
+    const place = `${string} ${fret}`;
+    if (slots.has(place)) continue;
+    slots.set(place, { string, level, color, fret, text, intensity: 1 - timeLeft / SLOT_LEAD_TIME });
+  }
+  return [...slots.values()];
+}
+
+/** Mientras cae en su hueco, la nota no pinta su número: ya lo lleva el hueco, y se vería doble. */
+export function showsOwnText({ timeLeft, open }: VisibleNote): boolean {
+  return open || timeLeft <= 0 || timeLeft >= SLOT_OVERLAP_TIME;
+}
+
 /** Los trastes de una guitarra. */
 export const FRETS = 24;
 

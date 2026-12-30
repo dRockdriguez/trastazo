@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createScene, stringsInUse, VISIBLE_SECONDS, handZone, type VisibleNote } from '../src/scene';
+import {
+  createScene,
+  stringsInUse,
+  VISIBLE_SECONDS,
+  handZone,
+  slotsIn,
+  showsOwnText,
+  type VisibleNote,
+} from '../src/scene';
 
 const LOW_AT_BOTTOM = false;
 const LOW_ON_TOP = true;
@@ -249,5 +257,63 @@ describe('Qué se ilumina', () => {
     // Pasada la última nota del 12, lo próximo es el 13.
     expect(handZone(scene.at(1.52, false))).toMatchObject({ from: 13 });
     expect(handZone(scene.at(3, false))).toMatchObject({ from: 3 });
+  });
+});
+
+describe('Hueco de la próxima nota', () => {
+  const slots = (events: NoteEvent[], seconds: number) =>
+    slotsIn(view(events, seconds)).map(({ string, fret, text }) => [string, fret, text]);
+
+  it.each([
+    ['corta', 0.25],
+    ['larga', 1],
+  ])('Nota %s: el hueco lleva el número de su traste durante el segundo anterior', (_, duration) => {
+    const events = [note({ start: 2, duration, string: 2, fret: 7 })];
+
+    expect(slots(events, 0.9)).toEqual([]);
+    expect(slots(events, 1.1)).toEqual([[2, 7, '7']]);
+    expect(slots(events, 1.99)).toEqual([[2, 7, '7']]);
+    expect(slots(events, 2)).toEqual([]);
+  });
+
+  it('gana intensidad según se acerca la nota', () => {
+    const intensity = (seconds: number) => slotsIn(view([note({ start: 2 })], seconds))[0]?.intensity;
+
+    expect(intensity(1.25)).toBeCloseTo(0.25, 6);
+    expect(intensity(1.75)).toBeCloseTo(0.75, 6);
+  });
+
+  it('Acorde: cada hueco lleva su número', () => {
+    const events = [note({ start: 2, string: 1, fret: 3 }), note({ start: 2, string: 2, fret: 5 })];
+
+    expect(slots(events, 1.5)).toEqual([
+      [1, 3, '3'],
+      [2, 5, '5'],
+    ]);
+  });
+
+  it('Nota muerta: el hueco lleva una X', () => {
+    expect(slots([note({ start: 2, dead: true })], 1.5)).toEqual([[1, 5, 'X']]);
+  });
+
+  it('Cuerda al aire: no tiene hueco', () => {
+    expect(slots([note({ start: 2, fret: 0 })], 1.5)).toEqual([]);
+  });
+
+  it('dos notas seguidas en el mismo sitio comparten el hueco, con el texto de la primera', () => {
+    const events = [note({ start: 2, dead: true }), note({ start: 2.25 })];
+
+    expect(slots(events, 1.5)).toEqual([[1, 5, 'X']]);
+    expect(slots(events, 2.1)).toEqual([[1, 5, '5']]);
+  });
+
+  it('Un solo número: al caer en su hueco, la nota no pinta el suyo hasta que llega', () => {
+    const shown = (fret: number, seconds: number) =>
+      view([note({ start: 2, duration: 1, fret })], seconds).map(showsOwnText);
+
+    expect(shown(5, 1.8)).toEqual([true]);
+    expect(shown(5, 1.95)).toEqual([false]);
+    expect(shown(5, 2)).toEqual([true]);
+    expect(shown(0, 1.95)).toEqual([true]);
   });
 });

@@ -75,6 +75,29 @@ Cada cuerda SHALL tener un color distinto del de las demás, y cada nota SHALL l
 - **WHEN** pasa una nota muerta, que Guitar Pro escribe con una X
 - **THEN** muestra una X en lugar del número de traste
 
+### Requirement: Hueco de la próxima nota
+Durante el segundo anterior a cada nota pisada, la autopista SHALL marcar en su cuerda el hueco donde caerá, con el número del traste o una X si es una nota muerta. El hueco y su número SHALL ganar intensidad según se acerca la nota. Las notas al aire no tienen hueco.
+
+#### Scenario: Nota corta y nota larga
+- **WHEN** faltan 0,5 segundos para una nota en el traste 7, dure lo que dure
+- **THEN** su cuerda muestra un hueco en el traste 7 con un 7
+
+#### Scenario: Huecos de un acorde
+- **WHEN** faltan 0,5 segundos para un acorde con el traste 3 en una cuerda y el 5 en otra
+- **THEN** cada cuerda muestra su hueco, uno con un 3 y el otro con un 5
+
+#### Scenario: Hueco de una nota muerta
+- **WHEN** faltan 0,5 segundos para una nota muerta pisada
+- **THEN** su hueco muestra una X
+
+#### Scenario: Notas seguidas en el mismo sitio
+- **WHEN** van a caer dos notas en la misma cuerda y el mismo traste en menos de un segundo
+- **THEN** se ve un solo hueco, con el texto de la primera
+
+#### Scenario: La nota cae en su hueco
+- **WHEN** la nota se superpone a su hueco
+- **THEN** se lee un solo número
+
 ### Requirement: Estela de las notas largas
 Las notas largas SHALL dejar una estela que dure lo mismo que la nota. Una nota ligada a la anterior alarga la estela y no aparece como nota nueva.
 
