@@ -1,5 +1,7 @@
 #include "LibraryController.h"
 
+#include "AtomicWrite.h"
+
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <algorithm>
@@ -187,6 +189,13 @@ void LibraryController::flush()
         return;
 
     unsavedSince = now();
+    if (! writeFailureReported)
+        reportWriteFailure();
+}
+
+void LibraryController::reportWriteFailure()
+{
+    writeFailureReported = true;
     send (WriteFailed {});
 }
 
@@ -194,7 +203,7 @@ bool LibraryController::publish (Library updated)
 {
     if (! keep (std::move (updated)))
     {
-        send (WriteFailed {});
+        reportWriteFailure();
         return false;
     }
 
@@ -217,6 +226,7 @@ bool LibraryController::keep (Library updated)
 
     library = std::move (updated);
     unsavedSince.reset();
+    writeFailureReported = false;
     return true;
 }
 
@@ -247,7 +257,7 @@ AddOutcome LibraryController::add (const AddSong& command)
         return AddOutcome::duplicate;
 
     const auto copy = copyOf (song);
-    if (songs.createDirectory().failed() || ! copy.replaceWithData (command.data.getData(), command.data.getSize()))
+    if (! writeDataAtomically (copy, command.data))
         return AddOutcome::failed;
 
     auto updated = library;

@@ -47,12 +47,14 @@ public:
     explicit LibraryStore (const juce::File& folderToUse);
 
     // Sin índice, o con uno que no se entiende, está vacía.
-    Library load() const;
+    Library load();
 
     // Un índice que no se entiende se aparta antes como library.json.damaged, para no perderlo.
+    // Uno que no se puede leer, ahora o cuando se cargó, no se toca: devuelve false.
     bool save (const Library& library) const;
 
 private:
     const juce::File index;
+    bool wasUnreadable = false; // lo cargado no es lo que había: no se puede escribir encima
 };
 }

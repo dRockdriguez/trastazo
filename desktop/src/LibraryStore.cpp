@@ -114,31 +114,51 @@ bool readAll (const juce::var& value, std::optional<Item> (*read) (const juce::v
     return true;
 }
 
-// Con una sola entrada que no se entienda, no se entiende el índice: al guardar se perdería.
-std::optional<Library> readIndex (const juce::File& index)
+struct Index
 {
-    const auto json = juce::JSON::parse (index);
+    enum class State { missing, unreadable, damaged, read };
+
+    State state;
+    Library library; // vacía salvo en `read`
+};
+
+// Con una sola entrada que no se entienda, no se entiende el índice: al guardar se perdería.
+Index readIndex (const juce::File& file)
+{
+    if (! file.exists())
+        return { Index::State::missing, {} };
+
+    juce::MemoryBlock data;
+    if (! file.loadFileAsData (data))
+        return { Index::State::unreadable, {} };
+
+    const auto json = juce::JSON::parse (data.toString());
 
     Library library;
     if (! readAll (json["folders"], readFolder, library.folders) || ! readAll (json["songs"], readSong, library.songs))
-        return std::nullopt;
+        return { Index::State::damaged, {} };
 
-    return library;
+    return { Index::State::read, std::move (library) };
 }
 }
 
 LibraryStore::LibraryStore (const juce::File& folderToUse) : index (folderToUse.getChildFile ("library.json")) {}
 
-Library LibraryStore::load() const
+Library LibraryStore::load()
 {
-    return readIndex (index).value_or (Library());
+    auto loaded = readIndex (index);
+    wasUnreadable = loaded.state == Index::State::unreadable;
+    return std::move (loaded.library);
 }
 
 bool LibraryStore::save (const Library& library) const
 {
+    const auto state = readIndex (index).state;
+    if (wasUnreadable || state == Index::State::unreadable)
+        return false;
+
     // Sin pisar uno apartado antes.
-    if (index.existsAsFile() && ! readIndex (index).has_value()
-        && ! index.moveFileTo (index.getSiblingFile ("library.json.damaged").getNonexistentSibling()))
+    if (state == Index::State::damaged && ! index.moveFileTo (index.getSiblingFile ("library.json.damaged").getNonexistentSibling()))
         return false;
 
     const auto json = makeObject ({ { "version", 1 },

@@ -5,6 +5,12 @@
 #include <cstring>
 #include <vector>
 
+#if ! JUCE_WINDOWS
+ #include <csignal>
+ #include <sys/resource.h>
+ #include <sys/stat.h>
+#endif
+
 namespace
 {
 using namespace trastazo;
@@ -709,6 +715,107 @@ public:
             expect (index.deleteRecursively());
             rig.controller.handle (RecordPractice { "uno", 1.0, 0, true });
             expectSeconds (rig.saved(), 43.5);
+        }
+
+        beginTest (utf8 ("Un índice que no se pudo leer al arrancar nunca se pisa"));
+        {
+            const TemporaryFolder temporary;
+            const auto index = temporary.library().getChildFile ("library.json");
+            expect (index.getChildFile ("ocupado").create().wasOk());
+
+            LibraryController controller (temporary.library());
+            std::vector<LibraryEvent> events;
+            controller.onEvent = [&events] (const LibraryEvent& event) { events.push_back (event); };
+
+            expect (index.deleteRecursively());
+            expect (LibraryStore (temporary.library()).save (playedLibrary()));
+            controller.handle (CreateFolder { "Ensayo" });
+
+            expectData (LibraryStore (temporary.library()).load());
+            expect (! events.empty() && std::holds_alternative<WriteFailed> (events.back()), "writeFailed");
+        }
+
+       #if ! JUCE_WINDOWS
+        beginTest (utf8 ("Un índice sin permiso de lectura, al arrancar o al escribir, ni se pisa ni se aparta"));
+        {
+            for (const auto lockedAtStart : { true, false })
+            {
+                const TemporaryFolder temporary;
+                expect (LibraryStore (temporary.library()).save (playedLibrary()));
+                const auto index = temporary.library().getChildFile ("library.json");
+                const auto path = index.getFullPathName();
+                if (lockedAtStart)
+                    expectEquals (chmod (path.toRawUTF8(), 0), 0);
+
+                LibraryController controller (temporary.library());
+                if (lockedAtStart)
+                    expectEquals (chmod (path.toRawUTF8(), 0600), 0);
+                else
+                    expectEquals (chmod (path.toRawUTF8(), 0), 0);
+
+                controller.handle (CreateFolder { "Ensayo" });
+                expectEquals (chmod (path.toRawUTF8(), 0600), 0);
+
+                const auto library = LibraryStore (temporary.library()).load();
+                expectData (library);
+                if (lockedAtStart)
+                    expectNames (library, { "Rock", "Directo" });
+                expect (! index.getSiblingFile ("library.json.damaged").exists(), utf8 ("No está dañado"));
+            }
+        }
+
+        beginTest (utf8 ("Una copia que no cabe entera en el disco da failed y no deja nada"));
+        {
+            Rig rig;
+            juce::MemoryBlock data (100000, true);
+
+            // Como un disco lleno: ningún archivo puede pasar de 4096 bytes.
+            rlimit previous {};
+            getrlimit (RLIMIT_FSIZE, &previous);
+            const auto previousHandler = std::signal (SIGXFSZ, SIG_IGN);
+            const rlimit limited { 4096, previous.rlim_max };
+            expectEquals (setrlimit (RLIMIT_FSIZE, &limited), 0);
+            rig.add ("larga.gp", data);
+            setrlimit (RLIMIT_FSIZE, &previous);
+            std::signal (SIGXFSZ, previousHandler);
+
+            expectFailed (rig, "larga.gp");
+            expectEquals (static_cast<int> (rig.saved().songs.size()), 0);
+            expectEquals (rig.temporary.library().getChildFile ("songs").getNumberOfChildFiles (juce::File::findFiles), 0);
+        }
+       #endif
+
+        beginTest (utf8 ("Con el índice sin poder escribirse, los reintentos avisan una sola vez hasta que una escritura sale bien"));
+        {
+            Rig rig (playedLibrary());
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            const auto block = [this, &index]
+            {
+                expect (index.deleteFile());
+                expect (index.getChildFile ("ocupado").create().wasOk());
+            };
+            const auto retry = [&rig]
+            {
+                rig.now += 5000;
+                rig.controller.tick();
+            };
+
+            block();
+            rig.controller.handle (RecordPractice { "uno", 2.0, 0, false });
+            retry();
+            retry();
+            retry();
+            expectEquals (static_cast<int> (rig.all<WriteFailed>().size()), 1);
+
+            expect (index.deleteRecursively());
+            retry();
+            expectSeconds (rig.saved(), 42.5);
+
+            block();
+            rig.controller.handle (RecordPractice { "uno", 1.0, 0, false });
+            retry();
+            retry();
+            expectEquals (static_cast<int> (rig.all<WriteFailed>().size()), 2);
         }
 
         beginTest (utf8 ("Si no se puede escribir la copia, da failed y no deja entrada"));

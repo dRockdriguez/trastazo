@@ -36,7 +36,7 @@ private:
     void apply (const MoveSongs&);
     void apply (const SetSongTrack&);
     void apply (const RecordPractice&);
-    /** Escribe lo que falte, o manda `WriteFailed` y vuelve a intentarlo más tarde. */
+    /** Escribe lo que falte, o vuelve a intentarlo más tarde; `WriteFailed` solo la primera vez. */
     void flush();
     /** Si no está ya, guarda la copia y después el índice. Si algo falla, no queda ni entrada ni copia. */
     AddOutcome add (const AddSong&);
@@ -49,13 +49,15 @@ private:
     /** La de ese identificador, o el final de `library.songs`. */
     std::vector<LibrarySong>::const_iterator find (const juce::String& id) const;
     juce::File copyOf (const LibrarySong&) const;
+    void reportWriteFailure();
     void send (const LibraryEvent&);
 
     const std::function<juce::int64()> now;
     const juce::File songs;
-    const LibraryStore store;
+    LibraryStore store;
     Library library; // lo del índice, más lo practicado sin escribir
     std::optional<juce::int64> unsavedSince;
+    bool writeFailureReported = false; // hasta que se escriba, los reintentos no avisan
 
     JUCE_DECLARE_NON_COPYABLE (LibraryController)
 };
