@@ -210,7 +210,8 @@ input[type='checkbox'] {
 }
 
 /* Las tres listas empiezan a la misma altura, detrás de "Entrada", "Salida" y "Plugin". */
-.sound select {
+.sound select,
+.recording select {
   min-width: 0;
   min-height: 44px;
   padding: 0.5rem;
@@ -461,7 +462,8 @@ input[type='checkbox'] {
 }
 
 /* Debajo de la autopista, para no taparla. */
-.missing-sounds {
+.missing-sounds,
+.recording-notice {
   padding: 0.5rem 1rem 0;
   font-size: 0.875rem;
   text-align: center;
@@ -504,8 +506,15 @@ input[type='checkbox'] {
   visibility: hidden;
 }
 
-/* El botón y su volumen, siempre juntos. */
-.metronome {
+/* Hay cámaras con nombres muy largos. */
+.recording select {
+  max-width: 12rem;
+}
+
+/* El botón y su volumen o su cámara, siempre juntos. */
+.metronome,
+.recording,
+.recording label:not([hidden]) {
   display: flex;
   align-items: center;
   gap: 0.5rem;

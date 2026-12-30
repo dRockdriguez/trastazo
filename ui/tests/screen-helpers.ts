@@ -1,5 +1,6 @@
 import { expect, vi } from 'vitest';
 import type { DrumsView, Highway, StringsView, View } from '../src/highway';
+import type { VideoEnvironment } from '../src/playback-panel';
 import { createScreen } from '../src/screen';
 import type { SoundBridge, SoundCommand, SoundState } from '../src/sound-bridge';
 import { readTestScore } from './helpers';
@@ -22,7 +23,7 @@ let lead: number;
 let frameCallbacks: (() => void)[];
 export let highways: FakeHighway[];
 
-function createFakeHighway(container: HTMLElement): Highway {
+export function createFakeHighway(container: HTMLElement): Highway {
   const fake: FakeHighway = { container, lastView: null, destroyed: false };
   highways.push(fake);
   return {
@@ -52,10 +53,14 @@ export function startAppInBrowser(): void {
   createScreen(root);
 }
 
-/** `sound` es el puente con la app de escritorio. Sin él, la página está en el navegador. */
+/**
+ * `sound` es el puente con la app de escritorio. Sin él, la página está en el navegador.
+ * `video`, lo que hace falta para grabar, que en el navegador tampoco está.
+ */
 export function startApp(
   createHighway: (container: HTMLElement) => Highway = createFakeHighway,
   sound: SoundBridge | null = null,
+  video: VideoEnvironment | null = null,
 ): void {
   prepareRoot();
   createScreen(root, {
@@ -65,6 +70,7 @@ export function startApp(
     onEachFrame: (draw) => frameCallbacks.push(draw),
     createHighway,
     sound,
+    video,
   });
 }
 

@@ -3,15 +3,19 @@ import { createFrameReport } from './frame-report';
 import { createHighway } from './highway';
 import { createPlaybackPanel, type Environment } from './playback-panel';
 import { createPreparation } from './preparation';
+import { createRecording } from './recording';
 import type { Score } from './score-reader';
 import { createSelection, selectTrack, setTrackEnabled, type TrackSelection } from './selection';
 import { createSongClock } from './song-clock';
 import { createSound } from './sound';
 import { createSoundBridge } from './sound-bridge';
 import { createTracksPanel } from './tracks-panel';
+import { createVideoBridge } from './video-bridge';
+import { canRecord, prepare } from './video-encoder';
 
 const frameNow = () => performance.now() / 1000;
 const soundBridge = createSoundBridge(window);
+const videoBridge = createVideoBridge(window);
 const songClock = soundBridge ? createSongClock(soundBridge, frameNow) : { now: frameNow, lead: () => 0 };
 
 const browserEnvironment: Environment = {
@@ -26,6 +30,13 @@ const browserEnvironment: Environment = {
   },
   createHighway,
   sound: soundBridge,
+  video: videoBridge && {
+    bridge: videoBridge,
+    mediaDevices: navigator.mediaDevices,
+    // Sin permiso para usar cámaras, la ventana web no tiene `mediaDevices`.
+    canRecord: () => Boolean(navigator.mediaDevices) && canRecord(),
+    prepare: () => prepare(),
+  },
 };
 
 interface OpenScore {
@@ -36,7 +47,7 @@ interface OpenScore {
 
 /** Las dos pantallas, preparación y juego, y el paso de una a otra. */
 export function createScreen(root: HTMLElement, environment: Environment = browserEnvironment): void {
-  const { sound: bridge } = environment;
+  const { sound: bridge, video } = environment;
   let current: OpenScore | null = null;
 
   const tracksPanel = createTracksPanel({
@@ -48,7 +59,8 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     fold: (open) => bridge?.send({ type: 'setTracksPanelOpen', open }),
   });
   const sound = bridge && createSound(bridge, tracksPanel);
-  const playback = createPlaybackPanel(environment, tracksPanel.element, sound?.metronome ?? null);
+  const recording = sound && video && createRecording(video, sound.system);
+  const playback = createPlaybackPanel(environment, tracksPanel.element, sound?.metronome ?? null, recording);
   if (bridge) {
     const reportFrame = createFrameReport(environment.frameNow, bridge.send);
     environment.onEachFrame(() => reportFrame(playback.isSongMoving()));
@@ -78,6 +90,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   const backButton = createButton('Volver a la preparación');
   backButton.addEventListener('click', () => {
     playback.pause();
+    recording?.turnOff();
     showStage(preparation);
   });
   const songTitle = document.createElement('h1');
