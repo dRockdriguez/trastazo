@@ -32,6 +32,11 @@ Al pasar por la línea, cada nota comprobada SHALL quedar marcada con ✓ si se 
 - **WHEN** llega su resultado
 - **THEN** la marca se ve en su cuerda y traste, sobre la línea, durante al menos 0,5 s
 
+#### Scenario: Marcas que se pisan
+- **GIVEN** la marca de una nota todavía a la vista
+- **WHEN** llega la de una nota posterior que se dibujaría encima, entera o en parte
+- **THEN** solo se ve la de la nota más reciente
+
 #### Scenario: Canción en pausa antes de llegar
 - **WHEN** la canción se para antes de que una nota llegue a la línea
 - **THEN** esa nota no lleva marca

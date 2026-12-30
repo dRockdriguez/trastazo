@@ -86,7 +86,7 @@ export function createMarks(): Marks {
         if (seconds >= until || (wentBack && start >= seconds - LANDING_SECONDS)) marks.delete(index);
       }
       latest = seconds;
-      return [...marks.values()];
+      return [...marks.values()].sort((a, b) => a.start - b.start);
     },
   };
 }

@@ -138,3 +138,14 @@ describe('Marca al pasar por la línea', () => {
     expect(at(1.51)).toEqual([]);
   });
 });
+
+describe('Orden de las marcas', () => {
+  it('van por el momento de su nota, aunque los resultados lleguen en otro orden', () => {
+    const { marks, at } = createChecked();
+    at(2.2);
+    marks.receive({ target: 7, marks: [[1, true]] });
+    marks.receive({ target: 7, marks: [[0, false]] });
+
+    expect(at(2.2)).toEqual([[1, false], [2, true]]);
+  });
+});

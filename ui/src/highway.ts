@@ -27,6 +27,7 @@ import {
   FRETS,
   handZone,
   type VisibleMark,
+  uncovered,
   type VisibleNote,
 } from './scene';
 import { BAR_LINE_ORDER, glowAt, opacityAt } from './fade';
@@ -278,15 +279,19 @@ export function createHighway(container: HTMLElement): Highway {
   /** Con símbolo y en blanco, porque el verde y el rojo ya son colores de cuerda. */
   function drawMarks(shown: VisibleMark[], sceneY: (level: number) => number): void {
     marks.begin();
-    for (const { hit, level, fret, chord } of shown) {
+    const placed = shown.map(({ hit, level, fret, chord }) => ({
+      hit,
+      x: fret === null ? center : fret - 0.5,
+      // En un acorde va encima del grupo, para no tapar ninguno de sus trastes.
+      y: sceneY(level) + (chord ? STRING_SPACING : 0),
+    }));
+    for (const { hit, x, y } of uncovered(placed, MARK_SIZE)) {
       const mark = marks.nextItem();
       mark.material = labelFor(hit ? '✓' : '✗', 1);
       // Se ve aunque la tape la siguiente nota.
       mark.material.depthTest = false;
       mark.renderOrder = MARK_ORDER;
-      // En un acorde va encima del grupo, para no tapar ninguno de sus trastes.
-      const above = chord ? STRING_SPACING : 0;
-      mark.position.set(fret === null ? center : fret - 0.5, sceneY(level) + above, 0.2);
+      mark.position.set(x, y, 0.2);
       mark.scale.set(MARK_SIZE, MARK_SIZE, 1);
     }
     marks.finish();

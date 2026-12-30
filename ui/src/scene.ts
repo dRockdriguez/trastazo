@@ -49,6 +49,17 @@ export function visibleMarks(marks: ShownMark[], stringCount: number, lowOnTop: 
   });
 }
 
+/**
+ * Las marcas que se ven. Van de la nota más antigua a la más reciente, y la que queda pisada por una
+ * posterior no se dibuja: un ✓ encima de un ✗ no se entiende.
+ */
+export function uncovered<T extends { x: number; y: number }>(marks: T[], size: number): T[] {
+  return marks.filter(
+    (mark, index) =>
+      !marks.slice(index + 1).some((later) => Math.abs(later.x - mark.x) < size && Math.abs(later.y - mark.y) < size),
+  );
+}
+
 export interface HighwayScene {
   /** Notas que suenan en ese segundo de la canción o que llegan en los `visibleSeconds` siguientes. */
   at(seconds: number, lowOnTop: boolean, visibleSeconds: number): VisibleNote[];
