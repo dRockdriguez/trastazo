@@ -23,10 +23,16 @@ private:
     void apply (const AddSong&);
     void apply (const OpenSong&);
     void apply (const RemoveSong&);
+    void apply (const CreateFolder&);
+    void apply (const RenameFolder&);
     /** Si no está ya, guarda la copia y después el índice. Si algo falla, no queda ni entrada ni copia. */
     AddOutcome add (const AddSong&);
     /** Escribe el índice y, solo si se ha podido, se queda con él. */
     bool keep (Library updated);
+    /** `keep` y después manda la biblioteca, o `WriteFailed` si no se ha podido. */
+    bool publish (Library updated);
+    /** Ni vacío, ni reservado, ni el de otra carpeta que no sea `id`. */
+    bool isFreeName (const juce::String& name, const juce::String& id) const;
     /** La de ese identificador, o el final de `library.songs`. */
     std::vector<LibrarySong>::const_iterator find (const juce::String& id) const;
     juce::File copyOf (const LibrarySong&) const;

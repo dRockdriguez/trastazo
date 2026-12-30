@@ -307,6 +307,111 @@ public:
             }
         }
 
+        beginTest (utf8 ("Crear carpetas guarda cada una con su nombre sin espacios sobrantes, y lo dice"));
+        {
+            Rig rig;
+            rig.add ("demo.gp", bytes ("abc"));
+            rig.events.clear();
+
+            rig.controller.handle (CreateFolder { "  Rock  " });
+            rig.controller.handle (CreateFolder { utf8 ("Para  el sábado") });
+
+            const auto library = rig.saved();
+            expectNames (library, { "Rock", utf8 ("Para  el sábado") });
+            if (library.folders.size() == 2)
+            {
+                expect (library.folders[0].id.isNotEmpty(), "id");
+                expect (library.folders[0].id != library.folders[1].id, "id repetido");
+            }
+            expectEquals (static_cast<int> (library.songs.size()), 1);
+
+            const auto listed = rig.all<Library>();
+            expectEquals (static_cast<int> (listed.size()), 2);
+            if (listed.size() == 2)
+                expectNames (listed.back(), { "Rock", utf8 ("Para  el sábado") });
+        }
+
+        beginTest (utf8 ("Renombrar una carpeta cambia solo su nombre, también si solo cambian mayúsculas o tildes"));
+        {
+            Rig rig;
+            rig.controller.handle (CreateFolder { "Rock" });
+            rig.controller.handle (CreateFolder { "Ensayo" });
+            const auto ids = folderIds (rig, 2);
+            if (ids.size() == 2)
+            {
+                rig.events.clear();
+                rig.controller.handle (RenameFolder { ids[0], "  Directo " });
+                expectNames (rig.saved(), { "Directo", "Ensayo" });
+
+                rig.controller.handle (RenameFolder { ids[0], utf8 ("DIRECTÓ") });
+                expectNames (rig.saved(), { utf8 ("DIRECTÓ"), "Ensayo" });
+                expect (folderIds (rig, 2) == ids, "Han cambiado los identificadores");
+
+                const auto listed = rig.all<Library>();
+                expectEquals (static_cast<int> (listed.size()), 2);
+                if (listed.size() == 2)
+                    expectNames (listed.back(), { utf8 ("DIRECTÓ"), "Ensayo" });
+            }
+        }
+
+        beginTest (utf8 ("Un nombre vacío, repetido sin contar mayúsculas ni tildes, «Sin carpeta» o «Todas» no crea ni renombra nada"));
+        {
+            Rig rig;
+            rig.controller.handle (CreateFolder { utf8 ("Éxitos") });
+            rig.controller.handle (CreateFolder { "Rock" });
+            const auto ids = folderIds (rig, 2);
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            const auto before = index.loadFileAsString();
+
+            for (const auto* name : { "", "   ", "Rock", "  rOCK ", "exitos", "ÉXITOS", "éxitos",
+                                      "Sin carpeta", " SIN CARPETA ", "Sín carpeta", "Todas", "todas", "TODÁS" })
+            {
+                logMessage (juce::String ("  ") + utf8 (name).quoted());
+                rig.events.clear();
+
+                rig.controller.handle (CreateFolder { utf8 (name) });
+                // «Éxitos» y sus variantes solo están repetidos para la otra carpeta.
+                if (ids.size() == 2)
+                    rig.controller.handle (RenameFolder { ids[1], utf8 (name) == "Rock" || utf8 (name) == "  rOCK "
+                                                                      ? utf8 ("Éxitos")
+                                                                      : utf8 (name) });
+
+                expectEquals (index.loadFileAsString(), before);
+                expect (rig.all<Library>().empty(), "No ha cambiado nada: no se manda la biblioteca");
+                expect (rig.all<WriteFailed>().empty(), "writeFailed");
+            }
+        }
+
+        beginTest (utf8 ("Renombrar una carpeta que no está no cambia nada"));
+        {
+            Rig rig;
+            rig.controller.handle (CreateFolder { "Rock" });
+            rig.events.clear();
+
+            rig.controller.handle (RenameFolder { "no-existe", "Directo" });
+
+            expectNames (rig.saved(), { "Rock" });
+            expect (rig.all<Library>().empty(), "No ha cambiado nada: no se manda la biblioteca");
+        }
+
+        beginTest (utf8 ("Si no se puede escribir el índice, crear una carpeta da writeFailed y no queda"));
+        {
+            Rig rig;
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            expect (index.getChildFile ("ocupado").create().wasOk());
+
+            rig.controller.handle (CreateFolder { "Rock" });
+
+            expectEquals (static_cast<int> (rig.all<WriteFailed>().size()), 1);
+            for (const auto& listed : rig.all<Library>())
+                expectNames (listed, {});
+
+            // Tampoco aparece después, al crear otra que sí se puede guardar.
+            expect (index.deleteRecursively());
+            rig.controller.handle (CreateFolder { "Directo" });
+            expectNames (rig.saved(), { "Directo" });
+        }
+
         beginTest (utf8 ("Si no se puede escribir la copia, da failed y no deja entrada"));
         {
             Rig rig;
@@ -347,6 +452,25 @@ private:
         juce::MemoryBlock data;
         expect (file.loadFileAsData (data), "No está " + file.getFullPathName());
         expect (data == expected, "El contenido no es el mismo");
+    }
+
+    void expectNames (const Library& library, const juce::StringArray& names)
+    {
+        juce::StringArray actual;
+        for (const auto& folder : library.folders)
+            actual.add (folder.name);
+
+        expectEquals (actual.joinIntoString (" | "), names.joinIntoString (" | "));
+    }
+
+    std::vector<juce::String> folderIds (const Rig& rig, int count)
+    {
+        std::vector<juce::String> ids;
+        for (const auto& folder : rig.saved().folders)
+            ids.push_back (folder.id);
+
+        expectEquals (static_cast<int> (ids.size()), count);
+        return ids;
     }
 
     juce::String onlyId (const Rig& rig)

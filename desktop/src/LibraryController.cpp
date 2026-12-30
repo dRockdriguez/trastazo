@@ -12,6 +12,23 @@ juce::String sha256Of (const juce::MemoryBlock& data)
 {
     return juce::SHA256 (data.getData(), data.getSize()).toHexString();
 }
+
+// Para comparar nombres sin mayúsculas ni tildes, como la página. Las mayúsculas acentuadas se cambian
+// aquí porque pasar a minúsculas fuera del ASCII depende del sistema.
+juce::String folded (const juce::String& name)
+{
+    const auto plain = name.replaceCharacters (juce::String::fromUTF8 ("ÁÉÍÓÚÜÑáéíóúüñ"), "AEIOUUNaeiouun");
+
+    juce::String result;
+    for (auto character = plain.getCharPointer(); ! character.isEmpty();)
+    {
+        const auto next = character.getAndAdvance();
+        if (next < 0x300 || next > 0x36f) // las tildes sueltas
+            result << juce::String::charToString (next);
+    }
+
+    return result.toLowerCase();
+}
 }
 
 LibraryController::LibraryController (const juce::File& folderToUse)
@@ -52,14 +69,52 @@ void LibraryController::apply (const RemoveSong& command)
     const auto copy = copyOf (*song);
     auto updated = library;
     updated.songs.erase (updated.songs.begin() + (song - library.songs.begin()));
+    if (publish (std::move (updated)))
+        copy.deleteFile();
+}
+
+void LibraryController::apply (const CreateFolder& command)
+{
+    const auto name = command.name.trim();
+    if (! isFreeName (name, {}))
+        return;
+
+    auto updated = library;
+    updated.folders.push_back ({ juce::Uuid().toDashedString(), name });
+    publish (std::move (updated));
+}
+
+void LibraryController::apply (const RenameFolder& command)
+{
+    const auto name = command.name.trim();
+    auto updated = library;
+    const auto folder = std::find_if (updated.folders.begin(), updated.folders.end(),
+                                      [&command] (const LibraryFolder& other) { return other.id == command.id; });
+    if (folder == updated.folders.end() || ! isFreeName (name, command.id))
+        return;
+
+    folder->name = name;
+    publish (std::move (updated));
+}
+
+bool LibraryController::publish (Library updated)
+{
     if (! keep (std::move (updated)))
     {
         send (WriteFailed {});
-        return;
+        return false;
     }
 
-    copy.deleteFile();
     send (library);
+    return true;
+}
+
+bool LibraryController::isFreeName (const juce::String& name, const juce::String& id) const
+{
+    const auto wanted = folded (name);
+    return wanted.isNotEmpty() && wanted != "sin carpeta" && wanted != "todas"
+           && std::none_of (library.folders.begin(), library.folders.end(), [&] (const LibraryFolder& folder)
+                            { return folder.id != id && folded (folder.name) == wanted; });
 }
 
 bool LibraryController::keep (Library updated)

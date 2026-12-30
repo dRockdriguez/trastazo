@@ -20,8 +20,10 @@ struct AddSong
 
 struct OpenSong { juce::String id; };
 struct RemoveSong { juce::String id; };
+struct CreateFolder { juce::String name; };
+struct RenameFolder { juce::String id; juce::String name; };
 
-using LibraryCommand = std::variant<AddSong, OpenSong, RemoveSong>;
+using LibraryCommand = std::variant<AddSong, OpenSong, RemoveSong, CreateFolder, RenameFolder>;
 
 enum class AddOutcome { added, duplicate, failed };
 
