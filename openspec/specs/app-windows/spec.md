@@ -32,12 +32,12 @@ En Windows 10 y 11 de 64 bits, la app SHALL hacer lo mismo que la de Mac: prepar
 #### Scenario: Windows limpio
 - **GIVEN** un Windows sin Trastazo
 - **WHEN** se ejecuta el instalador y se abre la app desde su acceso del menú Inicio
-- **THEN** la app sigue abierta y enseña la pantalla de preparación
+- **THEN** la app sigue abierta y enseña la biblioteca
 
 #### Scenario: Sin WebView2
 - **GIVEN** un Windows sin WebView2 y con conexión a internet
 - **WHEN** se ejecuta el instalador
-- **THEN** WebView2 queda instalado y la app enseña la pantalla de preparación
+- **THEN** WebView2 queda instalado y la app enseña la biblioteca
 
 #### Scenario: Desinstalar
 - **GIVEN** la app instalada

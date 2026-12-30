@@ -1,8 +1,11 @@
 import { createButton, createPercentageSlider } from './elements';
 import { createFrameReport } from './frame-report';
 import { createHighway } from './highway';
+import { createLibrary } from './library';
+import { createLibraryBridge } from './library-bridge';
 import { createMarks } from './marks';
 import { createPlaybackPanel, type Environment } from './playback-panel';
+import { createPracticeReport } from './practice-report';
 import { createPreparation } from './preparation';
 import { createRecording } from './recording';
 import type { Score } from './score-reader';
@@ -17,6 +20,7 @@ import { canRecord, prepare } from './video-encoder';
 const frameNow = () => performance.now() / 1000;
 const soundBridge = createSoundBridge(window);
 const videoBridge = createVideoBridge(window);
+const libraryBridge = createLibraryBridge(window);
 const songClock = soundBridge ? createSongClock(soundBridge, frameNow) : { now: frameNow, lead: () => 0 };
 
 const browserEnvironment: Environment = {
@@ -38,6 +42,10 @@ const browserEnvironment: Environment = {
     canRecord: () => Boolean(navigator.mediaDevices) && canRecord(),
     prepare: () => prepare(),
   },
+  library: libraryBridge && {
+    bridge: libraryBridge,
+    onEverySecond: (tick) => void setInterval(tick, 1000),
+  },
 };
 
 interface OpenScore {
@@ -46,10 +54,12 @@ interface OpenScore {
   selection: TrackSelection;
 }
 
-/** Las dos pantallas, preparación y juego, y el paso de una a otra. */
+/** Las pantallas (biblioteca, solo en la app, preparación y juego) y el paso de una a otra. */
 export function createScreen(root: HTMLElement, environment: Environment = browserEnvironment): void {
   const { sound: bridge, video } = environment;
   let current: OpenScore | null = null;
+  /** La canción de la biblioteca que está abierta, o `null` en el navegador. */
+  let songId: string | null = null;
 
   const tracksPanel = createTracksPanel({
     setEnabled(trackIndex, enabled) {
@@ -80,6 +90,23 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     environment.onEachFrame(() => reportFrame(playback.isSongMoving()));
   }
 
+  const libraryEnvironment = environment.library;
+  const practiceReport = libraryEnvironment && createPracticeReport((command) => libraryEnvironment.bridge.send(command));
+  if (practiceReport) {
+    playback.onPause(practiceReport.send);
+    // Con un temporizador, porque sin fotogramas, como al minimizar la ventana, la canción sigue sonando.
+    libraryEnvironment.onEverySecond(practiceReport.send);
+  }
+
+  // Al juego solo se llega desde la preparación: al salir de ella, la canción y la grabación ya están paradas.
+  const backToLibrary =
+    libraryEnvironment &&
+    (() => {
+      // Primero lo que falte por mandar, para que la biblioteca llegue con los datos al día.
+      practiceReport!.send();
+      libraryEnvironment.bridge.send({ type: 'requestLibrary' });
+      showStage(library!);
+    });
   const preparation = createPreparation(sound?.panel ?? null, {
     open(score, title) {
       current = { score, title, selection: createSelection(score) };
@@ -88,6 +115,9 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     },
     selectTrack(trackIndex) {
       if (current) current.selection = selectTrack(current.selection, current.score, trackIndex);
+    },
+    trackChosen(trackIndex) {
+      if (songId !== null) environment.library?.bridge.send({ type: 'setSongTrack', id: songId, track: trackIndex });
     },
     play() {
       if (!current) return;
@@ -99,13 +129,13 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
       showStage(game);
       playback.selectTrack(playedTrack);
     },
-  });
+  }, backToLibrary);
 
   const backButton = createButton('Volver a la preparación');
   backButton.addEventListener('click', () => {
     playback.pause();
     recording?.leaveGame();
-    showStage(preparation);
+    showStage(preparation.element);
   });
   const songTitle = document.createElement('h1');
   const trackName = document.createElement('p');
@@ -122,9 +152,19 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     header.after(sound.gameNotices);
   }
 
-  if (recording) preparation.prepend(recording.preparationNotice);
+  if (recording) preparation.element.prepend(recording.preparationNotice);
 
-  const stages = [preparation, game];
+  const library =
+    environment.library &&
+    createLibrary(environment.library.bridge, (score, { id, fileName, lastTrack }) => {
+      songId = id;
+      preparation.show(score, fileName, lastTrack);
+      practiceReport!.start(id, playback.progress());
+      showStage(preparation.element);
+    });
+  if (library) preparation.element.hidden = true;
+
+  const stages = [...(library ? [library] : []), preparation.element, game];
   // Para que puedan recibir el foco al mostrarlas, sin entrar en el orden del tabulador.
   for (const stage of stages) stage.tabIndex = -1;
   root.replaceChildren(...stages, ...(recording ? [recording.closingNotice, recording.recordedVideo] : []));

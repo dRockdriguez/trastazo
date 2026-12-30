@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LibraryEvent } from '../src/library-bridge';
 import type { AudioClock } from '../src/sound-bridge';
+import { readTestScore } from './helpers';
 
 vi.mock('../src/highway', () => ({
   No3DError: class extends Error {},
@@ -30,12 +32,16 @@ function draw(): void {
   callbacks.forEach((callback) => callback());
 }
 
-/** Abre la página con su entorno real, que se crea al cargar el módulo, y deja una canción en el juego. */
-async function startInGame(): Promise<void> {
+/**
+ * Abre la página con su entorno real, que se crea al cargar el módulo, y deja una canción en el juego.
+ * En la app, la canción se abre desde la biblioteca.
+ */
+async function startInGame(app?: ReturnType<typeof installDesktopApp>): Promise<void> {
   vi.resetModules();
   screen = await import('./screen-helpers');
   screen.startAppInBrowser();
-  await screen.openQuintet();
+  if (app) await openFromLibrary(app);
+  else await screen.openQuintet();
   screen.select('Guitarra solista');
   screen.disableCountIn();
   draw();
@@ -58,14 +64,36 @@ function installDesktopApp() {
     sendClock(clock: AudioClock): void {
       for (const { name, listener } of listeners) if (name === 'audioClock') listener(clock);
     },
+    sendLibrary(event: LibraryEvent): void {
+      for (const { name, listener } of listeners) if (name === 'libraryEvent') listener(event);
+    },
   };
+}
+
+async function openFromLibrary(app: ReturnType<typeof installDesktopApp>): Promise<void> {
+  const song = {
+    id: 'quinteto',
+    fileName: 'quintet.gp',
+    title: 'Ejercicio de prueba',
+    artist: 'Trastazo',
+    instruments: ['guitar' as const],
+    folderId: null,
+    timesPlayed: 0,
+    secondsPlayed: 0,
+    lastPlayedAt: null,
+    lastTrack: null,
+  };
+  app.sendLibrary({ type: 'library', folders: [], songs: [song] });
+  screen.click(song.title);
+  app.sendLibrary({ type: 'songContent', id: song.id, data: Buffer.from(readTestScore('quintet.gp')).toString('base64') });
+  await vi.waitFor(() => expect(screen.preparation().querySelector('h1')?.textContent).toBe(song.title));
 }
 
 // Los compases 2 y 3 de quintet.gp empiezan en los segundos 2,000 y 4,000.
 describe('El reloj de la canción', () => {
   it('en la app, la canción sigue la hora del audio y las imágenes se miden con la de la página', async () => {
     const app = installDesktopApp();
-    await startInGame();
+    await startInGame(app);
     app.sendClock({ seconds: 5000, lead: 0, running: true });
     screen.click('Reproducir');
     draw();

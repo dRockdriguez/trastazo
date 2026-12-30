@@ -1,5 +1,6 @@
 #include "SettingsStore.h"
 
+#include "AtomicWrite.h"
 #include "JsonValues.h"
 
 namespace trastazo
@@ -102,21 +103,6 @@ bool SettingsStore::save (const Settings& settings) const
                                     { "noteSpacing", settings.noteSpacing },
                                     { "tracksPanelOpen", settings.tracksPanelOpen } });
 
-    if (file.getParentDirectory().createDirectory().failed())
-        return false;
-
-    const juce::TemporaryFile temporary (file);
-    {
-        juce::FileOutputStream stream (temporary.getFile());
-        if (stream.failedToOpen() || ! stream.writeText (juce::JSON::toString (json), false, false, "\n"))
-            return false;
-
-        // Aquí se escribe en el disco: si está lleno, se nota ahora.
-        stream.flush();
-        if (stream.getStatus().failed())
-            return false;
-    }
-
-    return temporary.overwriteTargetFileWithTemporary();
+    return writeTextAtomically (file, juce::JSON::toString (json));
 }
 }

@@ -34,6 +34,7 @@ FetchContent_MakeAvailable(JUCE)
 
 # Lo comparten la app y los tests. Main.cpp y los adaptadores de cada sistema no van aquí.
 set(core_sources
+    src/AtomicWrite.cpp
     src/AudioClock.cpp
     src/AudioEngine.cpp
     src/BankSynth.cpp
@@ -43,6 +44,9 @@ set(core_sources
     src/JsonValues.cpp
     src/JuceAudioDevices.cpp
     src/JucePluginHost.cpp
+    src/LibraryController.cpp
+    src/LibraryProtocol.cpp
+    src/LibraryStore.cpp
     src/Measurements.cpp
     src/NoteChecker.cpp
     src/NoteDetector.cpp
@@ -139,6 +143,7 @@ target_link_libraries(Trastazo PRIVATE
     Page
     Sound
     juce::juce_audio_utils
+    juce::juce_cryptography
     juce::juce_dsp
     juce::juce_gui_extra
     juce::juce_recommended_config_flags
@@ -198,6 +203,7 @@ target_link_libraries(TrastazoTests PRIVATE
     Page
     Sound
     juce::juce_audio_utils
+    juce::juce_cryptography
     juce::juce_dsp
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)

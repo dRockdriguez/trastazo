@@ -46,12 +46,12 @@ export interface PlayerOptions {
 
 const NO_COUNT_IN: CountIn = { beats: 0, secondsPerBeat: 0, total: 0 };
 
-function durationOf(countIn: CountIn): number {
+export function durationOf(countIn: CountIn): number {
   return countIn.beats * countIn.secondsPerBeat;
 }
 
 /** Pasado el final del trozo, la canción sigue sin repetirlo. */
-function repeats(seconds: number, loop: Transport['loop']): loop is NonNullable<Transport['loop']> {
+export function repeats(seconds: number, loop: Transport['loop']): loop is NonNullable<Transport['loop']> {
   return loop !== null && seconds < loop.to;
 }
 

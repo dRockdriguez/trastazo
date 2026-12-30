@@ -35,6 +35,14 @@ juce::File settingsFile()
    #endif
 }
 
+/** Las canciones añadidas, junto a los ajustes: desinstalar no las borra. */
+juce::File libraryFolder()
+{
+    const auto folder = settingsFile().getSiblingFile ("library");
+    folder.createDirectory(); // si no se puede, se avisa al añadir
+    return folder;
+}
+
 /** Solo para el vídeo que se graba: VideoFile la vacía al arrancar. JUCE no abre la app dos veces, así que
     nunca es la de otra copia en marcha. */
 juce::File videoFolder()
@@ -51,11 +59,12 @@ juce::File videoFolder()
 class MainWindow final : public juce::DocumentWindow
 {
 public:
-    MainWindow (SoundController& sound, VideoController& video, [[maybe_unused]] juce::MenuBarModel& menu)
+    MainWindow (SoundController& sound, VideoController& video, LibraryController& library,
+                [[maybe_unused]] juce::MenuBarModel& menu)
         : DocumentWindow ("Trastazo", juce::Colour (0xff0b0e17), DocumentWindow::allButtons)
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (new Bridge (sound, video), false);
+        setContentOwned (new Bridge (sound, video, library), false);
        #if ! JUCE_MAC
         // En Mac va en la barra del sistema.
         setMenuBar (&menu);
@@ -208,8 +217,11 @@ struct Trastazo
                               [] { juce::JUCEApplicationBase::quit(); },
                               secondsNow } };
 
+    /** Al destruirse escribe lo practicado que falte: la ventana ya no está. */
+    LibraryController library { libraryFolder() };
+
     Menu menu { controller };
-    MainWindow window { controller, video, menu };
+    MainWindow window { controller, video, library, menu };
 };
 
 class Application final : public juce::JUCEApplication
