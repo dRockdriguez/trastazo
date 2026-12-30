@@ -1,6 +1,7 @@
 import { createButton, createPercentageSlider } from './elements';
 import { createFrameReport } from './frame-report';
 import { createHighway } from './highway';
+import { createMarks } from './marks';
 import { createPlaybackPanel, type Environment } from './playback-panel';
 import { createPreparation } from './preparation';
 import type { Score } from './score-reader';
@@ -51,8 +52,10 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     { text: 'Separación', accessibleName: 'Separación entre notas', min: 100, max: 200, step: 10, value: 150 },
     (spacing) => bridge?.send({ type: 'setNoteSpacing', spacing }),
   );
-  const sound = bridge && createSound(bridge, tracksPanel, noteSpacing);
-  const playback = createPlaybackPanel(environment, tracksPanel.element, noteSpacing, sound?.metronome ?? null);
+  const marks = createMarks();
+  bridge?.onNoteMarks(marks.receive);
+  const sound = bridge && createSound(bridge, tracksPanel, noteSpacing, marks.setListening);
+  const playback = createPlaybackPanel(environment, tracksPanel.element, noteSpacing, sound?.metronome ?? null, marks);
   if (bridge) {
     const reportFrame = createFrameReport(environment.frameNow, bridge.send);
     environment.onEachFrame(() => reportFrame(playback.isSongMoving()));

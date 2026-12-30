@@ -75,8 +75,15 @@ const STRING_ENTRIES: Entry[] = [
   BAR_LINE,
 ];
 
-/** Explica los símbolos de la autopista. */
-export function createLegend(): Legend {
+/** Las marcas sobre la línea, que solo pone la app de escritorio. */
+const MARK_ENTRIES: Entry[] = [
+  { drawing: symbol('✓'), text: 'Acertada' },
+  { drawing: symbol('✗'), text: 'Fallada' },
+];
+
+/** Explica los símbolos de la autopista. Con `withMarks`, también los de acierto y fallo. */
+export function createLegend(withMarks: boolean): Legend {
+  const stringEntries = withMarks ? [...STRING_ENTRIES, ...MARK_ENTRIES] : STRING_ENTRIES;
   const list = document.createElement('ul');
   const element = document.createElement('details');
   element.className = 'legend';
@@ -85,7 +92,7 @@ export function createLegend(): Legend {
   return {
     element,
     show(kind) {
-      list.replaceChildren(...(kind === 'drums' ? DRUM_ENTRIES : STRING_ENTRIES).map(createEntry));
+      list.replaceChildren(...(kind === 'drums' ? DRUM_ENTRIES : stringEntries).map(createEntry));
     },
   };
 }

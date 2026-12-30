@@ -12,6 +12,10 @@ export interface NoteEvent {
   string: number;
   fret: number;
   dead: boolean;
+  /** Número MIDI de lo que suena. */
+  key: number;
+  /** No se vuelve a picar. */
+  unpicked: boolean;
 }
 
 /** Un golpe de batería cada vez que suena. */
@@ -119,9 +123,9 @@ export function createTimeline(score: Score): Timeline {
     duration,
     barBoundaries: [...passes.map(({ start }) => start), duration],
     events: (track) =>
-      inPlayOrder(score.tracks[track]!.notes, ({ position, duration, string, fret, dead }, secondsAt) => {
+      inPlayOrder(score.tracks[track]!.notes, ({ position, duration, string, fret, dead, key, unpicked }, secondsAt) => {
         const start = secondsAt(position);
-        return { start, duration: secondsAt(position + duration) - start, string, fret, dead };
+        return { start, duration: secondsAt(position + duration) - start, string, fret, dead, key, unpicked };
       }),
     drumEvents: (track) =>
       inPlayOrder(score.tracks[track]!.hits, ({ position, piece, hiHatStroke }, secondsAt) => ({

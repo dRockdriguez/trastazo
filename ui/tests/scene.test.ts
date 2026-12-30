@@ -12,6 +12,8 @@ const note = (changes: { start: number; duration?: number; string?: number; fret
   string: 1,
   fret: 5,
   dead: false,
+  key: 45,
+  unpicked: false,
   ...changes,
 });
 
@@ -295,6 +297,8 @@ describe('Qué se ilumina', () => {
       string,
       fret,
       dead: false,
+      key: 45,
+      unpicked: false,
     });
     const scene = createScene([event(0, 4, 1, 3), event(1, 0.2, 6, 12), event(1.5, 0.2, 6, 12), event(2, 0.2, 6, 13)], 6);
 

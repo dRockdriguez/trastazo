@@ -15,8 +15,11 @@ const notes = (...rows: Row[]) =>
     dead: dead === 'X',
   }));
 
+/** Sin la altura ni si se pica, que se comprueban en `score-reader.test.ts`. */
 const notesOf = (file: string, name: string) =>
-  parseScore(readTestScore(file)).tracks.find((track) => track.name === name)!.notes;
+  parseScore(readTestScore(file))
+    .tracks.find((track) => track.name === name)!
+    .notes.map(({ key: _key, unpicked: _unpicked, ...note }) => note);
 
 describe('Número de cuerdas: cada nota lleva la cuerda que indica la partitura', () => {
   it('bajo de 4 cuerdas, con un silencio que no cuenta como nota', () => {

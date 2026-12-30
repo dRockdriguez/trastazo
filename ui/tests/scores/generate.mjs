@@ -182,6 +182,13 @@ function useProgramOutOfRange(score) {
   }
 }
 
+/**
+ * Lo que se pica y lo que no: {h} hammer-on o pull-off, {lht} ligado con la mano izquierda, {sl} slide ligado
+ * y {ss} slide que se vuelve a picar. El último compás es un acorde con una nota muerta.
+ */
+const TECHNIQUES = `\\track "Técnicas" "Tec" \\staff{tabs} \\tuning (E4 B3 G3 D3 A2 E2) \\instrument 29 :4 x.6 5.5{h} 7.5 7.4{h} | 5.4 3.3{lht} 5.3{sl} 7.3 | 5.2{ss} 7.2 :2 r | :1 (x.6 2.5 2.4 2.3)`;
+const DROP_D_WITH_CAPO = `\\track "Drop D con cejilla" "Cej" \\staff{tabs} \\tuning (E4 B3 G3 D3 A2 D2) \\capo 2 \\instrument 29 :1 0.6 | 3.1 | r | r`;
+
 /** alphaTex no admite un número MIDI sin nombre: se cambia el de la única palmada, que es el 39, por el 27. */
 function useUnnamedSound(score) {
   const track = score.tracks.find(({ name }) => name === 'Sin nombre');
@@ -212,6 +219,7 @@ exportScore('endings.gp', 'Con dos casillas', 'Trastazo', [WITH_ENDINGS]);
 exportScore('da-capo.gp', 'Da Capo al Fine', 'Trastazo', [WITH_DA_CAPO]);
 exportScore('pickup.gp', 'Con anacrusa', 'Trastazo', [WITH_PICKUP]);
 exportScore('ties.gp', 'Notas ligadas', 'Trastazo', TIED);
+exportScore('techniques.gp', 'Técnicas', 'Trastazo', [TECHNIQUES, DROP_D_WITH_CAPO]);
 exportScore('swing.gp', 'Con swing', 'Trastazo', WITH_SWING);
 exportScore('sounds.gp', 'Cómo suena cada nota', 'Trastazo', SOUNDS);
 exportScore('drums.gp', 'Batería', 'Trastazo', DRUM_TRACKS, useUnnamedSound);

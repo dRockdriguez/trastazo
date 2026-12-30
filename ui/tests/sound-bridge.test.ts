@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   createSoundBridge,
   type AudioClock,
+  type NoteMarks,
   type NoticeCode,
   type SoundCommand,
   type SoundState,
@@ -16,6 +17,8 @@ const readExample = (file: string): unknown =>
 const STATE = readExample('sound-state.json') as SoundState;
 const COMMANDS = readExample('sound-commands.json') as SoundCommand[];
 const AUDIO_CLOCK = readExample('audio-clock.json') as AudioClock;
+const CHECKED_NOTES = readExample('checked-notes.json') as SoundCommand[];
+const NOTE_MARKS = readExample('note-marks.json') as NoteMarks;
 
 /** Las órdenes de la canción, escritas con los tipos de la página para comprobar que son los del ejemplo. */
 const SONG_COMMANDS: SoundCommand[] = [
@@ -164,7 +167,34 @@ describe('Puente de sonido con la app de escritorio', () => {
     expect(COMMANDS.slice(-SONG_COMMANDS.length)).toEqual(SONG_COMMANDS);
   });
 
-  it.each(COMMANDS)('manda la orden como en el ejemplo: %j', (command) => {
+  it('las notas a comprobar son las del ejemplo, y con batería van vacías', () => {
+    const expected: SoundCommand[] = [
+      {
+        type: 'setCheckedNotes',
+        target: 3,
+        strings: [40, 45, 50, 55, 59, 64],
+        notes: [
+          [0, [40]],
+          [2.25, [47, 52, 56]],
+        ],
+      },
+      { type: 'setCheckedNotes', target: 4, strings: [], notes: [] },
+    ];
+
+    expect(CHECKED_NOTES).toEqual(expected);
+  });
+
+  it('Marcas: recibe cada resultado como en el ejemplo', () => {
+    const app = openAppWindow();
+    const received: NoteMarks[] = [];
+    createSoundBridge(app.target)!.onNoteMarks((marks) => received.push(marks));
+
+    app.emit('noteMarks', NOTE_MARKS);
+
+    expect(received).toEqual([{ target: 3, marks: [[0, true], [1, false]] }]);
+  });
+
+  it.each([...COMMANDS, ...CHECKED_NOTES])('manda la orden como en el ejemplo: %j', (command) => {
     const app = openAppWindow();
 
     createSoundBridge(app.target)!.send(command);

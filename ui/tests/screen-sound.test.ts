@@ -9,6 +9,7 @@ import {
   createFakeDesktopApp,
   disableCountIn,
   drawnSeparation,
+  drumsView,
   elapse,
   findButton,
   findVisible,
@@ -17,6 +18,7 @@ import {
   game,
   goToPreparation,
   isVisible,
+  open,
   openQuintet,
   openRepeats,
   play,
@@ -870,5 +872,142 @@ describe('3.6 Medida de imágenes', () => {
     click('Reproducir');
     frames(128);
     expect(app.frameReports()).toEqual([report(64, 0), report(64, 0), report(64, 0)]);
+  });
+});
+
+describe('3.7 Qué se comprueba', () => {
+  const openTechniques = () => open('techniques.gp', 'Técnicas');
+  const lastChecked = (app: FakeDesktopApp) => app.checkedNotes().at(-1)!;
+
+  it('Notas muertas, ligados y slides: se manda lo que se pica, agrupado por instante, con la afinación de la pista', async () => {
+    const app = startInDesktopApp();
+    await openTechniques();
+    select('Técnicas');
+
+    expect(lastChecked(app)).toEqual({
+      type: 'setCheckedNotes',
+      target: expect.any(Number),
+      strings: [40, 45, 50, 55, 59, 64],
+      notes: [
+        [0.5, [50]],
+        [1.5, [57]],
+        [3, [60]],
+        [4, [64]],
+        [4.5, [66]],
+        [6, [47, 52, 57]],
+      ],
+    });
+  });
+
+  it('Sin marcas: con batería van vacías', async () => {
+    const app = startInDesktopApp();
+    await openQuintet();
+    select('Batería');
+
+    expect(lastChecked(app)).toMatchObject({ strings: [], notes: [] });
+  });
+
+  it('al cambiar de pista o de archivo se mandan con un `target` mayor, y volver a la misma no manda nada', async () => {
+    const app = startInDesktopApp();
+    await openQuintet();
+    select('Guitarra solista');
+    select('Guitarra solista');
+    select('Bajo');
+    await openTechniques();
+    select('Técnicas');
+
+    const targets = app.checkedNotes().map(({ target }) => target);
+    expect(targets).toHaveLength(3);
+    expect(targets).toEqual([...new Set(targets)].sort((a, b) => a - b));
+  });
+});
+
+describe('3.8 Marcas en la autopista', () => {
+  /** La guitarra encendida y la canción de técnicas en marcha desde el principio, sin cuenta atrás. */
+  async function playTechniques(): Promise<FakeDesktopApp> {
+    const app = startInDesktopApp({ guitarOn: true });
+    await open('techniques.gp', 'Técnicas');
+    select('Técnicas');
+    disableCountIn();
+    click('Reproducir');
+    return app;
+  }
+
+  it('Guitarra encendida: cada nota lleva su marca en su cuerda y traste, y el acorde, una sola encima del grupo', async () => {
+    const app = await playTechniques();
+
+    elapse(0.6);
+    app.sendNoteMarks([[0, true]]);
+    expect(view().marks).toEqual([{ hit: true, level: 1, fret: 5, chord: false }]);
+
+    elapse(5.5);
+    app.sendNoteMarks([[5, false]]);
+    expect(view().marks).toEqual([{ hit: false, level: 3, fret: 2, chord: true }]);
+  });
+
+  it('con la cuerda grave arriba, la marca va donde la nota', async () => {
+    const app = await playTechniques();
+    click('Cuerda grave arriba');
+
+    elapse(0.6);
+    app.sendNoteMarks([[0, true]]);
+
+    expect(view().marks).toEqual([{ hit: true, level: 4, fret: 5, chord: false }]);
+  });
+
+  it('Nota corta: la marca se sigue viendo 0,4 s después, cuando la nota ya no está', async () => {
+    const app = await playTechniques();
+    elapse(0.8);
+    app.sendNoteMarks([[0, true]]);
+
+    elapse(0.4);
+    expect(view().marks).toHaveLength(1);
+    elapse(0.2);
+    expect(view().marks).toEqual([]);
+  });
+
+  it('Apagar la guitarra con marcas a la vista: desaparecen', async () => {
+    const app = await playTechniques();
+    elapse(0.6);
+    app.sendNoteMarks([[0, true]]);
+
+    app.sendState({ guitarOn: false });
+    expect(view().marks).toEqual([]);
+    app.sendState({ guitarOn: true });
+    expect(view().marks).toEqual([]);
+  });
+
+  it('al cambiar de pista las marcas desaparecen', async () => {
+    const app = await playTechniques();
+    elapse(0.6);
+    app.sendNoteMarks([[0, true]]);
+
+    select('Drop D con cejilla');
+
+    expect(view().marks).toEqual([]);
+  });
+
+  it('al abrir otro archivo no quedan marcas, ni entran las del anterior', async () => {
+    const app = await playTechniques();
+    elapse(0.6);
+    app.sendNoteMarks([[0, true]]);
+
+    await openQuintet();
+    app.sendNoteMarks([[0, true]]);
+    select('Guitarra solista');
+
+    expect(view().marks).toEqual([]);
+  });
+
+  it('Sin marcas: con batería y en el navegador no hay ninguna', async () => {
+    startApp();
+    await openQuintet();
+    select('Guitarra solista');
+    expect(view().marks).toEqual([]);
+
+    startInDesktopApp({ guitarOn: true });
+    await openQuintet();
+    select('Batería');
+    expect(drumsView()).not.toHaveProperty('marks');
   });
 });

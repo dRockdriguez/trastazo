@@ -305,7 +305,7 @@ describe('Cada nota suena al llegar a la línea', () => {
 
   it('un adorno de una pista que no se dibuja, antes del primer compás, retrasa todas a la vez', () => {
     const score = scoreWith(1, [[sound(1, -0.125, 0.125, 60), sound(1, 0, 1, 62)], [sound(1, 0, 1, 64)]]);
-    score.tracks[1]!.notes = [{ bar: 1, position: 0, duration: 1, string: 1, fret: 0, dead: false }];
+    score.tracks[1]!.notes = [{ bar: 1, position: 0, duration: 1, string: 1, fret: 0, dead: false, key: 28, unpicked: false }];
     const line = createTimeline(score);
 
     expect(heard(score)).toEqual(rows([0, 0.0625, 60], [0.0625, 0.5, 62]));
