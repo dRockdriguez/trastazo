@@ -1,12 +1,25 @@
 import { createButton, createElementWithText } from './elements';
+import { createMeter } from './guitar-controls';
 import type { DeviceChoice, SoundCommand, SoundState } from './sound-bridge';
 
 export interface SoundPanel {
+  /** El botón «Sonido», lo que se ve siempre debajo de él y el panel. */
   element: HTMLElement;
   show(state: SoundState): void;
+  /** El nivel de entrada, de 0 a 1, en el medidor del botón. */
+  showLevel(peak: number): void;
+  /** Pone otro aviso con los de sonido, a la vista aunque el panel esté cerrado. */
+  addNotice(notice: HTMLElement): void;
+  /** Cierra el panel y devuelve el foco a «Sonido». Dice si estaba abierto. */
+  close(): boolean;
+  /** Si es el panel o algo de dentro. */
+  contains(target: EventTarget | null): boolean;
 }
 
-/** El apartado Sonido de la preparación. `notices` y `guitarControls` van dentro, encima y debajo de las listas. */
+/**
+ * El Sonido de la preparación. `notices` va debajo del botón, para verlos con el panel cerrado, y
+ * `guitarControls`, dentro del panel.
+ */
 export function createSoundPanel(
   send: (command: SoundCommand) => void,
   notices: HTMLElement,
@@ -32,25 +45,52 @@ export function createSoundPanel(
   pluginRow.className = 'plugin';
   pluginRow.append(plugin.element, windowButton);
 
-  // Al lado del título, para que nada se mueva cuando aparece.
-  const heading = document.createElement('header');
-  heading.append(createElementWithText('h2', 'Sonido'), loading);
+  const openButton = createButton('Sonido');
+  openButton.addEventListener('click', () => {
+    if (panel.hidden) setOpen(true);
+    else closeAndFocus();
+  });
+  const meter = createMeter();
+  const bar = document.createElement('div');
+  bar.className = 'sound-bar';
+  bar.append(openButton, meter.element);
 
-  const element = document.createElement('section');
-  element.className = 'sound';
-  element.setAttribute('aria-label', 'Sonido');
-  element.append(
-    heading,
-    notices,
-    retryButton,
-    input.element,
-    output.element,
-    pluginRow,
-    guitarControls,
-  );
+  const closeButton = createButton('Cerrar');
+  closeButton.addEventListener('click', closeAndFocus);
+  const heading = document.createElement('header');
+  heading.append(createElementWithText('h2', 'Sonido'), closeButton);
+
+  const panel = document.createElement('section');
+  panel.className = 'sound';
+  panel.setAttribute('aria-label', 'Sonido');
+  panel.append(heading, input.element, output.element, pluginRow, guitarControls);
+
+  const element = document.createElement('div');
+  element.className = 'sound-corner';
+  element.append(bar, notices, retryButton, loading, panel);
+  setOpen(false);
+
+  function setOpen(open: boolean): void {
+    panel.hidden = !open;
+    openButton.setAttribute('aria-expanded', String(open));
+  }
+
+  function closeAndFocus(): void {
+    setOpen(false);
+    openButton.focus();
+  }
 
   return {
     element,
+    showLevel: meter.show,
+    addNotice: (notice) => void panel.before(notice),
+    close() {
+      const wasOpen = !panel.hidden;
+      if (!wasOpen) return false;
+      closeAndFocus();
+      return true;
+    },
+    contains: (target) => target instanceof Node && panel.contains(target),
     show(state) {
       input.show(...deviceChoices(state.input, 'Elige una entrada'));
       output.show(...deviceChoices(state.output, 'Elige una salida'));

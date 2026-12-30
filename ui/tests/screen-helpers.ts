@@ -320,6 +320,13 @@ export function click(name: string): void {
   frame();
 }
 
+export const isSoundOpen = () => findVisible('section', 'Sonido').length > 0;
+
+/** Abre el panel «Sonido» de la preparación, que empieza cerrado. Solo en la app. */
+export function openSound(): void {
+  if (!isSoundOpen()) click('Sonido');
+}
+
 export function visibleBar(): string | undefined {
   return [...root.querySelectorAll('*')]
     .filter(isVisible)

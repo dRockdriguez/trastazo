@@ -49,7 +49,7 @@ export function createGuitarControls(send: (command: SoundCommand) => void): Gui
 
 const MIN_DECIBELS = -60;
 
-function createMeter(): { element: HTMLElement; show(peak: number): void } {
+export function createMeter(): { element: HTMLElement; show(peak: number): void } {
   const bar = document.createElement('div');
   const meter = document.createElement('div');
   meter.className = 'meter';

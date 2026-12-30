@@ -9,8 +9,8 @@ Los números de criterio son los de «Qué se comprueba» de la issue #57.
 
 ## 2. Sonido y avisos
 
-- [ ] 2.1 Botón «Sonido» con el nivel siempre a la vista y panel que empieza cerrado, se abre y se cierra con su botón, con «Sonido» y con Esc, devuelve el foco y conserva todo lo de antes; en el navegador no hay nada (criterios 1, 3 y 4). Tests de sonido, adaptando los que daban el apartado por visible.
-- [ ] 2.2 Con el panel cerrado se ven los avisos de sonido y grabación, «Volver a intentarlo» y «Cargando el plugin…» (criterio 2). Tests de sonido y grabación.
+- [x] 2.1 Botón «Sonido» con el nivel siempre a la vista y panel que empieza cerrado, se abre y se cierra con su botón, con «Sonido» y con Esc, devuelve el foco y conserva todo lo de antes; en el navegador no hay nada (criterios 1, 3 y 4). Tests de sonido, adaptando los que daban el apartado por visible.
+- [x] 2.2 Con el panel cerrado se ven los avisos de sonido y grabación, «Volver a intentarlo» y «Cargando el plugin…» (criterio 2). Tests de sonido y grabación.
 
 ## 3. Estilo
 

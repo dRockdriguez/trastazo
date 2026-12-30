@@ -18,6 +18,7 @@ import {
   key,
   minimap,
   openQuintet,
+  openSound,
   play,
   playOption,
   preparation,
@@ -259,6 +260,7 @@ describe('Elegir pista y tocar con el teclado', () => {
       app.sendState();
       await openQuintet();
       playOption('Bajo').click();
+      openSound();
       const control = [...preparation().querySelectorAll<HTMLElement>(selector)].find(isVisible)!;
       control.focus();
       expect(focused()).toBe(control);

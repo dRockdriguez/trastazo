@@ -10,6 +10,7 @@ import {
   foldingPanel,
   game,
   goToPreparation,
+  openSound,
   isVisible,
   openQuintet,
   openRepeats,
@@ -104,6 +105,7 @@ describe('Dónde está cada control', () => {
     expect(game().contains(button('Metrónomo'))).toBe(true);
 
     goToPreparation();
+    openSound();
     expect(sliders()).toEqual([MASTER, INSTRUMENT].sort());
     expect(preparation().contains(slider(MASTER))).toBe(true);
     expect(findButton('Metrónomo')).toBeUndefined();
@@ -171,6 +173,7 @@ describe('Volumen principal y del metrónomo', () => {
     // La app no contesta a estas órdenes.
     chooseVolume(MASTER, 40);
     goToPreparation();
+    openSound();
     expect(slider(MASTER).value).toBe('40');
 
     chooseVolume(MASTER, 70);

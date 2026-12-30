@@ -1250,6 +1250,8 @@ describe('Ver el vídeo al terminar', () => {
     await settle();
 
     expect(isVisible(preparation())).toBe(true);
+    // Con el panel Sonido cerrado.
+    expect(findVisible('section', 'Sonido')).toEqual([]);
     expect(statusMessage()).toMatch(text);
     play();
     expect(statusMessage()).toBe('');
