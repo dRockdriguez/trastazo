@@ -128,6 +128,17 @@ void LibraryController::apply (const MoveSongs& command)
     publish (std::move (updated));
 }
 
+void LibraryController::apply (const SetSongTrack& command)
+{
+    const auto song = find (command.id);
+    if (song == library.songs.end())
+        return;
+
+    auto updated = library;
+    updated.songs[static_cast<size_t> (song - library.songs.begin())].lastTrack = command.track;
+    publish (std::move (updated));
+}
+
 bool LibraryController::publish (Library updated)
 {
     if (! keep (std::move (updated)))

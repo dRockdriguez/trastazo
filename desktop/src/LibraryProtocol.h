@@ -25,9 +25,10 @@ struct CreateFolder { juce::String name; };
 struct RenameFolder { juce::String id; juce::String name; };
 struct DeleteFolder { juce::String id; };
 struct MoveSongs { juce::StringArray ids; std::optional<juce::String> folderId; }; // sin carpeta, «Sin carpeta»
+struct SetSongTrack { juce::String id; int track; };
 
 using LibraryCommand = std::variant<AddSong, OpenSong, RemoveSong, CreateFolder, RenameFolder, DeleteFolder,
-                                    MoveSongs>;
+                                    MoveSongs, SetSongTrack>;
 
 enum class AddOutcome { added, duplicate, failed };
 

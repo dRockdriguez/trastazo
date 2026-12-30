@@ -534,6 +534,58 @@ public:
             expectFolders (rig.saved(), { "-", "-", "-" });
         }
 
+        beginTest (utf8 ("Elegir una pista la guarda solo en esa canción, también la primera, y lo dice"));
+        {
+            auto initial = playedLibrary();
+            initial.songs[0].lastTrack = std::nullopt;
+            Rig rig (initial);
+
+            for (const auto track : { 0, 2 })
+            {
+                rig.events.clear();
+                rig.controller.handle (SetSongTrack { "uno", track });
+
+                expectTracks (rig.saved(), { track, 1, 1 });
+                const auto listed = rig.all<Library>();
+                expectEquals (static_cast<int> (listed.size()), 1);
+                if (listed.size() == 1)
+                    expectTracks (listed.back(), { track, 1, 1 });
+            }
+
+            const auto song = rig.saved().songs[0];
+            expectEquals (song.timesPlayed, 3);
+            expectEquals (song.secondsPlayed, 40.5);
+        }
+
+        beginTest (utf8 ("Elegir la pista de una canción que no está no cambia nada"));
+        {
+            Rig rig (playedLibrary());
+
+            rig.controller.handle (SetSongTrack { "no-existe", 2 });
+
+            expectTracks (rig.saved(), { 1, 1, 1 });
+            expect (rig.all<Library>().empty(), "No ha cambiado nada: no se manda la biblioteca");
+        }
+
+        beginTest (utf8 ("Si no se puede escribir el índice, elegir pista da writeFailed y no cambia"));
+        {
+            Rig rig (playedLibrary());
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            expect (index.deleteFile());
+            expect (index.getChildFile ("ocupado").create().wasOk());
+
+            rig.controller.handle (SetSongTrack { "uno", 2 });
+
+            expectEquals (static_cast<int> (rig.all<WriteFailed>().size()), 1);
+            for (const auto& listed : rig.all<Library>())
+                expectTracks (listed, { 1, 1, 1 });
+
+            // Tampoco aparece después, al cambiar algo que sí se puede guardar.
+            expect (index.deleteRecursively());
+            rig.controller.handle (CreateFolder { "Ensayo" });
+            expectTracks (rig.saved(), { 1, 1, 1 });
+        }
+
         beginTest (utf8 ("Si no se puede escribir la copia, da failed y no deja entrada"));
         {
             Rig rig;
@@ -574,6 +626,16 @@ private:
         juce::MemoryBlock data;
         expect (file.loadFileAsData (data), "No está " + file.getFullPathName());
         expect (data == expected, "El contenido no es el mismo");
+    }
+
+    // La última pista de cada canción, en orden; -1 es ninguna.
+    void expectTracks (const Library& library, const std::vector<int>& tracks)
+    {
+        std::vector<int> actual;
+        for (const auto& song : library.songs)
+            actual.push_back (song.lastTrack.value_or (-1));
+
+        expect (actual == tracks, "lastTrack");
     }
 
     // La carpeta de cada canción, en orden; «-» es «Sin carpeta».
