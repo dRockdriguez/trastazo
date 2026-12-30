@@ -708,6 +708,25 @@ describe('Imagen y sonido a la vez: cámara', () => {
     expect(recordings[0]!.images.filter(({ camera }) => camera === null)).toEqual([]);
   });
 
+  it.each([
+    ['con retraso', true],
+    ['sin retraso', false],
+  ])('Si la cámara se desconecta, el recuadro no desaparece en las últimas imágenes, %s', async (_, isLate) => {
+    fakeCanvasCopies();
+    const { recordings, start, hear, paint, pauseAt, moveCamera, frame } = setupLateCamera(isLate);
+    start();
+    paint(60, 2);
+    pauseAt(2);
+    moveCamera(null);
+    hear(0, numbered(1, 2100));
+    for (const seconds of [2.016, 2.03, 2.1, 2.2]) frame(seconds);
+    await flush();
+
+    expect(recordings[0]!.ends).toHaveLength(1);
+    expect(recordings[0]!.images.length).toBeGreaterThan(100);
+    expect(recordings[0]!.images.filter(({ camera }) => camera === null)).toEqual([]);
+  });
+
   it.each([60, 144])('Cámara con retraso, a %i: solo hacen falta unos pocos lienzos, que se reutilizan', (rate) => {
     fakeCanvasCopies();
     const { recordings, start, hear, paint } = setupLateCamera(true);

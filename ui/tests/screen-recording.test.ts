@@ -1015,6 +1015,7 @@ describe('Cámara desconectada o disco lleno', () => {
   ] as const)('%s: avisa, se apaga, la canción sigue y al vídeo le faltan 2 segundos como mucho', async (_, reason) => {
     const context = await recordTwentySeconds();
 
+    // Con `writeFailed`, la app de verdad contesta después que el vídeo no vale: está en recorder.test.ts.
     context.videoApp.failWith({ at: 'write', reason });
     void context.recordings[0]!.deliver(1);
     await settle();

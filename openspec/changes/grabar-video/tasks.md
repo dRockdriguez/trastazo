@@ -34,7 +34,12 @@ David prueba en la 1.1, la 4.3 y la 4.4.
 ## 4. Comprobación
 
 - [x] 4.1 Vídeo de verdad: un script abre la página en Chrome con una cámara simulada y una app falsa que da sonido, y graba 300 segundos con un destello y un clic cada 10. El MP4 tiene H.264 y AAC, y 25 ms como mucho entre destello y clic, en el primero y en el último (criterio 2).
-- [ ] 4.2 Recorrido con la app abierta, en Linux hasta donde deje su ventana web y en GitHub, lanzando a mano `app-mac.yml` y `app-windows.yml`: grabar, ver el vídeo servido por la app, guardar, descartar y buscar que no quede ninguna copia, tampoco en la caché de la ventana web (criterio 5); matar la app a mitad y volver a abrirla (criterio 6); llenar un disco pequeño (criterio 8). A 1440 por 820 el juego se ve sin desplazar la página. `README.md` al día, con macOS 13.3 y las licencias.
+- [x] 4.2 Recorrido, con lo que se puede comprobar sin David:
+  - App abierta en Linux, sin el codificador, que allí no existe: la pregunta de cierre con sus tres respuestas, guardar en otra unidad, descartar sin dejar nada, y un vídeo viejo que se borra al abrirla (criterios 5 y 6).
+  - Un disco de 20 MB lleno de verdad, a mano: guarda el trozo con la reserva y no estropea lo que hubiera en el destino (criterio 8).
+  - En GitHub, con el prototipo 004 en Mac y en Windows: graba, la ventana web ve y adelanta el vídeo servido por la app, y no se queda ninguna copia (criterio 5). `app-mac.yml` y `app-windows.yml` compilan la app.
+  - A 1440 por 820 y a 1000 por 700 el juego se ve sin desplazar la página. `README.md` al día, con macOS 13.3 y las licencias.
+  - Queda para la 4.3 y la 4.4: cámara real, guardar y cerrar en la app completa de Mac y de Windows.
 - [ ] 4.3 **Prueba de David, con el instrumento,** en su Mac:
   - El vídeo no recoge el micrófono de la cámara, otras ventanas ni los avisos del sistema (criterio 4).
   - Con el permiso de la cámara denegado, la app explica dónde activarlo y puede seguir tocando (criterio 7).

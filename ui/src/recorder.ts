@@ -95,6 +95,8 @@ interface Session extends Pick<RecordingStart, 'songEnd'> {
   lastSound: number;
   /** Hora en el vídeo de la última imagen, o -Infinity si no hay ninguna. */
   lastImage: number;
+  /** Si en la última imagen salía la cámara. */
+  hasCamera: boolean;
   /** Las últimas, en orden, si la cámara llega con retraso. */
   copies: HighwayCopy[];
   /** Posiciones de los trozos del archivo que la app aún no ha escrito, en el orden en que contesta. */
@@ -248,6 +250,7 @@ export function createRecorder({
       soundLength: 0,
       lastSound: from,
       lastImage: -Infinity,
+      hasCamera: false,
       copies: [],
       unwritten: [],
       hasWritten: false,
@@ -260,8 +263,12 @@ export function createRecorder({
   }
 
   function recordImage(current: Session, seconds: number, highway: HTMLCanvasElement): void {
+    const image = cameraImage(current.recording, highway);
+    // Si la cámara se apaga al terminar, el recuadro no puede desaparecer justo al final.
+    if (!image && current.hasCamera && current.end !== null) return;
+    current.hasCamera = image !== null;
     current.lastImage = seconds;
-    current.recording.addImage(seconds, highway, cameraImage(current.recording, highway));
+    current.recording.addImage(seconds, highway, image);
   }
 
   /** Guarda la autopista hasta que llegue la imagen de la cámara de su momento. */

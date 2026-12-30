@@ -76,6 +76,7 @@ function installFakeApp({ driftPpm, hitSeconds, sampleRate }) {
     masterVolume: 100,
     metronomeVolume: 50,
     tracksPanelOpen: false,
+    noteSpacing: 150,
     notices: [],
   };
 
