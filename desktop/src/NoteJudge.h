@@ -44,6 +44,7 @@ private:
         double start = 0.0; // segundo de la canción
         int index = 0;
         int failed = 0;    // el último ataque que no la acertó
+        bool reached = false; // ya sonó antes de una vuelta atrás
     };
 
     struct Attack

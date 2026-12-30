@@ -271,6 +271,19 @@ public:
             expectSequences (run, "✓✓", "se tocan las dos");
         }
 
+        beginTest (utf8 ("Saltar adelante y atrás: dos saltos seguidos no pierden la nota ya alcanzada"));
+        {
+            // Salta en 1,05 a 0,5 y, 50 ms después, otra vez a 0,2.
+            Run run { { { 1.0, { 45 } } }, {} };
+            run.position = [] (double elapsed)
+            {
+                return std::optional<double> (elapsed < 1.05 ? elapsed
+                                              : elapsed < 1.1 ? elapsed - 0.55
+                                                              : elapsed - 0.9);
+            };
+            expectSequences (run, "✗✗", "el paso de antes de saltar y el de después");
+        }
+
         beginTest (utf8 ("Saltar atrás deja las pendientes de antes de ese punto"));
         {
             auto run = jumping (1.05, 1.02);
