@@ -19,6 +19,7 @@ La referencia visual es la imagen de las cuatro pantallas de la issue. La de la 
 - **Panel Sonido:** el botón y el panel van en la columna derecha, no encima del menú. Debajo del botón van los avisos, «Volver a intentarlo», «Cargando el plugin…» y el aviso de grabación; el panel se abre a continuación. Así nada se tapa ni se duplica. El botón lleva su propio medidor, alimentado como los otros. El panel se cierra al salir de la preparación. No se añade otra señal de guitarra encendida al botón: la issue no la pide.
 - **Teclado:** un solo manejador de `keydown` en `screen.ts`, junto al de espacio. Ignora repeticiones, modificadores y diálogos abiertos.
   - Flechas arriba y abajo: valen con el foco en la pantalla, en una pista o en un botón; en listas, campos, deslizadores y dentro del panel actúan como siempre. Sin pista elegida, abajo elige la primera y arriba la última. Elegir así guarda la última pista de la canción, como con el ratón.
+  - Tab y Mayúsculas + Tab: en la preparación mueve el foco la página, en el orden del documento, por todo lo visible y activado, con las pistas como una sola parada y dando la vuelta. macOS, por defecto, se salta los botones y dejaba el foco sin verse.
   - Enter: toca solo con el foco en la pantalla o en una pista; en cualquier otro control lo acciona.
   - Esc: cierra el panel Sonido si está abierto; si no, hace lo mismo que el botón de volver. En el juego, los paneles «Pistas» y «Leyenda» no cuentan como ventanas: vienen abiertos.
   - «Tu vídeo» sigue sin cerrarse con Esc, para no perder la grabación.

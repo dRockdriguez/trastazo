@@ -13,6 +13,7 @@ import { createSelection, selectTrack, setTrackEnabled, type TrackSelection } fr
 import { createSongClock } from './song-clock';
 import { createSound } from './sound';
 import { createSoundBridge } from './sound-bridge';
+import { nextTabStop } from './tab-order';
 import { createTracksPanel } from './tracks-panel';
 import { createVideoBridge } from './video-bridge';
 import { canRecord, prepare } from './video-encoder';
@@ -199,13 +200,27 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   document.addEventListener(
     'keydown',
     (event) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (!game.isConnected || document.querySelector('dialog[open]')) return;
+      // Antes que las repeticiones: con Tab mantenida se sigue avanzando.
+      if (event.key === 'Tab') {
+        if (!preparation.element.hidden) moveFocus(event);
+        return;
+      }
+      if (event.repeat) return;
       if (event.key === 'Escape') goBack(event);
       else if (!preparation.element.hidden) preparationKey(event);
     },
     true,
   );
+
+  /** macOS, por defecto, hace que Tab se salte los botones: en la preparación, el foco lo mueve la página. */
+  function moveFocus(event: KeyboardEvent): void {
+    const stop = nextTabStop(preparation.element, event.target as Node, event.shiftKey);
+    if (!stop) return;
+    event.preventDefault();
+    stop.focus();
+  }
 
   /**
    * Con el panel Sonido abierto, Esc solo lo cierra. Si no, hace lo mismo que el botón de volver.
