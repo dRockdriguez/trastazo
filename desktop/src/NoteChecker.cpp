@@ -79,24 +79,30 @@ void NoteChecker::run()
 {
     while (! threadShouldExit())
     {
-        std::unique_ptr<Request> next;
-        {
-            const juce::ScopedLock scoped (requestLock);
-            next = std::move (requested);
-        }
-        if (next != nullptr)
-        {
-            target = next->target;
-            judge.setNotes (next->strings, std::move (next->notes));
-        }
-
+        applyRequest();
         while (queue.getNumReady() > 0 && ! threadShouldExit())
         {
+            // Antes de cada trozo: si no, con la cola sin vaciar, las notas nuevas llegarían tarde.
+            applyRequest();
             const auto reading = queue.read (1);
             judgeNext (items[static_cast<std::size_t> (reading.startIndex1)]);
         }
 
         wait (active ? pollMilliseconds : -1);
+    }
+}
+
+void NoteChecker::applyRequest()
+{
+    std::unique_ptr<Request> next;
+    {
+        const juce::ScopedLock scoped (requestLock);
+        next = std::move (requested);
+    }
+    if (next != nullptr)
+    {
+        target = next->target;
+        judge.setNotes (next->strings, std::move (next->notes));
     }
 }
 

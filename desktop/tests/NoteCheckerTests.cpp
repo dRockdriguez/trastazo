@@ -39,6 +39,18 @@ void playNote (NoteChecker& checker, double from, double sampleRate = rate)
     }
 }
 
+/** Entrega lo que vaya llegando hasta que se cumpla `done`, como mucho durante 5 s. */
+bool deliverUntil (Messages& messages, const std::function<bool()>& done)
+{
+    const auto end = juce::Time::getMillisecondCounter() + 5000;
+    while (! done() && juce::Time::getMillisecondCounter() < end)
+    {
+        messages.arrived.wait (10);
+        messages.deliver();
+    }
+    return done();
+}
+
 class NoteCheckerTests final : public juce::UnitTest
 {
 public:
@@ -84,9 +96,28 @@ public:
             messages.arrived.reset();
             checker.setNotes (10, standard, note);
             playNote (checker, audioStart + 20.0, 96000.0);
-            expect (messages.arrived.wait (5000));
-            messages.deliver();
+            // Antes puede llegar un resultado de las notas anteriores, que se descarta.
+            expect (deliverUntil (messages, [&] { return ! delivered.empty(); }));
             expect (delivered.size() == 1 && delivered.front().target == 10 && delivered.front().hit);
+        }
+
+        beginTest (utf8 ("Las notas nuevas se aplican aunque quede audio en la cola"));
+        {
+            Messages messages;
+            messages.stall = true; // el hilo de análisis se queda parado al dar el primer resultado
+            std::vector<int> targets;
+            NoteChecker checker (messages.post());
+            checker.onResults ([&] (int target, const std::vector<Verdict>&) { targets.push_back (target); });
+            checker.setNotes (1, standard, note);
+            playNote (checker, audioStart);
+            expect (messages.arrived.wait (5000));
+
+            checker.setNotes (2, standard, note);
+            playNote (checker, audioStart + 10.0);
+            messages.stall = false;
+            messages.resume.signal();
+            expect (deliverUntil (messages, [&] { return ! targets.empty(); }), "no llega el resultado de las notas nuevas");
+            expect (targets == std::vector<int> { 2 });
         }
 
         beginTest (utf8 ("Sin notas que comprobar no hay resultados"));

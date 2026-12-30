@@ -71,6 +71,7 @@ private:
 
     void run() override;
     void push (const Item& item);
+    void applyRequest();
     void judgeNext (const Item& item);
 
     const Post post;
