@@ -1,5 +1,5 @@
 import type { DrumPiece, HiHatStroke } from './drums';
-import { firstIndexWhere, LEAD_TIME, VISIBLE_SECONDS } from './scene';
+import { firstIndexWhere, LEAD_TIME } from './scene';
 import type { DrumEvent } from './timeline';
 
 export interface Lane {
@@ -33,11 +33,13 @@ export interface VisibleHit {
   lane: number | null;
   color: string;
   shape: HitShape;
+  /** Es lo próximo que hay que tocar, solo o con los demás golpes del mismo instante. */
+  next: boolean;
 }
 
 export interface DrumScene {
-  /** Golpes que se ven en ese segundo de la canción. */
-  at(seconds: number): VisibleHit[];
+  /** Golpes que llegan a la línea en los `visibleSeconds` siguientes a ese segundo de la canción. */
+  at(seconds: number, visibleSeconds: number): VisibleHit[];
 }
 
 /** Segundos que se perdonan por redondeo, para que un golpe se vea en la línea justo en su instante. */
@@ -51,12 +53,14 @@ export function createDrumScene(events: DrumEvent[]): DrumScene {
   });
 
   return {
-    at(seconds) {
+    at(seconds, visibleSeconds) {
       const visibleHits: VisibleHit[] = [];
-      for (let i = firstIndexWhere(hits, ({ start }) => start >= seconds - ROUNDING_MARGIN); i < hits.length; i++) {
+      const first = firstIndexWhere(hits, ({ start }) => start >= seconds - ROUNDING_MARGIN);
+      const nextStart = hits[first]?.start;
+      for (let i = first; i < hits.length; i++) {
         const { start, ...hit } = hits[i]!;
-        if (start > seconds + VISIBLE_SECONDS) break;
-        visibleHits.push({ timeLeft: start - seconds, ...hit });
+        if (start > seconds + visibleSeconds) break;
+        visibleHits.push({ timeLeft: start - seconds, ...hit, next: start === nextStart });
       }
       return visibleHits;
     },

@@ -36,6 +36,7 @@ struct Settings
     int volume = 50; // el del instrumento
     int masterVolume = 100;
     int metronomeVolume = 50;
+    int noteSpacing = 150;
     bool tracksPanelOpen = true;
 };
 

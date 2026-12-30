@@ -24,6 +24,7 @@
   "volume": 50,
   "masterVolume": 70,
   "metronomeVolume": 20,
+  "noteSpacing": 180,
   "tracksPanelOpen": true,
   "notices": [
     { "code": "chooseDevices" },

@@ -49,5 +49,5 @@ export function createVolumeSlider(
   options: { text: string; accessibleName: string; value: number },
   onInput: (percentage: number) => void,
 ) {
-  return createPercentageSlider({ ...options, min: 0, step: 1 }, onInput);
+  return createPercentageSlider({ ...options, min: 0, max: 100, step: 1 }, onInput);
 }

@@ -23,6 +23,10 @@ import {
   countIn,
   speed,
   chooseSpeed,
+  spacing,
+  chooseSpacing,
+  drawnSeparation,
+  accessibleName,
 } from './screen-helpers';
 
 // El módulo real carga Three.js. La pantalla usa la autopista del entorno.
@@ -50,12 +54,8 @@ function pressKey(key: string): void {
 const state = () => ({ seconds: seconds(), isPlaying: findButton('Pausar') !== undefined });
 const at = (expected: number, isPlaying: boolean) => ({ seconds: expect.closeTo(expected, 3), isPlaying });
 
-/** Los porcentajes escritos en la pantalla. */
-const visiblePercentages = () =>
-  [...root.querySelectorAll('*')]
-    .filter((element) => element.children.length === 0 && isVisible(element))
-    .map(textOf)
-    .filter((text) => /^\d+ %$/.test(text));
+/** El porcentaje escrito al lado de un control. */
+const writtenPercentage = (control: HTMLInputElement) => /\d+ %$/.exec(textOf(control.closest('label')!))?.[0];
 
 const countInIsEnabled = () => button('Cuenta atrás').getAttribute('aria-pressed');
 
@@ -185,12 +185,12 @@ describe('4.4 Velocidad', () => {
 
     const { min, max, step, value } = speed();
     expect({ min, max, step, value }).toEqual({ min: '50', max: '100', step: '5', value: '100' });
-    expect(visiblePercentages()).toEqual(['100 %']);
+    expect(writtenPercentage(speed())).toBe('100 %');
 
     for (const percentage of [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]) {
       chooseSpeed(percentage);
       expect(speed().value).toBe(String(percentage));
-      expect(visiblePercentages()).toEqual([`${percentage} %`]);
+      expect(writtenPercentage(speed())).toBe(`${percentage} %`);
     }
   });
 
@@ -208,7 +208,7 @@ describe('4.4 Velocidad', () => {
     expect(state()).toEqual(at(4, true));
   });
 
-  it('Notas a la vista: al 50 % se ven las de los 3 segundos de canción siguientes', async () => {
+  it('Notas a la vista: al 50 % se ven las de los 2,667 segundos de canción siguientes', async () => {
     await openRepeats();
     select('Guitarra');
     disableCountIn();
@@ -217,9 +217,9 @@ describe('4.4 Velocidad', () => {
     elapse(2.25);
     expect(state()).toEqual(at(1.125, true));
 
-    // Hay una nota cada medio segundo: se ve la del 4,000 y todavía no la del 4,500.
+    // Hay una nota cada medio segundo: se ve la del 3,500 y todavía no la del 4,000.
     const last = Math.max(...view().notes.map(({ timeLeft }) => timeLeft));
-    expect(last).toBeCloseTo(2.875, 3);
+    expect(last).toBeCloseTo(2.375, 3);
   });
 
   it('Otra pista y otro archivo: la velocidad sigue al 70 % en los dos casos', async () => {
@@ -230,15 +230,93 @@ describe('4.4 Velocidad', () => {
 
     select('Bajo');
     expect(speed().value).toBe('70');
-    expect(visiblePercentages()).toEqual(['70 %']);
+    expect(writtenPercentage(speed())).toBe('70 %');
 
     await openRepeats();
     select('Guitarra');
     expect(speed().value).toBe('70');
-    expect(visiblePercentages()).toEqual(['70 %']);
+    expect(writtenPercentage(speed())).toBe('70 %');
     click('Reproducir');
     elapse(5);
     expect(state()).toEqual(at(3.5, true));
+  });
+});
+
+describe('Separación entre las notas', () => {
+  it.each(['Guitarra solista', 'Bajo', 'Batería'])(
+    'Primera vez, con %s: detrás de «Velocidad», de 100 a 200 en pasos de 10 y en 150',
+    async (track) => {
+      await openQuintet();
+      select(track);
+
+      const sliders = [...root.querySelectorAll<HTMLInputElement>('input[type="range"]')].filter(isVisible);
+      expect(sliders.map(accessibleName)).toEqual(['Velocidad', 'Separación entre notas']);
+      expect(textOf(spacing().labels![0]!)).toMatch(/^Separación/);
+      const { min, max, step, value } = spacing();
+      expect({ min, max, step, value }).toEqual({ min: '100', max: '200', step: '10', value: '150' });
+      expect(writtenPercentage(spacing())).toBe('150 %');
+      expect(drawnSeparation()).toBeCloseTo(1.5, 6);
+
+      for (const percentage of [100, 110, 200]) {
+        chooseSpacing(percentage);
+        expect(writtenPercentage(spacing())).toBe(`${percentage} %`);
+        expect(drawnSeparation()).toBeCloseTo(percentage / 100, 6);
+      }
+    },
+  );
+
+  it('Cambiar la velocidad: la separación sigue igual y las notas, a la misma distancia', async () => {
+    await openRepeats();
+    select('Guitarra');
+    chooseSpacing(180);
+    const times = () => view().notes.map(({ timeLeft }) => timeLeft);
+    const before = times();
+
+    chooseSpeed(50);
+
+    expect(spacing().value).toBe('180');
+    expect(drawnSeparation()).toBeCloseTo(1.8, 6);
+    expect(times()).toEqual(before);
+  });
+
+  it('Cambiar de pista, de archivo y de pantalla: sigue al 180 %, en el control y en la autopista', async () => {
+    await openQuintet();
+    select('Guitarra solista');
+    chooseSpacing(180);
+
+    select('Batería');
+    expect(spacing().value).toBe('180');
+    expect(drawnSeparation()).toBeCloseTo(1.8, 6);
+
+    await openRepeats();
+    select('Guitarra');
+    expect(spacing().value).toBe('180');
+    expect(drawnSeparation()).toBeCloseTo(1.8, 6);
+  });
+});
+
+describe('Siguiente nota resaltada', () => {
+  it('Saltar, repetir y volver al principio: se resalta la nota que toca desde ahí, y ninguna otra', async () => {
+    await openRepeats();
+    select('Guitarra');
+    const highlighted = () => view().notes.filter(({ next }) => next).map(({ timeLeft }) => timeLeft);
+    const onLine = [expect.closeTo(0, 3)];
+
+    clickMinimap(9, REPEATS);
+    expect(state()).toEqual(at(8, false));
+    expect(highlighted()).toEqual(onLine);
+
+    drag(5, 9, REPEATS);
+    click('Reproducir');
+    // 2 segundos de cuenta y otros 2 hasta el final del trozo: empieza la cuenta de otra vuelta.
+    elapse(4.25);
+    expect(state()).toEqual(at(4, true));
+    expect(highlighted()).toEqual(onLine);
+
+    click('Quitar repetición');
+    click('Volver al principio');
+    expect(seconds()).toBeCloseTo(0, 3);
+    expect(highlighted()).toEqual(onLine);
   });
 });
 

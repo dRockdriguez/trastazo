@@ -53,4 +53,10 @@ std::optional<int> readCount (const juce::var& value)
 
     return juce::roundToInt (*number);
 }
+
+std::optional<int> readWithin (const juce::var& value, int lowest, int highest)
+{
+    const auto number = readNumber (value);
+    return number.has_value() ? std::optional (juce::roundToInt (juce::jlimit<double> (lowest, highest, *number))) : std::nullopt;
+}
 }

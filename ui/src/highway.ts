@@ -16,6 +16,7 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
+import { createBorderMaterial, createNoteBorder } from './border';
 import type { VisibleHit } from './drum-scene';
 import { createDrumStage } from './drum-stage';
 import { createPool } from './pool';
@@ -23,12 +24,12 @@ import {
   stringLevel,
   stringColor,
   stringsInUse,
-  VISIBLE_SECONDS,
   FRETS,
   handZone,
   type VisibleNote,
 } from './scene';
-import { BAR_LINE_ORDER, opacityAt } from './fade';
+import { BAR_LINE_ORDER, glowAt, opacityAt } from './fade';
+import { distanceTo, ROAD_LENGTH, visibleSeconds } from './spacing';
 import {
   HORIZON_COLOR,
   createBackdrop,
@@ -47,8 +48,12 @@ export type View = StringsView | DrumsView;
 export interface StringsView {
   kind: 'strings';
   notes: VisibleNote[];
+  /** Las notas de los próximos `HAND_SECONDS`, se vean o no. De ellas salen los trastes de la mano y la cámara. */
+  upcoming: VisibleNote[];
   /** Segundos que faltan para cada inicio o final de compás a la vista. */
   barBoundaries: number[];
+  /** Cuánto se separan las notas: 1 es el 100 %. */
+  separation: number;
   stringCount: number;
   lowOnTop: boolean;
 }
@@ -58,6 +63,8 @@ export interface DrumsView {
   hits: VisibleHit[];
   /** Segundos que faltan para cada inicio o final de compás a la vista. */
   barBoundaries: number[];
+  /** Cuánto se separan las notas: 1 es el 100 %. */
+  separation: number;
 }
 
 export interface Highway {
@@ -76,15 +83,15 @@ export class No3DError extends Error {
 const VISIBLE_FRETS = 12;
 /** Más ancho que la ventana: una cuerda al aire se toca sin pisar ningún traste. */
 const OPEN_STRING_WIDTH = 40;
+const OPEN_STRING_HEIGHT = 0.16;
+const NOTE_WIDTH = 0.86;
+const NOTE_HEIGHT = 0.46;
 const WHITE = new Color(0xffffff);
-/** Cuánto se separan en la carretera dos notas seguidas. */
-const UNITS_PER_SECOND = 15;
 const STRING_SPACING = 0.62;
 const FIRST_STRING_Y = 0.55;
-const FAR_Z = -VISIBLE_SECONDS * UNITS_PER_SECOND;
 /** Con cuánta antelación se marca en la cuerda el hueco donde caerá una nota. */
 const SLOT_LEAD_TIME = 1;
-// Las notas se pintan de lejos a cerca, y en cada una, el frente y después el número.
+// Las notas se pintan de lejos a cerca, y en cada una, el frente y el borde y después el número.
 const FACE_ORDER = 0.001;
 const TEXT_ORDER = 0.002;
 
@@ -101,11 +108,11 @@ export function createHighway(container: HTMLElement): Highway {
   const scene = new Scene();
   const backdrop = createBackdrop();
   scene.background = backdrop;
-  scene.fog = new Fog(HORIZON_COLOR, 16, 8 - FAR_Z);
+  scene.fog = new Fog(HORIZON_COLOR, 16, 8 + ROAD_LENGTH);
   scene.add(new AmbientLight(0xffffff, 2));
   const light = new DirectionalLight(0xffffff, 2);
   light.position.set(-2, 6, 5);
-  const fretboard = createFretboard(FAR_Z);
+  const fretboard = createFretboard(-ROAD_LENGTH);
   /** Todo lo de guitarra y bajo. Se oculta entero al ver la batería. */
   const stringStage = new Group();
   stringStage.add(fretboard.object);
@@ -127,12 +134,16 @@ export function createHighway(container: HTMLElement): Highway {
   const noteGlow = drawNoteGlow();
   const stringGlow = drawStringGlow();
   const slot = drawSlot();
+  const borderMaterial = createBorderMaterial();
+  const noteBorder = createNoteBorder(NOTE_WIDTH, NOTE_HEIGHT);
+  const openStringBorder = createNoteBorder(OPEN_STRING_WIDTH, OPEN_STRING_HEIGHT);
 
   const strings = createPool(() => new Mesh(box, new MeshBasicMaterial({ transparent: true, fog: false })), stringStage);
   const stringGlows = createPool(() => new Mesh(plane, createGlow(stringGlow)), stringStage);
   const noteGlows = createPool(() => new Mesh(plane, createGlow(noteGlow)), stringStage);
   const slots = createPool(() => new Mesh(plane, createGlow(slot)), stringStage);
   const faces = createPool(() => new Mesh(plane), stringStage);
+  const borders = createPool(() => new Mesh(noteBorder, borderMaterial), stringStage);
   const barMaterial = new MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.85 });
   const barLines = createPool(() => new Mesh(box, barMaterial), stringStage);
   const heads = createPool(() => new Mesh(box), stringStage);
@@ -141,9 +152,9 @@ export function createHighway(container: HTMLElement): Highway {
   const texts = createPool(() => new Mesh(plane), stringStage);
   const groups = createPool(() => new LineSegments(edges), stringStage);
 
-  const notePools = [heads, faces, noteGlows, slots, tails, feet, texts, groups];
+  const notePools = [heads, faces, borders, noteGlows, slots, tails, feet, texts, groups];
 
-  const drumStage = createDrumStage(UNITS_PER_SECOND, noteGlow);
+  const drumStage = createDrumStage(noteGlow);
   scene.add(drumStage.object);
 
   const observer = new ResizeObserver(resize);
@@ -170,11 +181,11 @@ export function createHighway(container: HTMLElement): Highway {
     return material;
   }
 
-  function faintMaterial(color: string): MeshLambertMaterial {
-    const cacheKey = `${color} faint`;
+  function faintMaterial(color: string, opacity: number): MeshLambertMaterial {
+    const cacheKey = `${color} ${opacity} faint`;
     let material = materials.get(cacheKey);
     if (!material) {
-      material = new MeshLambertMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false });
+      material = new MeshLambertMaterial({ color, transparent: true, opacity: 0.22 * opacity, depthWrite: false });
       materials.set(cacheKey, material);
     }
     return material;
@@ -250,7 +261,7 @@ export function createHighway(container: HTMLElement): Highway {
     drumStage.object.visible = view.kind === 'drums';
     if (view.kind === 'drums') {
       drumStage.placeCamera(camera);
-      drumStage.draw(view.hits, view.barBoundaries, progress);
+      drumStage.draw(view, progress);
     } else {
       drawStringView(view, elapsed, progress);
     }
@@ -258,13 +269,14 @@ export function createHighway(container: HTMLElement): Highway {
   }
 
   function drawStringView(
-    { notes, barBoundaries, stringCount, lowOnTop }: StringsView,
+    { notes, upcoming, barBoundaries, separation, stringCount, lowOnTop }: StringsView,
     elapsed: number,
     progress: number,
   ): void {
-    moveCamera(notes, elapsed);
+    const visible = visibleSeconds(separation);
+    moveCamera(upcoming, elapsed);
     const sceneY = (level: number) => FIRST_STRING_Y + level * STRING_SPACING;
-    fretboard.light(handZone(notes), progress);
+    fretboard.light(handZone(upcoming), progress);
     fretboard.setHeight(sceneY(0) - 0.3, sceneY(stringCount - 1) + 0.3);
     drawStrings(notes, stringCount, lowOnTop, sceneY, progress);
 
@@ -272,7 +284,7 @@ export function createHighway(container: HTMLElement): Highway {
     for (const timeLeft of barBoundaries) {
       const barLine = barLines.nextItem();
       barLine.renderOrder = BAR_LINE_ORDER;
-      barLine.position.set(FRETS / 2, 0.01, -timeLeft * UNITS_PER_SECOND);
+      barLine.position.set(FRETS / 2, 0.01, -distanceTo(timeLeft, separation));
       barLine.scale.set(FRETS, 0.02, 0.3);
     }
     barLines.finish();
@@ -282,11 +294,11 @@ export function createHighway(container: HTMLElement): Highway {
     for (const note of notes) {
       const x = note.open ? center : note.fret - 0.5;
       const y = sceneY(note.level);
-      const z = -Math.max(note.timeLeft, 0) * UNITS_PER_SECOND;
-      const width = note.open ? OPEN_STRING_WIDTH : 0.86;
-      const height = note.open ? 0.16 : 0.46;
+      const z = -distanceTo(Math.max(note.timeLeft, 0), separation);
+      const width = note.open ? OPEN_STRING_WIDTH : NOTE_WIDTH;
+      const height = note.open ? OPEN_STRING_HEIGHT : NOTE_HEIGHT;
 
-      const opacity = opacityAt(note.timeLeft);
+      const opacity = opacityAt(note, visible);
 
       const head = heads.nextItem();
       head.material = materialFor(note.color, opacity);
@@ -294,10 +306,15 @@ export function createHighway(container: HTMLElement): Highway {
       head.position.set(x, y, z);
       head.scale.set(width, height, 0.16);
 
-      // Se apaga a lo lejos y brilla más al llegar a la línea.
-      const proximity = 1 - Math.max(note.timeLeft, 0) / VISIBLE_SECONDS;
+      if (note.next) {
+        const border = borders.nextItem();
+        border.geometry = note.open ? openStringBorder : noteBorder;
+        border.renderOrder = z + FACE_ORDER;
+        border.position.set(x, y, z + 0.085);
+      }
+
       const glowMesh = noteGlows.nextItem();
-      glowMesh.material.color.set(note.color).multiplyScalar(note.timeLeft <= 0 ? 1 : 0.5 * proximity * opacity);
+      glowMesh.material.color.set(note.color).multiplyScalar(glowAt(note, visible));
       glowMesh.position.set(x, y, z - 0.1);
       glowMesh.scale.set(width * 2.1, height * 3, 1);
 
@@ -323,17 +340,17 @@ export function createHighway(container: HTMLElement): Highway {
       text.renderOrder = z + TEXT_ORDER;
 
       if (note.tail > 0) {
-        const length = note.tail * UNITS_PER_SECOND;
+        const length = distanceTo(note.tail, separation);
         const tail = tails.nextItem();
         // La de una cuerda al aire es tan ancha que, opaca, taparía las notas que vienen detrás.
-        tail.material = note.open ? faintMaterial(note.color) : materialFor(note.color, opacity);
+        tail.material = note.open ? faintMaterial(note.color, opacity) : materialFor(note.color, opacity);
         tail.renderOrder = z;
         tail.position.set(x, y, z - length / 2);
         tail.scale.set(note.open ? OPEN_STRING_WIDTH : 0.3, note.open ? 0.01 : 0.06, length);
       }
       if (!note.open) {
         const foot = feet.nextItem();
-        foot.material = faintMaterial(note.color);
+        foot.material = faintMaterial(note.color, opacity);
         foot.renderOrder = z;
         foot.position.set(x, y / 2, z);
         foot.scale.set(0.03, y, 0.03);
@@ -368,7 +385,8 @@ export function createHighway(container: HTMLElement): Highway {
       }
     });
     drumStage.destroy();
-    for (const material of [...materials.values(), ...groupMaterials.values()]) material.dispose();
+    for (const geometry of [noteBorder, openStringBorder]) geometry.dispose();
+    for (const material of [borderMaterial, ...materials.values(), ...groupMaterials.values()]) material.dispose();
     for (const texture of [backdrop, noteGlow, stringGlow, slot]) texture.dispose();
     for (const material of [...labels.values(), ...plates.values()]) {
       material.map?.dispose();

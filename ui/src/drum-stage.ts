@@ -12,34 +12,43 @@ import {
   type CanvasTexture,
   type PerspectiveCamera,
 } from 'three';
+import { createBorderMaterial, createRectangularRim, createRoundRim } from './border';
 import { LANES, lanesInUse, type HitShape, type VisibleHit } from './drum-scene';
-import { BAR_LINE_ORDER, FLOOR_ORDER, opacityAt } from './fade';
+import { BAR_LINE_ORDER, FLOOR_ORDER, glowAt, opacityAt } from './fade';
 import { createPool } from './pool';
-import { VISIBLE_SECONDS } from './scene';
+import type { DrumsView } from './highway';
+import { distanceTo, ROAD_LENGTH, visibleSeconds } from './spacing';
 import { createCanvas, createGlow, createLabel, createTexture } from './stage';
 
 const LANE_WIDTH = 1.3;
 const ROAD_WIDTH = LANES.length * LANE_WIDTH;
 /** El centro del carril. La carretera está centrada en x = 0. */
 const laneX = (lane: number) => (lane + 0.5) * LANE_WIDTH - ROAD_WIDTH / 2;
+/** Los golpes redondos se crean ya con su tamaño; los demás estiran una caja. */
+const CYMBAL = { radius: 0.5, height: 0.14 };
+const OPEN_CYMBAL = { radius: 0.4, tube: 0.085 };
+const DRUM = { width: 1.08, height: 0.2, depth: 0.5 };
+const KICK = { width: ROAD_WIDTH, height: 0.08, depth: 0.24 };
+// Cada golpe se pinta entero antes que el siguiente: el cuerpo, el borde y la «P».
+const BORDER_ORDER = 0.0005;
+const MARK_ORDER = 0.001;
 const WHITE = new Color(0xffffff);
 
 export interface DrumStage {
   object: Group;
   /** `progress` va de 0 a 1: cuánto se acercan las luces a su destino en este fotograma. */
-  draw(hits: VisibleHit[], barBoundaries: number[], progress: number): void;
+  draw(view: DrumsView, progress: number): void;
   placeCamera(camera: PerspectiveCamera): void;
   destroy(): void;
 }
 
 /** La carretera de la batería: siete carriles y los golpes que se acercan tumbados sobre ella. */
-export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture): DrumStage {
+export function createDrumStage(noteGlow: CanvasTexture): DrumStage {
   const object = new Group();
-  const length = VISIBLE_SECONDS * unitsPerSecond;
   const box = new BoxGeometry(1, 1, 1);
   const plane = new PlaneGeometry(1, 1);
-  const disc = new CylinderGeometry(0.5, 0.5, 0.14, 32);
-  const ring = new TorusGeometry(0.4, 0.085, 12, 36);
+  const disc = new CylinderGeometry(CYMBAL.radius, CYMBAL.radius, CYMBAL.height, 32);
+  const ring = new TorusGeometry(OPEN_CYMBAL.radius, OPEN_CYMBAL.tube, 12, 36);
   ring.rotateX(Math.PI / 2);
 
   const lanes = LANES.map(({ name, color, piece }, lane) => {
@@ -47,8 +56,8 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
     const floor = new Mesh(plane, new MeshBasicMaterial({ color, transparent: true, depthWrite: false }));
     floor.renderOrder = FLOOR_ORDER;
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(x, -0.02, -length / 2);
-    floor.scale.set(LANE_WIDTH, length, 1);
+    floor.position.set(x, -0.02, -ROAD_LENGTH / 2);
+    floor.scale.set(LANE_WIDTH, ROAD_LENGTH, 1);
 
     const isCymbal = piece === 'hiHat' || piece === 'crash' || piece === 'ride';
     const target = new Mesh(
@@ -72,8 +81,8 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
   for (let divider = 0; divider <= LANES.length; divider++) {
     const line = new Mesh(box, dividerMaterial);
     line.renderOrder = FLOOR_ORDER;
-    line.position.set(divider * LANE_WIDTH - ROAD_WIDTH / 2, 0, -length / 2);
-    line.scale.set(0.035, 0.01, length);
+    line.position.set(divider * LANE_WIDTH - ROAD_WIDTH / 2, 0, -ROAD_LENGTH / 2);
+    line.scale.set(0.035, 0.01, ROAD_LENGTH);
     object.add(line);
   }
   const strikeLine = new Mesh(box, new MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.8, fog: false }));
@@ -91,7 +100,17 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
   const pedalLabel = createLabel('P', '#ffffff', '#0b0e17');
   const pedalMarks = createPool(() => new Mesh(plane, pedalLabel.clone()), object);
   const glows = createPool(() => new Mesh(plane, createGlow(noteGlow)), object);
-  const hitPools = [drums, cymbals, openCymbals, kicks, pedalMarks, glows];
+  const cymbalBorder = { geometry: createRoundRim(CYMBAL.radius), bodyHeight: CYMBAL.height };
+  const borderFor: Record<HitShape, { geometry: BufferGeometry; bodyHeight: number }> = {
+    bar: { geometry: createRectangularRim(KICK.width, KICK.depth), bodyHeight: KICK.height },
+    drum: { geometry: createRectangularRim(DRUM.width, DRUM.depth), bodyHeight: DRUM.height },
+    cymbal: cymbalBorder,
+    openCymbal: { geometry: createRoundRim(OPEN_CYMBAL.radius + OPEN_CYMBAL.tube), bodyHeight: 2 * OPEN_CYMBAL.tube },
+    pedal: cymbalBorder,
+  };
+  const borderMaterial = createBorderMaterial();
+  const borders = createPool(() => new Mesh(cymbalBorder.geometry, borderMaterial), object);
+  const hitPools = [drums, cymbals, openCymbals, kicks, pedalMarks, glows, borders];
   const poolFor: Record<HitShape, typeof drums> = {
     bar: kicks,
     drum: drums,
@@ -111,30 +130,42 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
     });
   }
 
-  function drawHit({ timeLeft, lane, color, shape }: VisibleHit): void {
+  function drawHit(hit: VisibleHit, separation: number): void {
+    const { timeLeft, lane, color, shape, next } = hit;
+    const visible = visibleSeconds(separation);
     const x = lane === null ? 0 : laneX(lane);
-    const z = -Math.max(timeLeft, 0) * unitsPerSecond;
-    const proximity = 1 - Math.max(timeLeft, 0) / VISIBLE_SECONDS;
+    const z = -distanceTo(Math.max(timeLeft, 0), separation);
+    // El bombo va por debajo, para que se vean los golpes que caen a la vez.
+    const y = shape === 'bar' ? 0.05 : 0.17;
+    const opacity = opacityAt(hit, visible);
 
     const body = poolFor[shape].nextItem();
     body.material.color.set(color);
-    body.material.opacity = opacityAt(timeLeft);
+    body.material.opacity = opacity;
     body.renderOrder = z;
-    // El bombo va por debajo, para que se vean los golpes que caen a la vez.
-    body.position.set(x, shape === 'bar' ? 0.05 : 0.17, z);
-    if (shape === 'bar') body.scale.set(ROAD_WIDTH, 0.08, 0.24);
-    if (shape === 'drum') body.scale.set(1.08, 0.2, 0.5);
+    body.position.set(x, y, z);
+    if (shape === 'bar') body.scale.set(KICK.width, KICK.height, KICK.depth);
+    if (shape === 'drum') body.scale.set(DRUM.width, DRUM.height, DRUM.depth);
+
+    if (next) {
+      const { geometry, bodyHeight } = borderFor[shape];
+      const border = borders.nextItem();
+      border.geometry = geometry;
+      border.renderOrder = z + BORDER_ORDER;
+      // A ras de la cara de arriba: más abajo, el propio golpe taparía el lado de atrás.
+      border.position.set(x, y + bodyHeight / 2, z);
+    }
 
     const glow = glows.nextItem();
-    glow.material.color.set(color).multiplyScalar(0.55 * proximity);
+    glow.material.color.set(color).multiplyScalar(glowAt(hit, visible));
     glow.rotation.x = -Math.PI / 2;
     glow.position.set(x, 0.03, z);
     glow.scale.set(shape === 'bar' ? ROAD_WIDTH * 1.1 : 2, shape === 'bar' ? 0.9 : 1.7, 1);
 
     if (shape === 'pedal') {
       const mark = pedalMarks.nextItem();
-      mark.material.opacity = opacityAt(timeLeft);
-      mark.renderOrder = z + 0.001;
+      mark.material.opacity = opacity;
+      mark.renderOrder = z + MARK_ORDER;
       mark.rotation.x = -Math.PI / 2;
       mark.position.set(x, 0.26, z);
       mark.scale.set(0.85, 1.05, 1);
@@ -143,18 +174,18 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
 
   return {
     object,
-    draw(hits, barBoundaries, progress) {
+    draw({ hits, barBoundaries, separation }, progress) {
       lightLanes(hits, progress);
       barLines.begin();
       for (const timeLeft of barBoundaries) {
         const barLine = barLines.nextItem();
         barLine.renderOrder = BAR_LINE_ORDER;
-        barLine.position.set(0, 0.01, -timeLeft * unitsPerSecond);
+        barLine.position.set(0, 0.01, -distanceTo(timeLeft, separation));
         barLine.scale.set(ROAD_WIDTH, 0.02, 0.3);
       }
       barLines.finish();
       for (const pool of hitPools) pool.begin();
-      hits.forEach(drawHit);
+      for (const hit of hits) drawHit(hit, separation);
       for (const pool of hitPools) pool.finish();
     },
     placeCamera(camera) {
@@ -166,7 +197,9 @@ export function createDrumStage(unitsPerSecond: number, noteGlow: CanvasTexture)
     destroy() {
       pedalLabel.map?.dispose();
       pedalLabel.dispose();
+      borderMaterial.dispose();
       for (const geometry of [box, plane, disc, ring]) geometry.dispose();
+      for (const { geometry } of Object.values(borderFor)) geometry.dispose();
     },
   };
 }

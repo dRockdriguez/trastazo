@@ -65,6 +65,7 @@ const STATE: SoundState = {
   masterVolume: 100,
   metronomeVolume: 50,
   tracksPanelOpen: true,
+  noteSpacing: 150,
   notices: [],
 };
 

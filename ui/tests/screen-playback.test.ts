@@ -356,11 +356,40 @@ it('las rayas de compás se acercan con las notas, también al repetir', async (
   click('Reproducir');
   expect(view().barBoundaries).toEqual([0, 2]);
 
-  elapse(7);
-  expect(view().barBoundaries).toEqual([1, 3].map((timeLeft) => expect.closeTo(timeLeft, 3)));
+  elapse(7.5);
+  expect(view().barBoundaries).toEqual([0.5, 2.5].map((timeLeft) => expect.closeTo(timeLeft, 3)));
 
-  elapse(16);
+  elapse(15.5);
   expect(view().barBoundaries).toEqual([expect.closeTo(1, 3)]);
+});
+
+describe('Separación inicial, al 150 %', () => {
+  /** El segundo 1,125 de una canción con una nota cada medio segundo y una raya en el 2,000 y en el 4,000. */
+  async function openAtSecond1125(track: string): Promise<void> {
+    await openQuintet();
+    select(track);
+    disableCountIn();
+    click('Reproducir');
+    elapse(1.125);
+  }
+  const last = (items: { timeLeft: number }[]) => Math.max(...items.map(({ timeLeft }) => timeLeft));
+
+  it('Primera vez, con guitarra: se ven 2,667 segundos, y la mano sigue las notas de los próximos 3', async () => {
+    await openAtSecond1125('Guitarra solista');
+
+    expect(view().separation).toBe(1.5);
+    expect(last(view().notes)).toBeCloseTo(2.375, 3);
+    expect(view().barBoundaries).toEqual([near(0.875)]);
+    expect(last(view().upcoming)).toBeCloseTo(2.875, 3);
+  });
+
+  it('Primera vez, con batería: se ven 2,667 segundos', async () => {
+    await openAtSecond1125('Batería');
+
+    expect(drumsView().separation).toBe(1.5);
+    expect(last(drumsView().hits)).toBeCloseTo(2.375, 3);
+    expect(drumsView().barBoundaries).toEqual([near(0.875)]);
+  });
 });
 
 describe('Minimapa de la canción', () => {

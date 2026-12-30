@@ -1,4 +1,4 @@
-import { createToggle } from './elements';
+import { createToggle, type PercentageSlider } from './elements';
 import { createGuitarControls } from './guitar-controls';
 import type { SoundBridge, SoundState } from './sound-bridge';
 import { createSoundNotices } from './sound-notices';
@@ -18,7 +18,7 @@ export interface Sound {
 }
 
 /** Todo lo que solo existe dentro de la app de escritorio. Reparte su estado entre las piezas que lo enseñan. */
-export function createSound(bridge: SoundBridge, tracksPanel: TracksPanel): Sound {
+export function createSound(bridge: SoundBridge, tracksPanel: TracksPanel, noteSpacing: PercentageSlider): Sound {
   const guitar = createGuitarControls(bridge.send);
   const masterVolume = createVolume(
     { text: 'Principal', accessibleName: 'Volumen principal', value: 100, places: 2 },
@@ -49,7 +49,10 @@ export function createSound(bridge: SoundBridge, tracksPanel: TracksPanel): Soun
     masterVolume.show(state.masterVolume);
     metronomeVolume.show(state.metronomeVolume);
     notices.show(state.notices, state.system);
-    if (isFirstState) tracksPanel.setOpen(state.tracksPanelOpen);
+    if (isFirstState) {
+      tracksPanel.setOpen(state.tracksPanelOpen);
+      noteSpacing.show(state.noteSpacing);
+    }
     isFirstState = false;
   });
 

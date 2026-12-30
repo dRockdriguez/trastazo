@@ -16,6 +16,7 @@ Para practicar un trozo:
 - Al pulsar un compás en el minimapa, la canción salta a él. Con el teclado, las flechas izquierda y derecha van al compás anterior y al siguiente.
 - Al arrastrar por el minimapa, se marca un trozo que se repite hasta pulsar «Quitar repetición».
 - La velocidad se elige entre el 50 y el 100 %.
+- Con «Separación» se elige cuánto se separan las notas en la autopista, entre el 100 y el 200 %.
 - Antes de empezar y en cada vuelta del trozo hay una cuenta atrás de un compás, que se puede desactivar.
 
 En la app de Mac y Windows suena la canción, con sonidos generados a partir de la partitura, y tu guitarra o tu bajo suenan por el plugin que elijas:

@@ -131,6 +131,7 @@ SoundState exampleState()
     state.volume = 50;
     state.masterVolume = 70;
     state.metronomeVolume = 20;
+    state.noteSpacing = 180;
     state.tracksPanelOpen = true;
     state.notices = { notice (NoticeCode::chooseDevices),
                       notice (NoticeCode::chooseInput),
@@ -226,9 +227,9 @@ public:
         beginTest (utf8 ("Se leen todas las órdenes de sound-commands.json"));
         {
             const auto commands = readExample ("sound-commands.json");
-            expectEquals (commands.size(), 19);
+            expectEquals (commands.size(), 20);
 
-            if (commands.size() == 19)
+            if (commands.size() == 20)
             {
                 expectCommand<Ready> (commands[0], [] (const auto&) { return true; });
                 expectCommand<SetInput> (commands[1], [] (const auto& c) { return c.id == "USB AUDIO  CODEC#1"; });
@@ -278,6 +279,7 @@ public:
                 expectCommand<SetMetronomeOn> (commands[16], [] (const auto& c) { return ! c.on; });
                 expectCommand<SetTrackVolume> (commands[17], [] (const auto& c) { return c.track == 2 && c.volume == 30; });
                 expectCommand<SetTrackEnabled> (commands[18], [] (const auto& c) { return c.track == 1 && ! c.on; });
+                expectCommand<SetNoteSpacing> (commands[19], [] (const auto& c) { return c.spacing == 180; });
             }
         }
 
@@ -299,6 +301,14 @@ public:
             expectVolumeLimits<SetMasterVolume> (R"({"type":"setMasterVolume","volume":50})");
             expectVolumeLimits<SetMetronomeVolume> (R"({"type":"setMetronomeVolume","volume":50})");
             expectVolumeLimits<SetTrackVolume> (R"({"type":"setTrackVolume","track":2,"volume":50})");
+        }
+
+        beginTest (utf8 ("Una separación fuera de 100 a 200 se ajusta al extremo"));
+        {
+            expectCommand<SetNoteSpacing> (juce::JSON::parse (R"({"type":"setNoteSpacing","spacing":90})"),
+                                           [] (const auto& c) { return c.spacing == 100; });
+            expectCommand<SetNoteSpacing> (juce::JSON::parse (R"({"type":"setNoteSpacing","spacing":250})"),
+                                           [] (const auto& c) { return c.spacing == 200; });
         }
 
         beginTest (utf8 ("Una orden desconocida se ignora"));
@@ -354,6 +364,13 @@ public:
             expectIgnored (R"({"type":"setTrackEnabled","track":1,"on":0})");
             expectIgnored (R"({"type":"setTrackVolume","track":-1,"volume":30})");
             expectIgnored (R"({"type":"setTrackEnabled","track":-1,"on":true})");
+        }
+
+        beginTest (utf8 ("Una orden de separación sin un número se ignora"));
+        {
+            expectEveryFieldNeeded (R"({"type":"setNoteSpacing","spacing":180})", {});
+            for (const auto* spacing : { R"("180")", "true", "null", "[]" })
+                expectIgnored (juce::String (R"({"type":"setNoteSpacing","spacing":)") + spacing + "}");
         }
 
         beginTest (utf8 ("Un setTransport mal formado se ignora entero"));

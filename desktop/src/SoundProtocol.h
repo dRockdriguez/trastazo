@@ -75,6 +75,7 @@ struct SoundState
     int volume = 50;
     int masterVolume = 100;
     int metronomeVolume = 50;
+    int noteSpacing = 150;
     bool tracksPanelOpen = true;
     std::vector<Notice> notices;
 };
@@ -146,11 +147,12 @@ struct SetMetronomeVolume { int volume; };
 struct SetMetronomeOn { bool on; };
 struct SetTrackVolume { int track; int volume; };
 struct SetTrackEnabled { int track; bool on; };
+struct SetNoteSpacing { int spacing; };
 
 using SoundCommand = std::variant<Ready, SetInput, SetOutput, SetGuitarOn, SetVolume, SelectPlugin,
                                   OpenPluginWindow, SetTracksPanelOpen, ReportFrames, LoadSong, SetTransport,
                                   SetMasterVolume, SetMetronomeVolume, SetMetronomeOn, SetTrackVolume,
-                                  SetTrackEnabled>;
+                                  SetTrackEnabled, SetNoteSpacing>;
 
 juce::var toVar (const SoundState& state);
 juce::var toVar (const AudioClockState& clock);

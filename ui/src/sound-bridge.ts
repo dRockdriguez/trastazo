@@ -59,6 +59,8 @@ export interface SoundState {
   masterVolume: number;
   /** Entero, de 0 a 100. */
   metronomeVolume: number;
+  /** La separación entre las notas, en porcentaje. Entero, de 100 a 200. */
+  noteSpacing: number;
   tracksPanelOpen: boolean;
   /** En el orden en que se muestran. */
   notices: Notice[];
@@ -120,7 +122,8 @@ export type SoundCommand =
   | { type: 'setMetronomeVolume'; volume: number }
   | { type: 'setMetronomeOn'; on: boolean }
   | { type: 'setTrackVolume'; track: number; volume: number }
-  | { type: 'setTrackEnabled'; track: number; on: boolean };
+  | { type: 'setTrackEnabled'; track: number; on: boolean }
+  | { type: 'setNoteSpacing'; spacing: number };
 
 /** Mensajes con la app de escritorio. */
 export interface SoundBridge {
