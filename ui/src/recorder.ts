@@ -1,3 +1,4 @@
+import { toBase64 } from './base64';
 import type { CameraFrame } from './camera-frame';
 import {
   cameraDelay,
@@ -24,8 +25,6 @@ const MAX_SILENCE_PER_FRAME = 0.2;
 /** Las copias de la autopista que se guardan para esperar a la cámara: a 60 por segundo, algo más de 150 ms. */
 const MAX_COPIES = 11;
 const CHANNELS = 2;
-/** Cuántos bytes se pasan a texto de una vez: con más, se podría llenar la pila. */
-const TEXT_BLOCK = 0x8000;
 
 export type WriteFailure = Extract<VideoEvent, { type: 'failed' }>['reason'];
 
@@ -434,14 +433,6 @@ function copyInto(copy: HTMLCanvasElement, highway: HTMLCanvasElement): HTMLCanv
   context?.clearRect(0, 0, width, height);
   context?.drawImage(highway, 0, 0);
   return copy;
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let text = '';
-  for (let start = 0; start < bytes.length; start += TEXT_BLOCK) {
-    text += String.fromCharCode(...bytes.subarray(start, start + TEXT_BLOCK));
-  }
-  return btoa(text);
 }
 
 function toSamples(base64: string): Float32Array {

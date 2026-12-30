@@ -1,6 +1,7 @@
+import { toBase64 } from './base64';
 import { createElementWithText } from './elements';
-import type { LibraryBridge, LibraryInstrument, LibrarySong } from './library-bridge';
-import { UNKNOWN_ARTIST } from './preparation';
+import type { LibraryBridge, LibraryCommand, LibraryInstrument, LibrarySong } from './library-bridge';
+import { readScoreFile, unreadableText, UNKNOWN_ARTIST } from './preparation';
 
 const INSTRUMENT_NAMES: Record<LibraryInstrument, string> = { guitar: 'Guitarra', bass: 'Bajo', drums: 'Batería' };
 
@@ -11,10 +12,30 @@ export function createLibrary(bridge: LibraryBridge): HTMLElement {
   const selector = document.createElement('input');
   selector.type = 'file';
   selector.accept = '.gp3,.gp4,.gp5,.gpx,.gp';
+  selector.multiple = true;
 
   const label = createElementWithText('label', 'Añadir canciones');
   label.className = 'add-songs';
   label.append(selector);
+
+  /** Un párrafo por cada archivo que no se ha podido añadir. */
+  const notice = document.createElement('div');
+  notice.setAttribute('role', 'alert');
+  const report = (text: string) => notice.append(createElementWithText('p', text));
+
+  selector.addEventListener('change', async () => {
+    const files = [...(selector.files ?? [])];
+    if (files.length === 0) return;
+    // Con el selector lleno, el navegador no avisa si se eligen otra vez los mismos archivos.
+    selector.value = '';
+    notice.replaceChildren();
+
+    for (const file of files) {
+      const command = await addCommand(file);
+      if (command) bridge.send(command);
+      else report(unreadableText(file.name));
+    }
+  });
 
   const emptyExplanation = createElementWithText(
     'p',
@@ -29,16 +50,36 @@ export function createLibrary(bridge: LibraryBridge): HTMLElement {
   const element = document.createElement('section');
   element.className = 'library';
   element.setAttribute('aria-label', 'Biblioteca');
-  element.append(label, emptyExplanation, songList);
+  element.append(label, notice, emptyExplanation, songList);
 
   bridge.onEvent((event) => {
-    if (event.type !== 'library') return;
-    emptyExplanation.hidden = event.songs.length > 0;
-    songList.replaceChildren(...event.songs.map(createSongRow));
+    if (event.type === 'library') {
+      emptyExplanation.hidden = event.songs.length > 0;
+      songList.replaceChildren(...event.songs.map(createSongRow));
+    } else if (event.type === 'addResult') {
+      if (event.result === 'duplicate') report(`"${event.fileName}" ya está en la biblioteca.`);
+      else if (event.result === 'failed') report(`No se ha podido guardar "${event.fileName}".`);
+    }
   });
   bridge.send({ type: 'requestLibrary' });
 
   return element;
+}
+
+/** La orden para guardar el archivo, o `null` si no se puede leer. */
+async function addCommand(file: File): Promise<LibraryCommand | null> {
+  const read = await readScoreFile(file);
+  if (!read) return null;
+  const { score, bytes } = read;
+  const instruments = score.tracks.map(({ kind }) => kind).filter((kind) => kind !== 'other');
+  return {
+    type: 'addSong',
+    fileName: file.name,
+    data: toBase64(bytes),
+    title: score.title.trim(),
+    artist: score.artist.trim(),
+    instruments: [...new Set(instruments)],
+  };
 }
 
 function createSongRow(song: LibrarySong): HTMLLIElement {

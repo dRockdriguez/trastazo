@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LibrarySong } from '../src/library-bridge';
 import { createFakeLibraryApp, type FakeLibraryApp } from './fake-library';
+import { readTestScore } from './helpers';
 import {
   createFakeHighway,
+  damagedFile,
   findButton,
   findVisible,
   isVisible,
@@ -176,5 +178,115 @@ describe('Datos de cada canción', () => {
 
     expect(songRows()).toEqual([expect.stringContaining('Otra')]);
     expect(songRows()[0]).toMatch(datum('2 veces'));
+  });
+});
+
+/** Un archivo del ordenador del usuario con el contenido de una partitura de prueba. */
+const scoreFile = (score: string, name = score) => new File([readTestScore(score) as Uint8Array<ArrayBuffer>], name);
+
+/** Como al elegir los archivos en el diálogo del sistema. */
+function chooseFiles(...files: File[]): void {
+  const selector = addSongsSelector()[0]!;
+  // jsdom no deja construir un FileList ni dar valor a un selector de archivo.
+  let chosen = files;
+  Object.defineProperty(selector, 'files', { configurable: true, get: () => chosen });
+  Object.defineProperty(selector, 'value', {
+    configurable: true,
+    get: () => (chosen[0] ? `C:\\fakepath\\${chosen[0].name}` : ''),
+    set: (value: string) => {
+      if (value === '') chosen = [];
+    },
+  });
+  selector.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+const addCommands = (app: FakeLibraryApp) => app.commands().filter((command) => command.type === 'addSong');
+
+/** El texto de los avisos de la biblioteca a la vista. */
+const libraryNotice = () =>
+  [...root.querySelectorAll('section[aria-label="Biblioteca"] [role="alert"]')]
+    .filter(isVisible)
+    .map(textOf)
+    .join(' ')
+    .trim();
+
+function startWithEmptyLibrary(): FakeLibraryApp {
+  const app = startDesktopApp();
+  app.send({ type: 'library', folders: [], songs: [] });
+  return app;
+}
+
+describe('Añadir canciones', () => {
+  it('el selector admite varios archivos .gp3, .gp4, .gp5, .gpx y .gp', () => {
+    startWithEmptyLibrary();
+    const selector = addSongsSelector()[0]!;
+
+    expect(selector.multiple).toBe(true);
+    expect(selector.accept.split(',').map((extension) => extension.trim()).sort()).toEqual(
+      ['.gp', '.gp3', '.gp4', '.gp5', '.gpx'],
+    );
+  });
+
+  it('manda cada archivo con su contenido, su título, su artista y los instrumentos que se pueden tocar', async () => {
+    const app = startWithEmptyLibrary();
+
+    chooseFiles(scoreFile('quintet.gp', 'Mi quinteto.gp'), scoreFile('untitled.gp'));
+
+    await vi.waitFor(() => expect(addCommands(app)).toHaveLength(2));
+    const sent = new Map(addCommands(app).map((command) => [command.fileName, command]));
+    const quintet = sent.get('Mi quinteto.gp')!;
+    expect(quintet).toMatchObject({ title: 'Ejercicio de prueba', artist: 'Trastazo' });
+    expect([...quintet.instruments].sort()).toEqual(['bass', 'drums', 'guitar']);
+    expect(Buffer.from(quintet.data, 'base64').equals(Buffer.from(readTestScore('quintet.gp')))).toBe(true);
+    // Sin título ni artista se mandan vacíos: los textos por defecto los pone la lista.
+    expect(sent.get('untitled.gp')).toMatchObject({ title: '', artist: '', instruments: ['guitar'] });
+    expect(libraryNotice()).toBe('');
+  });
+
+  it('Uno dañado entre varios: se mandan los dos válidos y un aviso nombra «cortado.gp»', async () => {
+    const app = startWithEmptyLibrary();
+
+    chooseFiles(scoreFile('quintet.gp'), damagedFile(), scoreFile('repeats.gp'));
+
+    await vi.waitFor(() => {
+      expect(addCommands(app)).toHaveLength(2);
+      expect(libraryNotice()).toContain('cortado.gp');
+    });
+    expect(addCommands(app).map(({ fileName }) => fileName).sort()).toEqual(['quintet.gp', 'repeats.gp']);
+    expect(libraryNotice()).not.toContain('quintet.gp');
+    expect(libraryNotice()).not.toContain('repeats.gp');
+  });
+
+  it('El mismo archivo con otro nombre: un aviso nombra «copia.gp» y dice que ya está', () => {
+    const app = startWithEmptyLibrary();
+
+    app.send({ type: 'addResult', fileName: 'copia.gp', result: 'duplicate' });
+
+    expect(libraryNotice()).toContain('copia.gp');
+    expect(libraryNotice()).toMatch(/ya est/i);
+  });
+
+  it('los que no se han podido guardar se nombran en el aviso, junto a los repetidos, y los añadidos no', () => {
+    const app = startWithEmptyLibrary();
+
+    app.send({ type: 'addResult', fileName: 'nueva.gp', result: 'added' });
+    expect(libraryNotice()).toBe('');
+
+    app.send({ type: 'addResult', fileName: 'llena.gp', result: 'failed' });
+    app.send({ type: 'addResult', fileName: 'copia.gp', result: 'duplicate' });
+
+    expect(libraryNotice()).toContain('llena.gp');
+    expect(libraryNotice()).toContain('copia.gp');
+    expect(libraryNotice()).not.toContain('nueva.gp');
+  });
+
+  it('se puede elegir otra vez el mismo archivo', async () => {
+    const app = startWithEmptyLibrary();
+    const file = scoreFile('repeats.gp');
+
+    chooseFiles(file);
+    await vi.waitFor(() => expect(addCommands(app)).toHaveLength(1));
+
+    expect(addSongsSelector()[0]!.value).toBe('');
   });
 });

@@ -49,7 +49,7 @@ export function createPreparation(soundPanel: HTMLElement | null, actions: Prepa
     selector.value = '';
 
     const opening = ++latestOpening;
-    const score = await readFile(file);
+    const score = (await readScoreFile(file))?.score;
     // Mientras se leía, el usuario ha elegido otro archivo o ha pasado al juego.
     if (opening !== latestOpening) return;
 
@@ -103,7 +103,7 @@ export function createPreparation(soundPanel: HTMLElement | null, actions: Prepa
 }
 
 /** Devuelve `null` si el archivo no se puede leer. Cualquier otro error se deja pasar. */
-async function readFile(file: File): Promise<Score | null> {
+export async function readScoreFile(file: File): Promise<{ score: Score; bytes: Uint8Array } | null> {
   let content: ArrayBuffer;
   try {
     content = await file.arrayBuffer();
@@ -111,16 +111,20 @@ async function readFile(file: File): Promise<Score | null> {
     return null;
   }
 
+  const bytes = new Uint8Array(content);
   try {
-    return parseScore(new Uint8Array(content));
+    return { score: parseScore(bytes), bytes };
   } catch (error) {
     if (error instanceof UnreadableFileError) return null;
     throw error;
   }
 }
 
+export const unreadableText = (fileName: string) =>
+  `No se ha podido leer "${fileName}". Puede estar dañado o no ser de Guitar Pro.`;
+
 function noticeText(fileName: string, hasOpenScore: boolean): string {
-  const failure = `No se ha podido leer "${fileName}". Puede estar dañado o no ser de Guitar Pro.`;
+  const failure = unreadableText(fileName);
   return hasOpenScore ? `${failure} Sigue abierta la partitura anterior.` : failure;
 }
 
