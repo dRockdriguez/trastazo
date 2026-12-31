@@ -5,8 +5,8 @@
 
 ## 2. Árbol en la interfaz
 
-- [ ] 2.1 `library-bridge.ts`, `library-list.ts` y `library-folders.ts`: árbol que se pliega y despliega, elegir muestra la carpeta y sus subcarpetas, «Mover a» con la ruta (criterio 1)
-- [ ] 2.2 «Crear subcarpeta», nombres validados entre hermanas y confirmación al borrar solo con subcarpetas (criterios 2 y 10)
+- [x] 2.1 `library-bridge.ts`, `library-list.ts` y `library-folders.ts`: árbol que se pliega y despliega, elegir muestra la carpeta y sus subcarpetas, «Mover a» con la ruta (criterio 1)
+- [x] 2.2 «Crear subcarpeta», nombres validados entre hermanas y confirmación al borrar solo con subcarpetas (criterios 2 y 10)
 
 ## 3. Recorrido e importación (C++)
 

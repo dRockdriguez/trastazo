@@ -1,5 +1,6 @@
 import { createButton, createElementWithText } from './elements';
 import type { LibraryInstrument, LibrarySong } from './library-bridge';
+import { createConfirmDialog } from './library-dialog';
 import { songName } from './library-list';
 import { UNKNOWN_ARTIST } from './preparation';
 
@@ -7,39 +8,19 @@ const INSTRUMENT_NAMES: Record<LibraryInstrument, string> = { guitar: 'Guitarra'
 
 const shortDate = new Intl.DateTimeFormat('es', { dateStyle: 'short' });
 
-/** La confirmación antes de quitar una canción. Escape la cierra, como «Cancelar». */
+/** La confirmación antes de quitar una canción. */
 export function createRemovalDialog(onConfirm: (id: string) => void): {
   element: HTMLDialogElement;
   ask(song: LibrarySong): void;
 } {
-  let songId = '';
-  const question = document.createElement('h2');
-  question.id = 'removal-question';
-  const element = document.createElement('dialog');
-  element.className = 'removal';
-  element.setAttribute('aria-labelledby', question.id);
-
-  const cancelButton = createButton('Cancelar');
-  cancelButton.addEventListener('click', () => element.close());
-  const removeButton = createButton('Quitar');
-  removeButton.addEventListener('click', () => {
-    element.close();
-    onConfirm(songId);
-  });
-  element.append(
-    question,
-    createElementWithText('p', 'Se borran su copia y sus datos. El archivo original no se toca.'),
-    cancelButton,
-    removeButton,
+  const dialog = createConfirmDialog(
+    'removal-question',
+    'Quitar',
+    'Se borran su copia y sus datos. El archivo original no se toca.',
   );
-
   return {
-    element,
-    ask(song) {
-      songId = song.id;
-      question.textContent = `¿Quitar "${songName(song)}"?`;
-      element.showModal();
-    },
+    element: dialog.element,
+    ask: (song) => dialog.ask(`¿Quitar "${songName(song)}"?`, () => onConfirm(song.id)),
   };
 }
 

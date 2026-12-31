@@ -356,6 +356,35 @@ ul {
   min-width: 0;
 }
 
+/* El árbol: el primer nivel en fila y cada subcarpeta debajo de su madre. */
+.folders nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.folders nav li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+
+.folders nav li ul {
+  flex-direction: column;
+  flex-basis: 100%;
+  padding-left: 1rem;
+}
+
+.folders nav ul[hidden] {
+  display: none;
+}
+
 .folders nav,
 .folders form {
   display: flex;

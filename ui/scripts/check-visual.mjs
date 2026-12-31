@@ -74,7 +74,7 @@ function installFakeApp() {
   });
   const library = {
     type: 'library',
-    folders: [{ id: 'f1', name: 'Para practicar' }],
+    folders: [{ id: 'f1', name: 'Para practicar', parentId: null }],
     songs: [
       song('quintet', 'Ejercicio de prueba', { timesPlayed: 12 }),
       song('long', 'Doce pistas con un título también bastante largo y que sigue un poco más'),
