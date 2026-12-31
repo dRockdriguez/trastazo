@@ -30,5 +30,5 @@ Cada tarea se hace con TDD. Solo la 5.3 exige que David pruebe con el instrument
 ## 5. Cierre
 
 - [x] 5.1 README: el afinador
-- [ ] 5.2 Comprobar `npm run lint`, `npm test`, `npm run build`, la compilación y `ctest` de `desktop/`, y `openspec validate afinador --strict`
-- [ ] 5.3 **David (con el instrumento):** afinar la guitarra y el bajo, comprobar que la aguja no baila y que coincide con otro afinador de confianza (criterio 12)
+- [x] 5.2 Comprobar `npm run lint`, `npm test`, `npm run build`, la compilación y `ctest` de `desktop/`, y `openspec validate afinador --strict`
+- [x] 5.3 **David (con el instrumento):** afinar la guitarra y el bajo, comprobar que la aguja no baila y que coincide con otro afinador de confianza (criterio 12)
