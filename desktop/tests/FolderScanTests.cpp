@@ -96,10 +96,31 @@ const LinkKind linkKinds[] = {
    #endif
 };
 
+#if JUCE_WINDOWS
+// Con el privilegio de copia de seguridad encendido, como en las máquinas de GitHub, Windows lista una carpeta
+// aunque se le haya quitado el permiso. Se apaga para el resto de los tests.
+bool disableBackupPrivilege()
+{
+    HANDLE token = nullptr;
+    if (! OpenProcessToken (GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES, &token))
+        return false;
+
+    TOKEN_PRIVILEGES privileges {};
+    privileges.PrivilegeCount = 1;
+    const auto done = LookupPrivilegeValueW (nullptr, L"SeBackupPrivilege", &privileges.Privileges[0].Luid)
+                      && AdjustTokenPrivileges (token, FALSE, &privileges, 0, nullptr, nullptr);
+    CloseHandle (token);
+    return done;
+}
+#endif
+
 // Quita o devuelve el permiso de listar una carpeta.
 bool setListable (const juce::File& folder, bool listable)
 {
    #if JUCE_WINDOWS
+    if (! disableBackupPrivilege())
+        return false;
+
     return command ("icacls " + folder.getFullPathName().quoted()
                     + (listable ? " /remove:d *S-1-1-0" : " /deny \"*S-1-1-0:(RD)\""));
    #else
