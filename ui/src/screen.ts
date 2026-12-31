@@ -79,7 +79,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   const marks = createMarks();
   bridge?.onNoteMarks(marks.receive);
   const sound = bridge && createSound(bridge, tracksPanel, noteSpacing, marks.setListening);
-  const recording = sound && video && createRecording({ ...environment, video }, sound.system);
+  const recording = sound && video && createRecording({ ...environment, video }, sound.system, () => sound.tuner.element.open);
   const playback = createPlaybackPanel(
     environment,
     tracksPanel.element,
@@ -159,6 +159,19 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     header.after(sound.gameNotices);
   }
 
+  if (sound) {
+    /** La pista elegida para tocar, que es también la del juego. */
+    const playedTrack = () => {
+      const index = current?.selection.playedTrack ?? null;
+      return index === null ? null : current!.score.tracks[index]!;
+    };
+    sound.tuneButtons.preparation.addEventListener('click', () => sound.tuner.open(playedTrack()));
+    sound.tuneButtons.game.addEventListener('click', () => {
+      playback.pause();
+      sound.tuner.open(playedTrack());
+    });
+  }
+
   if (recording) sound.panel.addNotice(recording.preparationNotice);
 
   const library =
@@ -174,7 +187,11 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   const stages = [...(library ? [library] : []), preparation.element, game];
   // Para que puedan recibir el foco al mostrarlas, sin entrar en el orden del tabulador.
   for (const stage of stages) stage.tabIndex = -1;
-  root.replaceChildren(...stages, ...(recording ? [recording.closingNotice, recording.recordedVideo] : []));
+  root.replaceChildren(
+    ...stages,
+    ...(recording ? [recording.closingNotice, recording.recordedVideo] : []),
+    ...(sound ? [sound.tuner.element] : []),
+  );
 
   /** La pulsación de espacio es del juego hasta que se suelta. */
   let isSpaceOurs = false;

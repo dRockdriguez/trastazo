@@ -114,6 +114,7 @@ void AudioEngine::prepare (double newSampleRate, int newMaximumBlock)
         plugin->prepare (newSampleRate, newMaximumBlock);
 
     inputRate = newSampleRate;
+    tunerListener.restart (newSampleRate);
     songPlayer.prepare (newSampleRate, newMaximumBlock);
     juce::AudioBuffer<float> newMix (2, newMaximumBlock);
     {
@@ -189,6 +190,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
     auto* const feed = listening ? noteFeed : nullptr;
     if (feed != nullptr && guitar != nullptr && inputRate > 0.0)
         feed->input (blockTime - inputDelay, inputRate, guitar, numSamples);
+    if (guitar != nullptr && inputRate > 0.0)
+        tunerListener.push (guitar, numSamples);
 
     const juce::SpinLock::ScopedTryLockType scoped (mixLock);
     if (! scoped.isLocked() || numSamples > mix.getNumSamples())
@@ -237,7 +240,8 @@ void AudioEngine::addInstrument (const float* guitar, int numSamples)
             sources[side] = plugin->buffer.getReadPointer (juce::jmin (side, lastChannel));
     }
 
-    gain.setTargetValue (listening ? volume.load() : 0.0f);
+    // Con el afinador abierto no se oye; `listening` no cambia, así que al cerrar vuelve solo.
+    gain.setTargetValue (listening && ! tunerListener.isOpen() ? volume.load() : 0.0f);
     if (! gain.isSmoothing() && ! (gain.getTargetValue() > 0.0f))
         return;
 

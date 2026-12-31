@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 import type { DrumsView, Highway, StringsView, View } from '../src/highway';
 import type { LibraryEnvironment, VideoEnvironment } from '../src/playback-panel';
 import { createScreen } from '../src/screen';
-import type { NoteMarks, SoundBridge, SoundCommand, SoundState } from '../src/sound-bridge';
+import type { NoteMarks, SoundBridge, SoundCommand, SoundState, TunerReading } from '../src/sound-bridge';
 import { isVisible } from './fake-dialog';
 import { readTestScore } from './helpers';
 
@@ -111,6 +111,8 @@ export interface FakeDesktopApp {
   sendInputLevel(peak: number): void;
   /** Manda resultados de las últimas notas que ha pedido comprobar la página. */
   sendNoteMarks(marks: NoteMarks['marks']): void;
+  /** Lo que oye el afinador, en hercios, o null. */
+  sendTunerReading(hz: number | null): void;
 }
 
 export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
@@ -118,6 +120,7 @@ export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
   const levelListeners: ((peak: number) => void)[] = [];
   const sent: SoundCommand[] = [];
   const markListeners: ((marks: NoteMarks) => void)[] = [];
+  const readingListeners: ((reading: TunerReading) => void)[] = [];
   let current = initialState;
   return {
     bridge: {
@@ -125,6 +128,7 @@ export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
       onInputLevel: (listener) => void levelListeners.push(listener),
       onAudioClock: () => {},
       onNoteMarks: (listener) => void markListeners.push(listener),
+      onTunerReading: (listener) => void readingListeners.push(listener),
       send: (command) => void sent.push(command),
     },
     commands: () =>
@@ -142,6 +146,10 @@ export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
     sendNoteMarks(marks) {
       const { target } = sent.filter(isCheckedNotes).at(-1)!;
       for (const listener of markListeners) listener({ target, marks });
+      frame();
+    },
+    sendTunerReading(hz) {
+      for (const listener of readingListeners) listener({ hz });
       frame();
     },
     sendInputLevel(peak) {

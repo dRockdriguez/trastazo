@@ -270,12 +270,27 @@ public:
             expect (sameJson (toVar (NoteMarks { 3, { { 0, true }, { 1, false } } }), expected));
         }
 
+        beginTest (utf8 ("tunerReading sale como en tuner-reading.json, y sin nota, con hz null"));
+        {
+            const auto expected = readExample ("tuner-reading.json");
+            expect (expected.isObject(), "No se ha podido leer tuner-reading.json");
+            expectSameJson (toVar (TunerReading { 82.41 }), expected);
+            expectSameJson (toVar (TunerReading {}), juce::JSON::parse (R"({"hz":null})"));
+        }
+
+        beginTest (utf8 ("Un setTunerOpen mal formado se ignora"));
+        {
+            for (const auto* command : { R"({"type":"setTunerOpen"})", R"({"type":"setTunerOpen","open":1})",
+                                         R"({"type":"setTunerOpen","open":"true"})", R"({"type":"setTunerOpen","open":null})" })
+                expectIgnored (command);
+        }
+
         beginTest (utf8 ("Se leen todas las órdenes de sound-commands.json"));
         {
             const auto commands = readExample ("sound-commands.json");
-            expectEquals (commands.size(), 20);
+            expectEquals (commands.size(), 22);
 
-            if (commands.size() == 20)
+            if (commands.size() == 22)
             {
                 expectCommand<Ready> (commands[0], [] (const auto&) { return true; });
                 expectCommand<SetInput> (commands[1], [] (const auto& c) { return c.id == "USB AUDIO  CODEC#1"; });
@@ -326,6 +341,8 @@ public:
                 expectCommand<SetTrackVolume> (commands[17], [] (const auto& c) { return c.track == 2 && c.volume == 30; });
                 expectCommand<SetTrackEnabled> (commands[18], [] (const auto& c) { return c.track == 1 && ! c.on; });
                 expectCommand<SetNoteSpacing> (commands[19], [] (const auto& c) { return c.spacing == 180; });
+                expectCommand<SetTunerOpen> (commands[20], [] (const auto& c) { return c.open; });
+                expectCommand<SetTunerOpen> (commands[21], [] (const auto& c) { return ! c.open; });
             }
         }
 

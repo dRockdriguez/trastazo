@@ -89,26 +89,32 @@ function walk(times: number, init: KeyboardEventInit = {}): string[] {
   });
 }
 
-const CLOSED = ['Volver a la biblioteca', 'Tocar Guitarra solista', 'Sonido', 'Tocar'];
+const CLOSED = ['Volver a la biblioteca', 'Tocar Guitarra solista', 'Afinar', 'Sonido', 'Tocar'];
 
 describe('Tabulador en la preparación', () => {
   it('pasa por los botones en el orden del documento, con las pistas como una sola parada, y da la vuelta', async () => {
     await startInPreparation();
     playOption('Guitarra solista').click();
 
-    expect(walk(5)).toEqual([...CLOSED, CLOSED[0]]);
+    expect(walk(6)).toEqual([...CLOSED, CLOSED[0]]);
   });
 
   it('con Mayúsculas va al revés y también da la vuelta', async () => {
     await startInPreparation();
     playOption('Guitarra solista').click();
 
-    expect(walk(5, { shiftKey: true })).toEqual([...[...CLOSED].reverse(), 'Tocar']);
+    expect(walk(6, { shiftKey: true })).toEqual([...[...CLOSED].reverse(), 'Tocar']);
   });
 
   it('la parada de las pistas es la elegida, y lo desactivado no cuenta', async () => {
     await startInPreparation();
-    expect(walk(4)).toEqual(['Volver a la biblioteca', 'Tocar Guitarra solista', 'Sonido', 'Volver a la biblioteca']);
+    expect(walk(5)).toEqual([
+      'Volver a la biblioteca',
+      'Tocar Guitarra solista',
+      'Afinar',
+      'Sonido',
+      'Volver a la biblioteca',
+    ]);
 
     playOption('Bajo').click();
     button('Volver a la biblioteca').focus();
@@ -122,8 +128,9 @@ describe('Tabulador en la preparación', () => {
     openSound();
     button('Volver a la biblioteca').focus();
 
-    expect(walk(10)).toEqual([
+    expect(walk(11)).toEqual([
       'Tocar Bajo',
+      'Afinar',
       'Sonido',
       'Volver a intentarlo',
       'Cerrar',

@@ -4,6 +4,7 @@
 #include "NoteFeed.h"
 #include "OutputTap.h"
 #include "SongPlayer.h"
+#include "Tuner.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -37,6 +38,9 @@ public:
     void setMasterVolume (float newVolume) { masterVolume = newVolume; }
 
     SongPlayer& song() { return songPlayer; }
+
+    // Recibe la entrada limpia mientras está abierto, con la guitarra encendida o apagada.
+    Tuner& tuner() { return tunerListener; }
 
     // Lo que sale por los altavoces, para el vídeo.
     OutputTap& outputTap() { return tap; }
@@ -87,6 +91,7 @@ private:
     std::atomic<int> lateBlockCount { 0 };
     SongPlayer songPlayer;
     OutputTap tap;
+    Tuner tunerListener;
 
     // Protege la mezcla mientras se prepara. No es el del plugin, para que cambiarlo no calle la canción.
     juce::SpinLock mixLock;

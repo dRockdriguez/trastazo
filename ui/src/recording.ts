@@ -78,6 +78,8 @@ export interface Recording {
 export function createRecording(
   { now, onEachFrame, video }: Pick<Environment, 'now' | 'onEachFrame'> & { video: VideoEnvironment },
   system: () => System,
+  /** Si hay otro diálogo delante: «Tu vídeo» no lo tapa, espera a que se cierre. */
+  isCovered: () => boolean,
 ): Recording {
   const { bridge, mediaDevices, canRecord, prepare } = video;
   const camera = createCamera(mediaDevices);
@@ -159,7 +161,7 @@ export function createRecording(
 
   /** Tras un fallo la canción sigue, así que el vídeo espera a que se pare. */
   function openRecordedVideo(): void {
-    if (!recorder.video || recordedVideo.element.open) return;
+    if (!recorder.video || recordedVideo.element.open || isCovered()) return;
     if (now() < (currentSongEnd() ?? Infinity)) return;
     recordedVideo.open(recorder.video.url);
     if (hasSaveFailed) recordedVideo.saveFailed();

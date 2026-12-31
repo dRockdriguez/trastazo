@@ -39,6 +39,7 @@ SoundController::~SoundController()
     onInputLevel = nullptr;
     onAudioClock = nullptr;
     onNoteMarks = nullptr;
+    onTunerReading = nullptr;
     notes.onResults (nullptr);
     forgetCheckedNotes();
     setGuitarOn (false);
@@ -202,6 +203,12 @@ bool SoundController::apply (const SetCheckedNotes& command)
     return false;
 }
 
+bool SoundController::apply (const SetTunerOpen& command)
+{
+    engine.tuner().setOpen (command.open);
+    return false;
+}
+
 void SoundController::forgetCheckedNotes()
 {
     // La página no usa números negativos: nada pendiente coincide con este.
@@ -218,6 +225,9 @@ void SoundController::tick()
     const auto peak = engine.takeInputPeak();
     if ((std::exchange (isSendingLevel, hasInput) || hasInput) && onInputLevel)
         onInputLevel (hasInput ? peak : 0.0f);
+
+    if (engine.tuner().isOpen() && onTunerReading)
+        onTunerReading ({ hasInput ? engine.tuner().read() : std::nullopt });
 
     if (sliderChangedAt.has_value() && secondsNow() - *sliderChangedAt >= sliderSaveDelaySeconds)
         save();

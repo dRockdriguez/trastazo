@@ -149,6 +149,7 @@ struct SetMetronomeOn { bool on; };
 struct SetTrackVolume { int track; int volume; };
 struct SetTrackEnabled { int track; bool on; };
 struct SetNoteSpacing { int spacing; };
+struct SetTunerOpen { bool open; };
 /** Lo que hay que comprobar al tocar. Sin notas, nada. `strings` son las cuerdas al aire. Lo que suena
     antes de la hora `since` no se comprueba. */
 struct SetCheckedNotes { int target; std::vector<int> strings; std::vector<ExpectedNote> notes; double since; };
@@ -156,7 +157,7 @@ struct SetCheckedNotes { int target; std::vector<int> strings; std::vector<Expec
 using SoundCommand = std::variant<Ready, SetInput, SetOutput, SetGuitarOn, SetVolume, SelectPlugin,
                                   OpenPluginWindow, SetTracksPanelOpen, ReportFrames, LoadSong, SetTransport,
                                   SetMasterVolume, SetMetronomeVolume, SetMetronomeOn, SetTrackVolume,
-                                  SetTrackEnabled, SetNoteSpacing, SetCheckedNotes>;
+                                  SetTrackEnabled, SetNoteSpacing, SetCheckedNotes, SetTunerOpen>;
 
 /** Los resultados de las notas que se pidieron con ese `target`. */
 struct NoteMarks
@@ -165,9 +166,16 @@ struct NoteMarks
     std::vector<Verdict> marks;
 };
 
+/** Lo que mide el afinador. Sin valor si no suena ninguna nota. */
+struct TunerReading
+{
+    std::optional<double> hz;
+};
+
 juce::var toVar (const SoundState& state);
 juce::var toVar (const AudioClockState& clock);
 juce::var toVar (const NoteMarks& marks);
+juce::var toVar (const TunerReading& reading);
 
 // Sin valor si la orden no se conoce o no está bien formada.
 std::optional<SoundCommand> parseCommand (const juce::var& message);
