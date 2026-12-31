@@ -3,6 +3,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <atomic>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -22,8 +23,11 @@ public:
     /** La frecuencia en Hz de lo último que ha entrado. Sin valor si no suena ninguna nota. */
     std::optional<double> read();
 
+    /** Al arrancar el aparato, sin el callback en marcha: lo que sonó antes ya no vale. */
+    void restart (double sampleRate);
+
     /** Desde el hilo de audio: no reserva memoria ni espera. */
-    void push (const float* samples, int count, double sampleRate);
+    void push (const float* samples, int count);
 
 private:
     // De sobra para lo que entra entre una lectura y la siguiente, también a 192 kHz.
@@ -33,9 +37,14 @@ private:
 
     std::atomic<bool> open { false };
     std::atomic<double> rate { 0.0 };
+    // Muestras que han entrado en la cola desde el principio, y cuántas de las primeras no valen.
+    std::atomic<std::uint64_t> written { 0 };
+    std::atomic<std::uint64_t> staleUntil { 0 };
     juce::AbstractFifo fifo { capacity };
     std::vector<float> queue;
     std::vector<float> window; // lo último que ha entrado, solo del hilo de mensajes
-    double windowRate = 0.0;   // la frecuencia de lo que hay en `window`
+    // Solo del hilo de mensajes: las muestras sacadas de la cola y el último corte visto.
+    std::uint64_t consumed = 0;
+    std::uint64_t seenStale = 0;
 };
 }

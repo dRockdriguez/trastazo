@@ -185,6 +185,55 @@ public:
             play (engine, std::span<const float> (aString()).first (block));
             expect (! engine.tuner().read().has_value());
         }
+
+        beginTest (utf8 ("Al reiniciar el aparato no sale lo que sonó antes"));
+        for (const bool readBeforeRestarting : { false, true })
+        {
+            AudioEngine engine;
+            engine.prepare (rate, block);
+            engine.tuner().setOpen (true);
+            play (engine, aString());
+            if (readBeforeRestarting)
+                expect (engine.tuner().read().has_value());
+
+            engine.prepare (rate, block);
+            play (engine, signals::silence (static_cast<double> (block) / rate, rate));
+            expect (! engine.tuner().read().has_value());
+        }
+
+        beginTest (utf8 ("Lo que quedaba sin leer no se interpreta con la frecuencia nueva"));
+        {
+            AudioEngine engine;
+            engine.prepare (96000.0, block);
+            engine.tuner().setOpen (true);
+            auto before = signals::silence (0.4, 96000.0);
+            signals::pluck (before, 96000.0, 0.0, 45);
+            play (engine, before);
+
+            engine.prepare (rate, block);
+            play (engine, signals::silence (static_cast<double> (block) / rate, rate));
+            expect (! engine.tuner().read().has_value());
+        }
+
+        beginTest (utf8 ("Tras un parón largo de las lecturas no sale la nota de antes"));
+        {
+            AudioEngine engine;
+            engine.prepare (rate, block);
+            engine.tuner().setOpen (true);
+            // Más de lo que cabe en la cola: la nota del principio y después silencio.
+            auto signal = signals::silence (8.0, rate);
+            for (std::size_t i = 0; i < static_cast<std::size_t> (6.0 * rate); ++i)
+                signal[i] = static_cast<float> (0.2 * std::sin (juce::MathConstants<double>::twoPi * 110.0 * static_cast<double> (i) / rate));
+            play (engine, signal);
+            expect (! engine.tuner().read().has_value());
+
+            play (engine, signals::silence (static_cast<double> (block) / rate, rate));
+            expect (! engine.tuner().read().has_value());
+
+            // Y sigue midiendo lo que llega después.
+            play (engine, aString());
+            expect (engine.tuner().read().has_value());
+        }
     }
 };
 

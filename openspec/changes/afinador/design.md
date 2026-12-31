@@ -24,7 +24,8 @@ C++ solo manda `{ hz: número | null }`. La cuerda, las centésimas, «afinada»
 - `desktop/src/TunerPitch.{h,cpp}`: función pura `(señal, frecuencia de muestreo) → Hz o nada`. Reutiliza `normalisedDifference` y `Decimator`; la primera sale del espacio anónimo de `NoteDetector.cpp` y se declara en `NoteDetector.h`, sin cambiar lo que hace.
 - Ventana de unos 0,17 s (caben 5 periodos de un Si grave) y búsqueda entre 27 y 1000 Hz. Se toma el primer mínimo claro, para no confundir la octava, y se afina con interpolación parabólica.
 - Si los tests no llegan a 1 centésima, primero interpolar sobre la diferencia sin normalizar y, después, medir el mínimo de un múltiplo del periodo y dividir.
-- Silencio y ruido: nada por debajo de un nivel RMS o por encima de una aperiodicidad. Valores de partida: 0,004 (`minimumLevel` del detector) y 0,15. **No salen de un prototipo:** se ajustan con las señales de los tests y los confirma David con el instrumento. Los límites de 1 y 3 centésimas y 0,3 s vienen de la issue.
+- Esa medida es la gruesa. Después se busca el pico del primer parcial entre −60 y +30 centésimas de ella (ventana Blackman-Harris), para que la rigidez de la cuerda no suba la lectura. Si ahí no hay un parcial, vale la gruesa. Si no suena nada en f, 3f ni 5f y sí en 2f, se devuelve 2f.
+- Silencio y ruido: la ventana entera necesita un RMS de 0,004 y cada uno de sus 4 trozos (42 ms, más que un periodo del Si grave) el 25 % de ese nivel; con la ventana a medio llenar, el primer periodo ha de traer al menos 0,8 de la energía del siguiente. Aperiodicidad máxima: 0,25. **No salen de un prototipo:** se ajustan con señales sintéticas y los confirma David con el instrumento. Los límites de 1 y 3 centésimas y 0,3 s vienen de la issue.
 
 ### 3. Entrada y silencio (C++)
 
@@ -78,7 +79,7 @@ C++ solo manda `{ hz: número | null }`. La cuerda, las centésimas, «afinada»
 ## Risks / Trade-offs
 
 - [La cuerda real no es perfectamente armónica y el ataque suena algo alto] → La mediana lo suaviza; lo confirma David.
-- [El zumbido de la red (50 Hz) es periódico y podría marcarse] → El nivel mínimo lo descarta si es débil; se ajusta si David lo ve.
+- [El zumbido de la red (50 Hz) se marca como nota si llega al nivel mínimo, y con señales sintéticas hace oscilar la lectura en el Mi1 y el La1 del bajo (hasta ±40 centésimas), aunque sea débil] → Lo confirma David. Si la aguja baila, alargar la ventana en las graves o restar el zumbido.
 - [Con muy poco nivel de entrada no marca nada] → El medidor de entrada del panel Sonido lo enseña; se ajusta el umbral.
 - [Con un Si grave, 0,17 s de ventana más 60 ms de `tick` deja poco margen] → Unos 0,23 s; lo fija el test del criterio 7.
 
