@@ -6,6 +6,7 @@
 #include "Platform.h"
 #include "SoundBank.h"
 #include "SoundData.h"
+#include "Updater.h"
 
 #include <algorithm>
 #include <future>
@@ -59,12 +60,12 @@ juce::File videoFolder()
 class MainWindow final : public juce::DocumentWindow
 {
 public:
-    MainWindow (SoundController& sound, VideoController& video, LibraryController& library,
+    MainWindow (SoundController& sound, VideoController& video, LibraryController& library, UpdateController& updates,
                 [[maybe_unused]] juce::MenuBarModel& menu)
         : DocumentWindow ("Trastazo", juce::Colour (0xff0b0e17), DocumentWindow::allButtons)
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (new Bridge (sound, video, library), false);
+        setContentOwned (new Bridge (sound, video, library, updates), false);
        #if ! JUCE_MAC
         // En Mac va en la barra del sistema.
         setMenuBar (&menu);
@@ -160,10 +161,15 @@ private:
 class Menu final : public juce::MenuBarModel
 {
 public:
-    explicit Menu (SoundController& controllerToUse) : controller (controllerToUse)
+    /** `canUpdate` añade «Buscar actualizaciones…» al menú «Trastazo» de Mac. */
+    Menu (SoundController& controllerToUse, [[maybe_unused]] UpdateController& updates, [[maybe_unused]] bool canUpdate)
+        : controller (controllerToUse)
     {
        #if JUCE_MAC
-        setMacMainMenu (this);
+        juce::PopupMenu appItems;
+        if (canUpdate)
+            appItems.addItem (juce::String::fromUTF8 ("Buscar actualizaciones…"), [&updates] { updates.handle (ShowUpdate {}); });
+        setMacMainMenu (this, &appItems);
        #endif
     }
 
@@ -220,8 +226,11 @@ struct Trastazo
     /** Al destruirse escribe lo practicado que falte: la ventana ya no está. */
     LibraryController library { libraryFolder() };
 
-    Menu menu { controller };
-    MainWindow window { controller, video, library, menu };
+    std::unique_ptr<UpdateSource> updateSource = createUpdateSource(); // antes que quien la usa
+    UpdateController updates { updateSource.get() };
+
+    Menu menu { controller, updates, updateSource != nullptr };
+    MainWindow window { controller, video, library, updates, menu };
 };
 
 class Application final : public juce::JUCEApplication

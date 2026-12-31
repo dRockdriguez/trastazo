@@ -63,6 +63,8 @@ set(core_sources
     src/Transport.cpp
     src/Tuner.cpp
     src/TunerPitch.cpp
+    src/UpdateController.cpp
+    src/UpdateProtocol.cpp
     src/VideoController.cpp
     src/VideoFile.cpp
     src/VideoProtocol.cpp
@@ -108,6 +110,45 @@ foreach(file IN LISTS sound_files)
 endforeach()
 juce_add_binary_data(Sound HEADER_NAME SoundData.h NAMESPACE SoundData SOURCES ${sound_files})
 
+# La página ve el vídeo grabado por HTTP, desde este mismo Mac.
+set(plist_keys "<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>")
+
+# Las actualizaciones, solo en Mac, con Sparkle.
+if(APPLE)
+    FetchContent_Declare(Sparkle
+        URL https://github.com/sparkle-project/Sparkle/releases/download/2.11.2/Sparkle-2.11.2.tar.xz
+        URL_HASH SHA256=5bf1bedbee125ed4de7fa2499969976ba5bd8e2a5bd0c2e3a6ad8757178ac528
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(Sparkle)
+
+    # Se pueden cambiar para probar en local.
+    set(TRASTAZO_FEED_URL "https://github.com/dRockdriguez/trastazo/releases/download/appcast/appcast.xml"
+        CACHE STRING "Dónde se anuncia la última versión.")
+    set(TRASTAZO_SPARKLE_PUBLIC_KEY "" CACHE STRING "Clave pública de las actualizaciones. Vacía, la de sparkle-public-key.txt.")
+    set(public_key "${TRASTAZO_SPARKLE_PUBLIC_KEY}")
+    # Con el comodín, se vuelve a configurar al añadir el archivo.
+    file(GLOB public_key_file CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sparkle-public-key.txt")
+    if(public_key_file)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${public_key_file}")
+        if(public_key STREQUAL "")
+            file(READ "${public_key_file}" public_key)
+            string(STRIP "${public_key}" public_key)
+        endif()
+    endif()
+
+    string(APPEND plist_keys
+        "<key>SUFeedURL</key><string>${TRASTAZO_FEED_URL}</string>"
+        "<key>SUEnableAutomaticChecks</key><true/>"
+        "<key>SUAllowsAutomaticUpdates</key><false/>"
+        "<key>SUVerifyUpdateBeforeExtraction</key><true/>"
+        "<key>CFBundleDevelopmentRegion</key><string>es</string>"
+        "<key>CFBundleLocalizations</key><array><string>es</string></array>")
+    # Sin clave, la app se compila igual, pero no busca actualizaciones.
+    if(NOT public_key STREQUAL "")
+        string(APPEND plist_keys "<key>SUPublicEDKey</key><string>${public_key}</string>")
+    endif()
+endif()
+
 juce_add_gui_app(Trastazo
     PRODUCT_NAME "Trastazo"
     COMPANY_NAME "trastazo"
@@ -118,22 +159,33 @@ juce_add_gui_app(Trastazo
     MICROPHONE_PERMISSION_TEXT "Para oír tu guitarra o tu bajo desde la interfaz de audio."
     CAMERA_PERMISSION_ENABLED TRUE
     CAMERA_PERMISSION_TEXT "Para grabarte en vídeo mientras tocas."
-    # La página ve el vídeo grabado por HTTP, desde este mismo Mac.
-    PLIST_TO_MERGE "<plist><dict><key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict></dict></plist>")
+    PLIST_TO_MERGE "<plist><dict>${plist_keys}</dict></plist>")
 target_sources(Trastazo PRIVATE ${core_sources}
     src/Bridge.cpp
     src/Main.cpp)
 if(APPLE)
-    target_sources(Trastazo PRIVATE src/Platform_mac.mm)
+    target_sources(Trastazo PRIVATE src/Platform_mac.mm src/Updater_mac.mm)
     set_source_files_properties(src/Platform_mac.mm PROPERTIES COMPILE_FLAGS -fobjc-arc)
+    set_source_files_properties(src/Updater_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-F${sparkle_SOURCE_DIR}")
+    target_link_libraries(Trastazo PRIVATE "${sparkle_SOURCE_DIR}/Sparkle.framework")
+    # El framework va dentro de la app, con sus enlaces simbólicos, y su licencia con los recursos.
+    set_target_properties(Trastazo PROPERTIES
+        BUILD_WITH_INSTALL_RPATH TRUE
+        INSTALL_RPATH "@executable_path/../Frameworks")
+    add_custom_command(TARGET Trastazo POST_BUILD
+        COMMAND ditto "${sparkle_SOURCE_DIR}/Sparkle.framework"
+                "$<TARGET_BUNDLE_CONTENT_DIR:Trastazo>/Frameworks/Sparkle.framework"
+        COMMAND ditto "${sparkle_SOURCE_DIR}/LICENSE"
+                "$<TARGET_BUNDLE_CONTENT_DIR:Trastazo>/Resources/Sparkle-LICENSE.txt"
+        VERBATIM)
     target_link_libraries(Trastazo PRIVATE "-framework AVFoundation" "-framework CoreAudio" "-framework WebKit")
 elseif(WIN32)
-    target_sources(Trastazo PRIVATE src/Platform_windows.cpp)
+    target_sources(Trastazo PRIVATE src/Platform_windows.cpp src/Updater_none.cpp)
     target_compile_definitions(Trastazo PRIVATE
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
         JUCE_ASIO=$<BOOL:${TRASTAZO_ASIO}>)
 else()
-    target_sources(Trastazo PRIVATE src/Platform_linux.cpp)
+    target_sources(Trastazo PRIVATE src/Platform_linux.cpp src/Updater_none.cpp)
 endif()
 target_compile_definitions(Trastazo PRIVATE
     JUCE_USE_CURL=0
