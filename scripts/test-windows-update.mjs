@@ -48,16 +48,70 @@ function serve(folder) {
   }).listen(PORT, '127.0.0.1')
 }
 
-/** UI Automation desde PowerShell. Devuelve lo que el guion escriba, como JSON. */
+// La ventana de WinSparkle se lee y se pulsa con Win32: UI Automation la encuentra, pero no ve sus controles.
+const WIN32 = `
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Trastazo {
+  public static class Win32 {
+    delegate bool Callback(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Callback callback, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Callback callback, IntPtr data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder text, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr window, StringBuilder text, int max);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] public static extern int GetWindowLongW(IntPtr window, int index);
+    [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint message, IntPtr first, IntPtr second);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+
+    public static IntPtr[] TopWindows(int processId) {
+      var found = new List<IntPtr>();
+      EnumWindows((window, data) => {
+        uint owner;
+        GetWindowThreadProcessId(window, out owner);
+        if (owner == processId) found.Add(window);
+        return true;
+      }, IntPtr.Zero);
+      return found.ToArray();
+    }
+
+    public static IntPtr[] Children(IntPtr parent) {
+      var found = new List<IntPtr>();
+      EnumChildWindows(parent, (window, data) => { found.Add(window); return true; }, IntPtr.Zero);
+      return found.ToArray();
+    }
+
+    public static string ClassName(IntPtr window) {
+      var text = new StringBuilder(256);
+      GetClassNameW(window, text, text.Capacity);
+      return text.ToString();
+    }
+
+    public static string Text(IntPtr window) {
+      var text = new StringBuilder(4096);
+      GetWindowTextW(window, text, text.Capacity);
+      return text.ToString();
+    }
+  }
+}
+`
+
+/** PowerShell, con UI Automation para los menús y Win32 para la ventana. Devuelve lo que el guion escriba, como JSON. */
 function automate(script, seconds = 60) {
   const prelude = `$ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
     [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-    Add-Type -Namespace Trastazo -Name User32 -MemberDefinition @'
-      [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
-      [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
+    Add-Type -TypeDefinition @'
+${WIN32}
 '@
+    $Win32 = [Trastazo.Win32]
     $Element = [System.Windows.Automation.AutomationElement]
     $Scope = [System.Windows.Automation.TreeScope]
     function Match($property, $value) { New-Object System.Windows.Automation.PropertyCondition($property, $value) }
@@ -66,16 +120,46 @@ function automate(script, seconds = 60) {
         $Element::RootElement.FindAll($Scope::Children, (Match $Element::ProcessIdProperty $process.Id))
       }
     }
-    function Dialog { AppWindows | Where-Object { $_.Current.Name -eq 'Actualización de software' } | Select-Object -First 1 }
     function Controls($parent, $type) { $parent.FindAll($Scope::Descendants, (Match $Element::ControlTypeProperty $type)) }
     function Press($control) { $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    function TopWindows {
+      foreach ($process in @(Get-Process Trastazo -ErrorAction SilentlyContinue)) { $Win32::TopWindows($process.Id) }
+    }
+    function Dialog {
+      foreach ($window in @(TopWindows)) {
+        if ($Win32::IsWindowVisible($window) -and $Win32::Text($window) -eq 'Actualización de software') { return $window }
+      }
+      [System.IntPtr]::Zero
+    }
+    # El texto, sin las marcas «&» de las teclas de acceso.
+    function Describe($window) {
+      @{
+        handle = $window.ToInt64()
+        class = $Win32::ClassName($window)
+        text = ($Win32::Text($window) -replace '&(.)', '$1' -replace '\\s+', ' ').Trim()
+        visible = $Win32::IsWindowVisible($window)
+        enabled = $Win32::IsWindowEnabled($window)
+        # El tipo de botón, en los últimos bits del estilo: casillas 2, 3, 5 y 6; marco de grupo, 7.
+        kind = $Win32::GetWindowLongW($window, -16) -band 0xF
+      }
+    }
+    function VisibleControls($dialog) { $Win32::Children($dialog) | ForEach-Object { Describe $_ } | Where-Object { $_.visible } }
+    function Foreground($window) {
+      # Con Alt pulsada, Windows deja a otro proceso cambiar la ventana de delante.
+      $Win32::keybd_event(0x12, 0, 0, [System.UIntPtr]::Zero)
+      $Win32::SetForegroundWindow($window) | Out-Null
+      $Win32::keybd_event(0x12, 0, 2, [System.UIntPtr]::Zero)
+    }
     function PressButton($name) {
-      $button = Controls (Dialog) ([System.Windows.Automation.ControlType]::Button) | Where-Object { $_.Current.Name -eq $name } | Select-Object -First 1
+      $dialog = Dialog
+      $button = @(VisibleControls $dialog | Where-Object { $_.class -eq 'Button' -and $_.text -eq $name -and $_.enabled })
       if (-not $button) { throw "No está el botón $name" }
-      Press $button
+      # BM_CLICK puede no hacer nada si la ventana no está activa. Se envía sin esperar respuesta.
+      Foreground $dialog
+      $Win32::PostMessageW([System.IntPtr]$button[0].handle, 0x00F5, [System.IntPtr]::Zero, [System.IntPtr]::Zero) | Out-Null
     }
   `
-  const encoded = Buffer.from(prelude + script, 'utf16le').toString('base64')
+  const encoded = Buffer.from(`${prelude}\n${script}`, 'utf16le').toString('base64')
   const { status, stdout, stderr, error } = spawnSync('powershell', ['-NoProfile', '-EncodedCommand', encoded], {
     encoding: 'utf8',
     timeout: seconds * 1000,
@@ -84,21 +168,26 @@ function automate(script, seconds = 60) {
   return stdout.trim() ? JSON.parse(stdout) : undefined
 }
 
-/** La ventana de WinSparkle: sus textos, botones y casillas. Sin valor si no está. */
+/** La ventana de WinSparkle: sus textos, botones y casillas a la vista. Sin valor si no está. */
 const readDialog = () =>
   automate(`
-    try {
     $dialog = Dialog
-    if ($dialog) {
-      $type = [System.Windows.Automation.ControlType]
+    if ($dialog -ne [System.IntPtr]::Zero) {
+      $controls = @(VisibleControls $dialog)
+      $buttons = @($controls | Where-Object { $_.class -eq 'Button' -and $_.kind -ne 7 })
       @{
-        texts = @(Controls $dialog $type::Text | ForEach-Object { ($_.Current.Name -replace '\\s+', ' ').Trim() } | Where-Object { $_ })
-        buttons = @(Controls $dialog $type::Button | ForEach-Object { $_.Current.Name })
-        checkBoxes = @(Controls $dialog $type::CheckBox | ForEach-Object { $_.Current.Name })
+        texts = @($controls | Where-Object { $_.class -eq 'Static' -and $_.text } | ForEach-Object { $_.text })
+        buttons = @($buttons | Where-Object { $_.kind -notin 2, 3, 5, 6 } | ForEach-Object { $_.text })
+        checkBoxes = @($buttons | Where-Object { $_.kind -in 2, 3, 5, 6 } | ForEach-Object { $_.text })
       } | ConvertTo-Json -Compress
-    }
-    # La ventana cambia mientras se lee: se vuelve a mirar.
-    } catch { '{"texts":[]}' }`)
+    }`)
+
+/** Para entender un fallo: todas las ventanas de la app y todos sus hijos, también los ocultos. */
+const dumpWindows = () =>
+  automate(`
+    ConvertTo-Json -Depth 4 -Compress -InputObject @(TopWindows | ForEach-Object {
+      @{ window = Describe $_; children = @($Win32::Children($_) | ForEach-Object { Describe $_ }) }
+    })`)
 
 async function waitForDialog(text, seconds = 90) {
   let last
@@ -113,6 +202,7 @@ async function waitForDialog(text, seconds = 90) {
     )
   } catch (error) {
     console.error('Ventana de actualización:', JSON.stringify(last))
+    console.error('Ventanas de la app:', JSON.stringify(dumpWindows()))
     throw error
   }
 }
@@ -120,7 +210,8 @@ async function waitForDialog(text, seconds = 90) {
 const pressButton = (name) => automate(`PressButton '${name}'`)
 
 async function closeDialog() {
-  automate(`(Dialog).GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()`)
+  // WM_CLOSE, como el aspa de la ventana.
+  automate(`$Win32::PostMessageW((Dialog), 0x0010, [System.IntPtr]::Zero, [System.IntPtr]::Zero) | Out-Null`)
   await waitFor('que se cierre la ventana de actualización', () => !readDialog())
 }
 
@@ -128,10 +219,7 @@ async function closeDialog() {
 const checkFromMenu = () =>
   automate(`
     $process = Get-Process Trastazo
-    # Con Alt pulsada, Windows deja a otro proceso cambiar la ventana de delante.
-    [Trastazo.User32]::keybd_event(0x12, 0, 0, [System.UIntPtr]::Zero)
-    [Trastazo.User32]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
-    [Trastazo.User32]::keybd_event(0x12, 0, 2, [System.UIntPtr]::Zero)
+    Foreground $process.MainWindowHandle
     $window = $Element::FromHandle($process.MainWindowHandle)
     $menuItem = [System.Windows.Automation.ControlType]::MenuItem
     Press (Controls $window $menuItem | Where-Object { $_.Current.Name -eq 'Trastazo' } | Select-Object -First 1)
@@ -171,6 +259,12 @@ const notices = (page) =>
 
 async function waitForNotice(page) {
   await waitFor('el aviso de la versión nueva', async () => (await notices(page)).includes(`Está disponible la versión ${NEXT}.`))
+}
+
+/** Unos segundos después de abrirse, WinSparkle no ha sacado ninguna ventana por su cuenta. */
+async function assertNoWindow() {
+  await sleep(5000)
+  assert.equal(readDialog(), undefined, 'Se ha abierto sola la ventana de actualización')
 }
 
 const installedVersion = () => readRegistry(UNINSTALL, 'DisplayVersion')
@@ -234,6 +328,7 @@ async function main([version, captures]) {
 
   // Sin servidor.
   let page = await openApp(captures, 'actualizar-sin-servidor.png')
+  await assertNoWindow()
   assert.equal(await notices(page), '', 'Sin servidor no hay aviso')
   checkFromMenu()
   await waitForDialog('Se produjo un error al recuperar información de la actualización')
@@ -264,7 +359,7 @@ async function main([version, captures]) {
   await sleep(1000)
   page = await openApp(captures, 'actualizar-misma-version.png')
   await waitFor('que la app pida el anuncio', () => requests().includes(FEED))
-  await sleep(2000)
+  await assertNoWindow()
   assert.equal(await notices(page), '', 'Con la misma versión no hay aviso')
   checkFromMenu()
   await waitForDialog(`Trastazo ${version} es actualmente la versión más reciente`)
@@ -285,6 +380,7 @@ async function main([version, captures]) {
 
   page = await openApp(captures, 'actualizar-primera-vez.png')
   await waitForNotice(page)
+  await assertNoWindow()
   captureScreen(join(captures, 'actualizar-aviso.png'))
   const offered = await offer()
   for (const name of ['Omitir esta versión', 'Recordármelo más tarde']) assert.ok(offered.buttons.includes(name), `Falta ${name}`)
@@ -298,6 +394,11 @@ async function main([version, captures]) {
   await closeApp(page)
   page = await openApp(captures, 'actualizar-otra-vez.png')
   await waitForNotice(page)
+  await assertNoWindow()
+  checkFromMenu()
+  await waitForDialog('¡Una nueva versión de Trastazo está disponible!')
+  await closeDialog()
+  assert.equal(downloads(), 0, 'Mirar desde el menú no descarga nada')
   console.log('Cerrar las novedades no descarga nada, y al volver a abrir avisa.')
 
   // Una descarga cortada y un instalador con un byte cambiado.
@@ -340,6 +441,7 @@ async function main([version, captures]) {
   assert.ok(existsSync(program))
 
   page = await connectToApp(captures)
+  await assertNoWindow()
   await waitFor('la canción en la página', () => page.evaluate(`document.body.textContent.includes('${SONG}')`))
   const volumes = await page.evaluate(`[...document.querySelectorAll('input[type=range]')].map((control) => control.value).join()`)
   for (const volume of [/\b80\b/, /\b70\b/]) assert.match(volumes, volume)
