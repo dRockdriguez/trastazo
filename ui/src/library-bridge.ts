@@ -7,6 +7,8 @@ export type LibraryInstrument = Exclude<InstrumentKind, 'other'>;
 export interface LibraryFolder {
   id: string;
   name: string;
+  /** La carpeta de la que cuelga, o `null` en el primer nivel. */
+  parentId: string | null;
 }
 
 export interface LibrarySong {

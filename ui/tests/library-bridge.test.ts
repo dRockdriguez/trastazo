@@ -28,7 +28,10 @@ const COMMANDS: LibraryCommand[] = [
 const EVENTS: LibraryEvent[] = [
   { type: 'library', folders: [], songs: [] },
   { type: 'library',
-    folders: [{ id: 'f0d1e2c3-0000-4000-8000-000000000001', name: 'Rock' }],
+    folders: [
+      { id: 'f0d1e2c3-0000-4000-8000-000000000001', name: 'Rock', parentId: null },
+      { id: 'f0d1e2c3-0000-4000-8000-000000000002', name: 'Solos', parentId: 'f0d1e2c3-0000-4000-8000-000000000001' },
+    ],
     songs: [
       { id: 'a1b2c3d4-0000-4000-8000-000000000001', fileName: 'ensayo.gp', title: '', artist: '', instruments: ['guitar', 'drums'], folderId: null, timesPlayed: 0, secondsPlayed: 0, lastPlayedAt: null, lastTrack: null },
       { id: 'a1b2c3d4-0000-4000-8000-000000000002', fileName: 'Canción del Árbol.gp5', title: 'Canción del Árbol', artist: 'Los Ejemplos', instruments: ['bass'], folderId: 'f0d1e2c3-0000-4000-8000-000000000001', timesPlayed: 3, secondsPlayed: 3900.5, lastPlayedAt: 1_798_646_400_000, lastTrack: 1 },

@@ -3,6 +3,8 @@
 #include "AtomicWrite.h"
 #include "JsonValues.h"
 
+#include <map>
+
 namespace trastazo
 {
 namespace
@@ -16,7 +18,11 @@ juce::var toVar (const std::optional<Value>& value)
 
 juce::var toVar (const LibraryFolder& folder)
 {
-    return makeObject ({ { "id", folder.id }, { "name", folder.name } });
+    auto written = makeObject ({ { "id", folder.id }, { "name", folder.name } });
+    if (folder.parentId.has_value())
+        written.getDynamicObject()->setProperty ("parentId", *folder.parentId);
+
+    return written;
 }
 
 juce::var toVar (const LibrarySong& song)
@@ -59,7 +65,29 @@ std::optional<LibraryFolder> readFolder (const juce::var& value)
     if (! id.has_value() || ! name.has_value())
         return std::nullopt;
 
-    return LibraryFolder { *id, *name };
+    return LibraryFolder { *id, *name, readString (value["parentId"]) };
+}
+
+// Las que cuelgan de una carpeta que no existe, o de sí mismas dando un rodeo, pasan al primer nivel.
+void detachLostFolders (std::vector<LibraryFolder>& folders)
+{
+    std::map<juce::String, std::optional<juce::String>> parents;
+    for (const auto& folder : folders)
+        parents.emplace (folder.id, folder.parentId);
+
+    for (auto& folder : folders)
+    {
+        // Se sube por las madres: en un ciclo se vuelve a la de partida antes de dar más pasos que carpetas hay.
+        auto above = folder.parentId;
+        for (size_t step = 1; step < folders.size() && above.has_value() && *above != folder.id; ++step)
+        {
+            const auto parent = parents.find (*above);
+            above = parent != parents.end() ? parent->second : std::nullopt;
+        }
+
+        if (folder.parentId.has_value() && (parents.count (*folder.parentId) == 0 || above == folder.id))
+            folder.parentId.reset();
+    }
 }
 
 // Sin identificador, extensión o huella no se puede llegar a la copia. Lo demás tiene valor por defecto.
@@ -138,6 +166,7 @@ Index readIndex (const juce::File& file)
     if (! readAll (json["folders"], readFolder, library.folders) || ! readAll (json["songs"], readSong, library.songs))
         return { Index::State::damaged, {} };
 
+    detachLostFolders (library.folders);
     return { Index::State::read, std::move (library) };
 }
 }

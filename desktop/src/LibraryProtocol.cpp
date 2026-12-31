@@ -96,7 +96,14 @@ juce::var toVar (const Library& library)
 {
     juce::Array<juce::var> folders;
     for (const auto& folder : library.folders)
-        folders.add (toVar (folder));
+    {
+        // A la página parentId le llega siempre, con null en el primer nivel.
+        auto message = toVar (folder);
+        if (! folder.parentId.has_value())
+            message.getDynamicObject()->setProperty ("parentId", juce::var());
+
+        folders.add (message);
+    }
 
     juce::Array<juce::var> songs;
     for (const auto& song : library.songs)

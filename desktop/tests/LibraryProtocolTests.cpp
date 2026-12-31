@@ -65,6 +65,7 @@ juce::MemoryBlock exampleData()
 const char* const songId = "a1b2c3d4-0000-4000-8000-000000000001";
 const char* const otherSongId = "a1b2c3d4-0000-4000-8000-000000000002";
 const char* const folderId = "f0d1e2c3-0000-4000-8000-000000000001";
+const char* const subfolderId = "f0d1e2c3-0000-4000-8000-000000000002";
 
 // La biblioteca del segundo ejemplo, con lo que la página no necesita saber de cada copia.
 Library exampleLibrary()
@@ -93,7 +94,7 @@ Library exampleLibrary()
     played.lastTrack = 1;
 
     Library library;
-    library.folders = { { folderId, "Rock" } };
+    library.folders = { { folderId, "Rock", std::nullopt }, { subfolderId, "Solos", juce::String (folderId) } };
     library.songs = { added, played };
     return library;
 }
@@ -154,7 +155,7 @@ public:
             }
         }
 
-        beginTest (utf8 ("Todos los sucesos salen igual que en library-events.json"));
+        beginTest (utf8 ("Todos los sucesos salen igual que en library-events.json, con parentId siempre en las carpetas"));
         {
             const std::vector<juce::var> events {
                 toVar (Library()),
