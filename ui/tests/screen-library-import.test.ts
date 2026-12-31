@@ -266,6 +266,24 @@ describe('Cancelar al añadir una carpeta', () => {
     expect(dialogText()).toContain('Cancelado');
   });
 
+  it.each([
+    ['added', /\b1 añadida(?!s)/],
+    ['failed', /No se han podido guardar/],
+  ] as const)('si se cancela mientras se guarda una, el resumen la cuenta al contestar (%s)', async (result, summary) => {
+    const app = start();
+    scan(app, tenFiles);
+    await awaitRead(app, 0);
+    app.send({ type: 'importFile', index: 0, data: songData });
+    await awaitSong(app, 0);
+
+    click('Cancelar');
+    app.send({ type: 'importResult', index: 0, result });
+
+    await vi.waitFor(() => expect(dialogText()).toMatch(summary));
+    expect(dialogText()).toContain('Cancelado');
+    expect(readIndexes(app)).toEqual([0]);
+  });
+
   it('mientras busca: termina la importación y lo que encuentre después se ignora', async () => {
     const app = start();
     click('Añadir carpeta');

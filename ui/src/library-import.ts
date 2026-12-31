@@ -11,6 +11,8 @@ interface Import {
   files: string[] | null;
   /** La que se está pidiendo o guardando. */
   next: number;
+  /** Si ya se ha mandado guardar y falta la respuesta. */
+  saving: boolean;
   added: number;
   present: number;
   repeated: number;
@@ -18,6 +20,8 @@ interface Import {
   unreadable: string[];
   unsaved: string[];
 }
+
+type ImportResult = Extract<LibraryEvent, { type: 'importResult' }>['result'];
 
 export interface ImportDialog {
   /** El botón «Añadir carpeta». */
@@ -32,6 +36,8 @@ export interface ImportDialog {
  */
 export function createImportDialog(send: LibraryBridge['send'], onStart: () => void): ImportDialog {
   let current: Import | null = null;
+  // La cancelada con una canción a medio guardar: la app la guarda igualmente y el resumen tiene que contarla.
+  let cancelled: Import | null = null;
 
   const button = createButton('Añadir carpeta');
   button.className = 'add-folder';
@@ -81,7 +87,15 @@ export function createImportDialog(send: LibraryBridge['send'], onStart: () => v
     show(heading, 'Cerrar', ...summary);
   }
 
-  const cancel = (running: Import) => end('Cancelado', summaryOf(running));
+  function cancel(running: Import): void {
+    if (running.saving) cancelled = running;
+    end('Cancelado', summaryOf(running));
+  }
+
+  function count(running: Import, result: ImportResult): void {
+    if (result === 'failed') running.unsaved.push(running.files![running.next]!);
+    else running[result]++;
+  }
 
   /** Pide la siguiente o, si no quedan, termina. */
   function proceed(running: Import, files: string[]): void {
@@ -93,14 +107,17 @@ export function createImportDialog(send: LibraryBridge['send'], onStart: () => v
 
   /** La pedida ya está resuelta. */
   function advance(running: Import): void {
+    running.saving = false;
     running.next++;
     proceed(running, running.files!);
   }
 
   function sendSong(running: Import, data: string): void {
     const details = readDetails(data);
-    if (details) send({ type: 'importSong', index: running.next, ...details });
-    else {
+    if (details) {
+      running.saving = true;
+      send({ type: 'importSong', index: running.next, ...details });
+    } else {
       running.unreadable.push(running.files![running.next]!);
       advance(running);
     }
@@ -108,9 +125,17 @@ export function createImportDialog(send: LibraryBridge['send'], onStart: () => v
 
   function receive(event: LibraryEvent): void {
     if (event.type === 'importScanning') {
-      current = { folder: event.name, files: null, next: 0, added: 0, present: 0, repeated: 0, unreadable: [], unsaved: [] };
+      cancelled = null;
+      const counts = { next: 0, saving: false, added: 0, present: 0, repeated: 0 };
+      current = { folder: event.name, files: null, ...counts, unreadable: [], unsaved: [] };
       show('Buscando partituras…', 'Cancelar');
       element.showModal();
+      return;
+    }
+    if (cancelled && event.type === 'importResult' && event.index === cancelled.next) {
+      count(cancelled, event.result);
+      show('Cancelado', 'Cerrar', ...summaryOf(cancelled));
+      cancelled = null;
       return;
     }
     // Sin importación en marcha, lo que llegue ya venía de camino y se ignora.
@@ -135,8 +160,7 @@ export function createImportDialog(send: LibraryBridge['send'], onStart: () => v
       current.unreadable.push(current.files![current.next]!);
       advance(current);
     } else {
-      if (event.result === 'failed') current.unsaved.push(current.files![current.next]!);
-      else current[event.result]++;
+      count(current, event.result);
       advance(current);
     }
   }
