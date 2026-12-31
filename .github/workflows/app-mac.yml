@@ -61,6 +61,8 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        # Si la firma falla, el instalador se publica igual y el anuncio falla después, sin anunciar nada.
+        continue-on-error: true
         run: |
           if [ -z "$SPARKLE_PRIVATE_KEY" ]; then echo '::error::Falta el secreto SPARKLE_PRIVATE_KEY'; exit 1; fi
           # Viene en el paquete de Sparkle que descarga CMake, con su hash comprobado.
