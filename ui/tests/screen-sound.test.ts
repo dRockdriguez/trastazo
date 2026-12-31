@@ -1344,3 +1344,30 @@ describe('3.8 Destello al acertar', () => {
     expect(drumsView().flashes).toEqual([]);
   });
 });
+
+describe('Notas que no se comprueban: bending en pantalla', () => {
+  const written = () =>
+    [...root.querySelectorAll('*')]
+      .filter(isVisible)
+      .map(textOf)
+      .find((text) => /^Correctas .* Incorrectas .*$/.test(text));
+
+  it('Bending y acorde con bending: los porcentajes y los destellos salen solo de las demás notas', async () => {
+    const app = startInDesktopApp({ guitarOn: true });
+    await open('articulations.gp', 'Articulaciones');
+    select('Comprobación');
+    disableCountIn();
+    click('Reproducir');
+    elapse(1.1);
+
+    // Se piden dos grupos: la nota sin bending y el acorde sin la suya.
+    expect(app.checkedNotes().at(-1)!.notes).toEqual([
+      [0.5, [55]],
+      [1, [50, 57]],
+    ]);
+    app.sendNoteMarks([[0, false], [1, true]]);
+
+    expect(written()).toBe('Correctas 50 % · Incorrectas 50 %');
+    expect(view().flashes.map(({ fret }) => fret).sort()).toEqual([5, 7]);
+  });
+});

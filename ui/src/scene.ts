@@ -1,3 +1,4 @@
+import type { Techniques } from './score-reader';
 import type { NoteEvent } from './timeline';
 
 /** Las notas que duran más de 0,3 segundos llevan estela. El margen absorbe los errores de redondeo. */
@@ -11,6 +12,12 @@ export interface VisibleNote {
   timeLeft: number;
   /** Segundos de estela que quedan por pasar, o 0 si la nota no lleva. */
   tail: number;
+  /** Dura más de 0,3 segundos. Las cortas también pueden llevar estela, por su técnica. */
+  long: boolean;
+  /** Segundos desde que empezó, negativos antes de llegar. */
+  elapsed: number;
+  /** Solo si la nota lleva alguna, con los tiempos en segundos desde su inicio. */
+  techniques?: Techniques;
   /** La 1 es la más grave. */
   string: number;
   /** Puesto de la cuerda contando desde abajo, desde 0. */
@@ -38,20 +45,21 @@ export interface VisibleFlash extends Square {
 export interface HighwayScene {
   /** Notas que suenan en ese segundo de la canción o que llegan en los `visibleSeconds` siguientes. */
   at(seconds: number, lowOnTop: boolean, visibleSeconds: number): VisibleNote[];
-  /** Los cuadrados de todas las notas que empiezan en ese segundo, se vean todavía o no. */
+  /** Los cuadrados de las notas sin bending que empiezan en ese segundo, se vean todavía o no. */
   squaresAt(start: number, lowOnTop: boolean): Square[];
 }
 
 /** Los eventos van ordenados por su inicio. */
 export function createScene(events: NoteEvent[], stringCount: number): HighwayScene {
   let latestEnd = -Infinity;
-  const notes = events.map(({ start, duration, string, fret, dead }) => {
+  const notes = events.map(({ start, duration, string, fret, dead, techniques }) => {
     const end = start + duration;
     latestEnd = Math.max(latestEnd, end);
     return {
       start,
       end,
-      hasTail: duration > MAX_DURATION_WITHOUT_TAIL,
+      long: duration > MAX_DURATION_WITHOUT_TAIL,
+      hasTail: duration > MAX_DURATION_WITHOUT_TAIL || movesString(techniques),
       /** El fin más tardío hasta esta nota. Nunca baja, así que permite buscar aunque haya notas largas. */
       latestEnd,
       string,
@@ -59,6 +67,9 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
       fret,
       text: dead ? 'X' : String(fret),
       open: fret === 0,
+      /** No se comprueban, así que tampoco destellan. */
+      bent: techniques?.bend !== undefined,
+      techniques,
       group: null as number | null,
     };
   });
@@ -74,7 +85,7 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
       const visibleNotes: VisibleNote[] = [];
       let nextStart: number | null = null;
       for (let i = firstIndexWhere(notes, (note) => note.latestEnd >= seconds); i < notes.length; i++) {
-        const { start, end, hasTail, string, color, fret, text, open, group } = notes[i]!;
+        const { start, end, long, hasTail, string, color, fret, text, open, group, techniques } = notes[i]!;
         if (start > seconds + visibleSeconds) break;
         // La que acaba justo cuando empieza otra ya no se ve: solo cuenta lo que toca ahora.
         if (start < seconds && end <= seconds + TIME_MARGIN) continue;
@@ -82,6 +93,9 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
         visibleNotes.push({
           timeLeft: start - seconds,
           tail: hasTail ? end - Math.max(start, seconds) : 0,
+          long,
+          elapsed: seconds - start,
+          ...(techniques && { techniques }),
           string,
           level: stringLevel(string, stringCount, lowOnTop),
           color,
@@ -97,12 +111,18 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
     squaresAt(start, lowOnTop) {
       const squares: Square[] = [];
       for (let i = firstIndexWhere(notes, (note) => note.start >= start); notes[i]?.start === start; i++) {
-        const { string, color, fret, open } = notes[i]!;
+        const { string, color, fret, open, bent } = notes[i]!;
+        if (bent) continue;
         squares.push({ level: stringLevel(string, stringCount, lowOnTop), color, fret, open });
       }
       return squares;
     },
   };
+}
+
+/** La estela de estas técnicas dice algo, así que la llevan también las notas cortas. */
+function movesString({ bend, vibrato, slideTo, slideIn, slideOut }: Techniques = {}): boolean {
+  return Boolean(bend || vibrato || slideTo || slideIn || slideOut);
 }
 
 /** Los segundos que faltan para cada límite de compás a la vista. */
@@ -134,9 +154,10 @@ export function handZone(notes: VisibleNote[]): HandZone | null {
   const nextIn = notes.find(({ timeLeft, open }) => timeLeft > 0 && !open)?.timeLeft ?? Infinity;
   // Una nota que se mantiene mientras se tocan otras, como un bajo bajo una melodía, no dice dónde está la mano.
   // Una corta ya tocada tampoco: la mano va hacia lo próximo.
-  const allNotes = notes.filter(
-    ({ open, timeLeft, tail }) => !open && (timeLeft >= 0 || tail > 0) && (timeLeft > 0 || tail <= nextIn + TIME_MARGIN),
-  );
+  const allNotes = notes.filter(({ open, timeLeft, tail, long }) => {
+    const held = long ? tail : 0;
+    return !open && (timeLeft >= 0 || held > 0) && (timeLeft > 0 || held <= nextIn + TIME_MARGIN);
+  });
   // La mano está en lo último que se ha tocado. Si no suena nada, en lo próximo.
   const lastAttack = allNotes.filter(({ timeLeft }) => timeLeft <= 0).at(-1)?.timeLeft;
   const fretted = lastAttack === undefined ? allNotes : allNotes.filter(({ timeLeft }) => timeLeft >= lastAttack);

@@ -11,11 +11,11 @@ export interface CheckedGroup {
   notes: NoteEvent[];
 }
 
-/** Sin las muertas ni las que no se vuelven a picar. Los eventos van ordenados por su inicio. */
+/** Sin las muertas, las que llevan bending ni las que no se vuelven a picar. Los eventos van ordenados por su inicio. */
 export function checkedGroups(events: NoteEvent[]): CheckedGroup[] {
   const groups: CheckedGroup[] = [];
   for (const note of events) {
-    if (note.dead || note.unpicked) continue;
+    if (note.dead || note.unpicked || note.techniques?.bend) continue;
     const previous = groups.at(-1);
     if (previous?.start === note.start) previous.notes.push(note);
     else groups.push({ start: note.start, notes: [note] });
