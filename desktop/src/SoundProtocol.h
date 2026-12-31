@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DrumJudge.h"
 #include "NoteJudge.h"
 
 #include <juce_core/juce_core.h>
@@ -50,7 +51,9 @@ enum class NoticeCode
     pluginMissing,
     pluginFailed,
     pluginCrashed,
-    pluginNotEffect
+    pluginNotEffect,
+    drumsMissing,
+    drumsFailed
 };
 
 struct Notice
@@ -74,6 +77,9 @@ struct SoundState
     PluginChoice plugin;
     bool canListen = false;
     bool guitarOn = false;
+    DeviceChoice drums;
+    bool drumsOn = false;
+    std::optional<Pad> drumLearning; // la pieza que espera un golpe
     int volume = 50;
     int masterVolume = 100;
     int metronomeVolume = 50;
@@ -154,16 +160,33 @@ struct SetTunerOpen { bool open; };
     antes de la hora `since` no se comprueba. */
 struct SetCheckedNotes { int target; std::vector<int> strings; std::vector<ExpectedNote> notes; double since; };
 
+struct SetDrums { juce::String id; };
+struct SetDrumsOn { bool on; };
+/** El siguiente pad que se golpee pasa a ser de `pad`. Sin valor, se cancela. */
+struct LearnDrumPad { std::optional<Pad> pad; };
+struct ResetDrumPads {};
+/** Como SetCheckedNotes, con los golpes de una pista de batería. */
+struct SetCheckedDrums { int target; std::vector<ExpectedHit> notes; double since; };
+
 using SoundCommand = std::variant<Ready, SetInput, SetOutput, SetGuitarOn, SetVolume, SelectPlugin,
                                   OpenPluginWindow, SetTracksPanelOpen, ReportFrames, LoadSong, SetTransport,
                                   SetMasterVolume, SetMetronomeVolume, SetMetronomeOn, SetTrackVolume,
-                                  SetTrackEnabled, SetNoteSpacing, SetCheckedNotes, SetTunerOpen>;
+                                  SetTrackEnabled, SetNoteSpacing, SetCheckedNotes, SetTunerOpen, SetDrums, SetDrumsOn,
+                                  LearnDrumPad, ResetDrumPads, SetCheckedDrums>;
 
 /** Los resultados de las notas que se pidieron con ese `target`. */
 struct NoteMarks
 {
     int target = 0;
     std::vector<Verdict> marks;
+    std::vector<int> early; // golpes de batería acertados antes de que su nota se publique
+};
+
+/** Un golpe en la batería, con el pad que tiene asignado o ninguno. */
+struct DrumHit
+{
+    int note = 0;
+    std::optional<Pad> pad;
 };
 
 /** Lo que mide el afinador. Sin valor si no suena ninguna nota. */
@@ -176,6 +199,7 @@ juce::var toVar (const SoundState& state);
 juce::var toVar (const AudioClockState& clock);
 juce::var toVar (const NoteMarks& marks);
 juce::var toVar (const TunerReading& reading);
+juce::var toVar (const DrumHit& hit);
 
 // Sin valor si la orden no se conoce o no está bien formada.
 std::optional<SoundCommand> parseCommand (const juce::var& message);

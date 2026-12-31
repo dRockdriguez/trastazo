@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -42,7 +43,7 @@ struct FakeSynths
 
     /** Lo que suena cada tono: potencias de 2, para saber por la suma cuáles suenan. Ya mezclado
         va de 1/64 a 1/8, para que varias pistas no lleguen al tope sea cual sea el margen. */
-    static float levelOf (int key) { return static_cast<float> (1 << (key - 60)) / 64.0f / trackMargin; }
+    static float levelOf (int key) { return std::ldexp (1.0f, key - 60) / 64.0f / trackMargin; }
 
     int count (Call::Kind kind) const
     {

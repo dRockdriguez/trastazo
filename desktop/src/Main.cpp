@@ -1,6 +1,7 @@
 #include "BankSynth.h"
 #include "Bridge.h"
 #include "JuceAudioDevices.h"
+#include "JuceMidiDevices.h"
 #include "JucePluginHost.h"
 #include "NoteChecker.h"
 #include "Platform.h"
@@ -228,10 +229,11 @@ struct Trastazo
     NoteChecker notes; // antes que el motor, que le escribe desde el hilo de audio
     AudioEngine engine { AudioEngine::systemClock, [this] { return std::make_unique<BankSynth> (sounds); }, &notes };
     JuceAudioDevices devices { engine, platform::createDeviceFamilies() };
+    JuceMidiDevices midi; // se destruye antes que el motor y el comprobador, que reciben sus golpes
     JucePluginHost plugins;
     SystemPermission permission;
     SettingsStore settings { settingsFile() };
-    SoundController controller { { devices, plugins, permission, settings, engine, notes, secondsNow } };
+    SoundController controller { { devices, midi, plugins, permission, settings, engine, notes, secondsNow } };
 
     DiskStorage disk;
     VideoFile videoFile { videoFolder(), disk };

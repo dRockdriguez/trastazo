@@ -68,6 +68,18 @@ private:
             expectTime (clock.state().seconds, 1000.013);
         }
 
+        beginTest (utf8 ("La hora de lo que se oye en un instante del sistema es ese instante más el desfase del audio"));
+        {
+            double system = 1000.0;
+            AudioClock clock ([&system] { return system; });
+            clock.open (48000.0, 480, 960);
+            clock.beginBlock (480);
+            expectTime (clock.heardAt (1000.004), 1000.004);
+            system = 1000.009;
+            clock.beginBlock (480);
+            expectTime (clock.heardAt (1000.012), 1000.013);
+        }
+
         beginTest (utf8 ("Con una salida abierta, la antelación es la latencia, un bloque y 30 ms para los mensajes"));
         {
             double system = 1000.0;

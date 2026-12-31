@@ -8,6 +8,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include <array>
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -39,6 +40,13 @@ public:
 
     SongPlayer& song() { return songPlayer; }
 
+    /** «Escuchar mi batería». Apagado, los golpes se descartan. */
+    void setDrumsOn (bool on) { drumsOn = on; }
+    bool areDrumsOn() const { return drumsOn; }
+    /** Hace sonar ese número de percusión en el bloque siguiente. Solo lo llama un hilo, el de
+        MIDI: no reserva memoria ni espera. */
+    void hitDrum (int key, int velocity);
+
     // Recibe la entrada limpia mientras está abierto, con la guitarra encendida o apagada.
     Tuner& tuner() { return tunerListener; }
 
@@ -61,6 +69,8 @@ public:
     void resetLateBlocks() { lateBlockCount = 0; }
 
     AudioClockState clockState() const { return audioClock.state(); }
+    /** La hora de lo que se oye en este instante. Se puede llamar desde cualquier hilo. */
+    double heardNow() const { return audioClock.heardAt (clock()); }
 
     void audioDeviceIOCallbackWithContext (const float* const* inputs, int numInputs,
                                            float* const* outputs, int numOutputs, int numSamples,
@@ -71,9 +81,18 @@ public:
 private:
     struct Plugin;
 
+    struct DrumHit
+    {
+        int key = 0;
+        int velocity = 0;
+    };
+
+    static constexpr int drumCapacity = 128;
+
     static std::unique_ptr<SongSynth> createSilentSynth();
     void updateInputPeak (const float* guitar, int numSamples);
     void addInstrument (const float* guitar, int numSamples);
+    void addDrums (int numSamples);
     void writeOutput (float* const* outputs, int numOutputs, int numSamples);
     void copyOutput (const float* const* outputs, int numOutputs, int numSamples, double blockTime);
 
@@ -83,6 +102,10 @@ private:
     std::atomic<double> inputRate { 0.0 };
     std::atomic<double> inputDelay { 0.0 };
     AudioClock audioClock;
+    std::atomic<bool> drumsOn { false };
+    juce::AbstractFifo drumQueue { drumCapacity };
+    std::array<DrumHit, drumCapacity> drumHits {};
+    const std::unique_ptr<SongSynth> drumSynth; // antes que la canción, que se queda con la fábrica
     std::atomic<bool> listening { false };
     std::atomic<float> volume { 0.5f };
     std::atomic<float> masterVolume { 1.0f };
@@ -106,5 +129,7 @@ private:
     double sampleRate = 0.0;
     int maximumBlock = 0; // a 0, el callback no toca el plugin
     juce::SmoothedValue<float> gain;
+    juce::AudioBuffer<float> drumScratch;
+    juce::SmoothedValue<float> drumGain;
 };
 }

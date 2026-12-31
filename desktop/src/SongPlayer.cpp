@@ -11,11 +11,11 @@ namespace trastazo
 namespace
 {
 constexpr double rampSeconds = 0.01;
-// Lo que se baja la mezcla de las pistas. Se ajusta de oído.
-constexpr float trackMargin = 0.75f;
 // Una nota de un trozo puede empezar esto antes de cada extremo, por el redondeo.
 constexpr double edgeMargin = 0.0005;
 constexpr double tailSeconds = 10.0;
+// Cuánto de la canción que viene se anuncia a quien la comprueba: lo que puede adelantarse un golpe.
+constexpr double lookAheadSeconds = 0.15;
 // Sin notas encendidas y con este silencio, una pista deja de calcularse.
 constexpr double idleSeconds = 0.1;
 constexpr std::size_t keysPerTrack = 128;
@@ -278,6 +278,15 @@ void SongPlayer::addTo (juce::AudioBuffer<float>& stereo, int numSamples, double
     outputTime = blockTime;
     clicks->beginBlock (metronomeVolume, metronomeOn);
     transport.process (blockTime, numSamples, sampleRate, *this);
+    if (feed != nullptr)
+    {
+        const auto coming = transport.lookAhead (blockTime + numSamples / sampleRate, lookAheadSeconds);
+        for (std::size_t i = 0; i < coming.size; ++i)
+        {
+            const auto& stretch = coming.items[i];
+            feed->ahead (stretch.time, stretch.from, stretch.to, stretch.speed);
+        }
+    }
 
     if (samplesToSilence.has_value())
     {

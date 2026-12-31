@@ -50,6 +50,8 @@ juce::String toString (NoticeCode code)
         case NoticeCode::pluginFailed:     return "pluginFailed";
         case NoticeCode::pluginCrashed:    return "pluginCrashed";
         case NoticeCode::pluginNotEffect:  return "pluginNotEffect";
+        case NoticeCode::drumsMissing:     return "drumsMissing";
+        case NoticeCode::drumsFailed:      return "drumsFailed";
     }
 
     jassertfalse;
@@ -96,6 +98,11 @@ juce::var toVar (const PluginChoice& choice)
 {
     return makeObject ({ { "selected", choice.selected.has_value() ? juce::var (*choice.selected) : juce::var() },
                          { "status", toString (choice.status) } });
+}
+
+juce::var toVar (const std::optional<Pad>& pad)
+{
+    return pad.has_value() ? juce::var (juce::String (std::string (nameOf (*pad)))) : juce::var();
 }
 
 std::optional<int> readVolume (const juce::var& value) { return readWithin (value, 0, 100); }
@@ -248,6 +255,42 @@ std::optional<SoundCommand> readSetCheckedNotes (const juce::var& message)
 
     return SetCheckedNotes { *target, std::move (*strings), std::move (*notes), *since };
 }
+
+std::optional<ExpectedHit> readExpectedHit (const juce::var& value)
+{
+    if (! value.isArray() || value.size() != 2)
+        return std::nullopt;
+
+    const auto start = readMeasure (value[0]);
+    const auto name = readString (value[1]);
+    const auto piece = name.has_value() ? pieceNamed (name->toStdString()) : std::nullopt;
+    if (! (start.has_value() && piece.has_value()))
+        return std::nullopt;
+
+    return ExpectedHit { *start, *piece };
+}
+
+std::optional<SoundCommand> readSetCheckedDrums (const juce::var& message)
+{
+    const auto target = readCount (message["target"]);
+    const auto since = readNumber (message["since"]);
+    auto notes = readList<ExpectedHit> (message["notes"], readExpectedHit);
+    if (! (target.has_value() && since.has_value() && notes.has_value()))
+        return std::nullopt;
+
+    return SetCheckedDrums { *target, std::move (*notes), *since };
+}
+
+std::optional<SoundCommand> readLearnDrumPad (const juce::var& message)
+{
+    // null cancela; si falta el campo, la orden no vale.
+    if (message.hasProperty ("pad") && message["pad"].isVoid())
+        return LearnDrumPad { std::nullopt };
+
+    const auto name = readString (message["pad"]);
+    const auto pad = name.has_value() ? padNamed (name->toStdString()) : std::nullopt;
+    return pad.has_value() ? std::optional<SoundCommand> (LearnDrumPad { pad }) : std::nullopt;
+}
 }
 
 juce::var toVar (const SoundState& state)
@@ -259,6 +302,9 @@ juce::var toVar (const SoundState& state)
                          { "plugin", toVar (state.plugin) },
                          { "canListen", state.canListen },
                          { "guitarOn", state.guitarOn },
+                         { "drums", toVar (state.drums) },
+                         { "drumsOn", state.drumsOn },
+                         { "drumLearning", toVar (state.drumLearning) },
                          { "volume", state.volume },
                          { "masterVolume", state.masterVolume },
                          { "metronomeVolume", state.metronomeVolume },
@@ -278,12 +324,25 @@ juce::var toVar (const NoteMarks& notes)
     for (const auto& verdict : notes.marks)
         marks.add (juce::Array<juce::var> { verdict.index, verdict.hit });
 
-    return makeObject ({ { "target", notes.target }, { "marks", marks } });
+    auto result = makeObject ({ { "target", notes.target }, { "marks", marks } });
+    if (! notes.early.empty())
+    {
+        juce::Array<juce::var> early;
+        for (const auto index : notes.early)
+            early.add (index);
+        result.getDynamicObject()->setProperty ("early", early);
+    }
+    return result;
 }
 
 juce::var toVar (const TunerReading& reading)
 {
     return makeObject ({ { "hz", reading.hz.has_value() ? juce::var (*reading.hz) : juce::var() } });
+}
+
+juce::var toVar (const DrumHit& hit)
+{
+    return makeObject ({ { "note", hit.note }, { "pad", toVar (hit.pad) } });
 }
 
 std::optional<SoundCommand> parseCommand (const juce::var& message)
@@ -298,7 +357,28 @@ std::optional<SoundCommand> parseCommand (const juce::var& message)
     if (*type == "openPluginWindow")
         return OpenPluginWindow {};
 
-    if (*type == "setInput")
+    if (*type == "resetDrumPads")
+        return ResetDrumPads {};
+
+    if (*type == "setDrums")
+    {
+        if (const auto id = readString (message["id"]))
+            return SetDrums { *id };
+    }
+    else if (*type == "setDrumsOn")
+    {
+        if (const auto on = readBool (message["on"]))
+            return SetDrumsOn { *on };
+    }
+    else if (*type == "learnDrumPad")
+    {
+        return readLearnDrumPad (message);
+    }
+    else if (*type == "setCheckedDrums")
+    {
+        return readSetCheckedDrums (message);
+    }
+    else if (*type == "setInput")
     {
         if (const auto id = readString (message["id"]))
             return SetInput { *id };

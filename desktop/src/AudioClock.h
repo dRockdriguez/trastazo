@@ -24,6 +24,9 @@ public:
 
     AudioClockState state() const;
 
+    /** La hora de lo que se oye en el instante `systemTime`. Se puede llamar desde cualquier hilo. */
+    double heardAt (double systemTime) const { return systemTime + offset.load(); }
+
 private:
     double heardNow() const;
 

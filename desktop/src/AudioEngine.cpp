@@ -93,7 +93,7 @@ struct AudioEngine::Plugin
 };
 
 AudioEngine::AudioEngine (std::function<double()> clockToUse, SongPlayer::SynthFactory createSynth, NoteFeed* noteFeedToUse)
-    : clock (std::move (clockToUse)), noteFeed (noteFeedToUse), audioClock (clock), songPlayer (std::move (createSynth))
+    : clock (std::move (clockToUse)), noteFeed (noteFeedToUse), audioClock (clock), drumSynth (createSynth()), songPlayer (std::move (createSynth))
 {
 }
 
@@ -116,6 +116,10 @@ void AudioEngine::prepare (double newSampleRate, int newMaximumBlock)
     inputRate = newSampleRate;
     tunerListener.restart (newSampleRate);
     songPlayer.prepare (newSampleRate, newMaximumBlock);
+    drumSynth->prepare (newSampleRate, newMaximumBlock, { 0 }, true);
+    drumScratch.setSize (2, newMaximumBlock);
+    // Con el callback parado: lo golpeado sin aparato no suena al abrirlo.
+    drumQueue.read (drumQueue.getNumReady());
     juce::AudioBuffer<float> newMix (2, newMaximumBlock);
     {
         const juce::SpinLock::ScopedLockType scoped (mixLock);
@@ -128,6 +132,8 @@ void AudioEngine::prepare (double newSampleRate, int newMaximumBlock)
     const juce::SpinLock::ScopedLockType scoped (lock);
     gain.reset (newSampleRate, rampSeconds);
     gain.setCurrentAndTargetValue (0.0f);
+    drumGain.reset (newSampleRate, rampSeconds);
+    drumGain.setCurrentAndTargetValue (0.0f);
     sampleRate = newSampleRate;
     maximumBlock = newMaximumBlock;
 }
@@ -186,6 +192,11 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
     else
         inputPeak = 0.0f;
 
+    // La batería se puntúa con la guitarra apagada: la canción va también si quien comprueba la pide.
+    auto* const songFeed = noteFeed != nullptr && (listening || noteFeed->wantsSong()) ? noteFeed : nullptr;
+    if (songFeed != nullptr)
+        songFeed->now (audioClock.heardAt (start));
+
     // La entrada limpia, antes del plugin, los volúmenes y la mezcla: nada de eso cambia el resultado.
     auto* const feed = listening ? noteFeed : nullptr;
     if (feed != nullptr && guitar != nullptr && inputRate > 0.0)
@@ -201,9 +212,10 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
     }
 
     mix.clear (0, numSamples);
-    songPlayer.addTo (mix, numSamples, blockTime, feed);
+    songPlayer.addTo (mix, numSamples, blockTime, songFeed);
     if (guitar != nullptr)
         addInstrument (guitar, numSamples);
+    addDrums (numSamples);
     writeOutput (outputs, numOutputs, numSamples);
     copyOutput (outputs, numOutputs, numSamples, blockTime);
 
@@ -251,6 +263,35 @@ void AudioEngine::addInstrument (const float* guitar, int numSamples)
         for (int side = 0; side < 2; ++side)
             mix.addSample (side, i, sources[side][i] * currentGain);
     }
+}
+
+void AudioEngine::hitDrum (int key, int velocity)
+{
+    const auto writing = drumQueue.write (1);
+    if (writing.blockSize1 > 0)
+        drumHits[static_cast<std::size_t> (writing.startIndex1)] = { key, velocity };
+}
+
+void AudioEngine::addDrums (int numSamples)
+{
+    const juce::SpinLock::ScopedTryLockType scoped (lock);
+    if (! scoped.isLocked() || numSamples > maximumBlock)
+        return;
+
+    const bool on = drumsOn;
+    drumQueue.read (drumQueue.getNumReady()).forEach ([&] (int index)
+    {
+        const auto& hit = drumHits[static_cast<std::size_t> (index)];
+        if (on)
+            drumSynth->noteOn (0, hit.key, hit.velocity);
+    });
+
+    drumScratch.clear (0, numSamples);
+    drumSynth->addTo (drumScratch, 0, numSamples);
+    drumGain.setTargetValue (on ? volume.load() * SongPlayer::trackMargin : 0.0f);
+    drumGain.applyGain (drumScratch, numSamples);
+    for (int side = 0; side < 2; ++side)
+        mix.addFrom (side, 0, drumScratch, side, 0, numSamples);
 }
 
 void AudioEngine::writeOutput (float* const* outputs, int numOutputs, int numSamples)

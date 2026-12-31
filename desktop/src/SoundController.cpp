@@ -23,13 +23,30 @@ SoundController::SoundController (Dependencies dependencies)
       devices (dependencies.devices, dependencies.permission, settings,
                { [this] { setGuitarOn (false); }, [this] { publish(); } }),
       plugins (dependencies.plugins, engine, settings,
-               { [this] { save(); }, [this] { publish(); }, [this] { measurements.reset(); } })
+               { [this] { save(); }, [this] { publish(); }, [this] { measurements.reset(); } }),
+      drumInput ({ [this] { return engine.heardNow(); },
+                   [this] (int key, int velocity) { engine.hitDrum (key, velocity); },
+                   [this] (double time, Piece piece) { notes.hit (time, piece); } }),
+      drums (dependencies.midi, settings,
+             { [this] { publish(); },
+               [this] (bool connected)
+               {
+                   notes.setDrumsConnected (connected);
+                   if (! connected)
+                       drumLearning.reset();
+               },
+               [this] (int note, int velocity) { drumInput.hit (note, velocity); } })
 {
     notes.onResults ([this] (int target, const std::vector<Verdict>& marks)
     {
         // Lo que se decidiera justo antes de apagar la guitarra ya no se enseña.
         if (engine.isListening() && onNoteMarks)
-            onNoteMarks ({ target, marks });
+            onNoteMarks ({ target, marks, {} });
+    });
+    notes.onDrumResults ([this] (int target, const std::vector<Verdict>& marks, const std::vector<int>& early)
+    {
+        if (drums.isConnected() && onNoteMarks)
+            onNoteMarks ({ target, marks, early });
     });
 }
 
@@ -40,8 +57,13 @@ SoundController::~SoundController()
     onAudioClock = nullptr;
     onNoteMarks = nullptr;
     onTunerReading = nullptr;
+    onDrumHit = nullptr;
     notes.onResults (nullptr);
+    notes.onDrumResults (nullptr);
     forgetCheckedNotes();
+    // Desde aquí el hilo de MIDI no vuelve a llamar.
+    drums.shutDown();
+    engine.setDrumsOn (false);
     setGuitarOn (false);
     plugins.shutDown();
     devices.shutDown();
@@ -53,6 +75,8 @@ void SoundController::start()
     applyVolumes();
     plugins.start();
     devices.start();
+    drumInput.assign (settings.drumPads);
+    drums.start();
 }
 
 void SoundController::handle (const SoundCommand& command)
@@ -209,6 +233,75 @@ bool SoundController::apply (const SetTunerOpen& command)
     return false;
 }
 
+bool SoundController::apply (const SetDrums& command)
+{
+    if (const auto chosen = drums.find (command.id))
+    {
+        settings.drums = chosen;
+        save();
+        drums.reopen();
+    }
+    return true;
+}
+
+bool SoundController::apply (const SetDrumsOn& command)
+{
+    engine.setDrumsOn (command.on);
+    return true;
+}
+
+bool SoundController::apply (const LearnDrumPad& command)
+{
+    // Lo golpeado antes de pedirlo no se asigna.
+    takeDrumHits();
+    drumLearning = drums.isConnected() ? command.pad : std::nullopt;
+    return true;
+}
+
+bool SoundController::apply (const ResetDrumPads&)
+{
+    settings.drumPads.clear();
+    savePads();
+    return true;
+}
+
+bool SoundController::apply (const SetCheckedDrums& command)
+{
+    notes.setDrumNotes (command.target, command.notes, command.since);
+    return false;
+}
+
+void SoundController::takeDrumHits()
+{
+    while (const auto note = drumInput.takeNote())
+    {
+        if (drumLearning.has_value())
+        {
+            assignPad (*note, *drumLearning);
+            drumLearning.reset();
+            publish();
+        }
+        if (onDrumHit)
+            onDrumHit ({ *note, drumInput.padFor (*note) });
+    }
+}
+
+void SoundController::assignPad (int note, Pad pad)
+{
+    // Solo se guardan los cambiados.
+    if (DrumInput::initialPad (note) == pad)
+        settings.drumPads.erase (note);
+    else
+        settings.drumPads[note] = pad;
+    savePads();
+}
+
+void SoundController::savePads()
+{
+    drumInput.assign (settings.drumPads);
+    save();
+}
+
 void SoundController::forgetCheckedNotes()
 {
     // La página no usa números negativos: nada pendiente coincide con este.
@@ -229,6 +322,8 @@ void SoundController::tick()
     if (engine.tuner().isOpen() && onTunerReading)
         onTunerReading ({ hasInput ? engine.tuner().read() : std::nullopt });
 
+    takeDrumHits();
+
     if (sliderChangedAt.has_value() && secondsNow() - *sliderChangedAt >= sliderSaveDelaySeconds)
         save();
 }
@@ -247,8 +342,12 @@ SoundState SoundController::state() const
     current.metronomeVolume = settings.metronomeVolume;
     current.noteSpacing = settings.noteSpacing;
     current.tracksPanelOpen = settings.tracksPanelOpen;
+    current.drums = drums.choice();
+    current.drumsOn = engine.areDrumsOn();
+    current.drumLearning = drumLearning;
     devices.addNotices (current.notices);
     plugins.addNotices (current.notices);
+    drums.addNotices (current.notices);
     return current;
 }
 
