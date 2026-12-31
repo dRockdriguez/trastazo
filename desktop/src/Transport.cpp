@@ -158,6 +158,36 @@ void Transport::process (double blockTime, int numSamples, double sampleRate, Si
     advance (numSamples, block.timeAt (numSamples), block);
 }
 
+Transport::Stretches Transport::lookAhead (double time, double seconds) const
+{
+    Stretches found;
+    if (! playing)
+        return found;
+
+    const auto until = time + seconds;
+    const auto speed = route.state.speed;
+    auto point = position;
+    auto at = time;
+    if (point.counting)
+    {
+        at = route.endOf (point);
+        point = { point.pass, false, route.from (point.pass) };
+    }
+
+    while (at < until && found.size < found.items.size())
+    {
+        const auto to = std::min (route.end, point.value + (until - at) * speed);
+        if (to > point.value)
+            found.items[found.size++] = { at, point.value, to, speed };
+        if (! route.loops || to < route.end)
+            break;
+
+        at += std::max (0.0, to - point.value) / speed;
+        point = { point.pass + 1.0, false, route.from (point.pass + 1.0) };
+    }
+    return found;
+}
+
 double Transport::endOfPass() const { return route.loops ? route.end : std::numeric_limits<double>::infinity(); }
 
 void Transport::apply (const SetTransport& state, double latest, const Block& block)

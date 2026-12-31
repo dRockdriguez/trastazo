@@ -43,6 +43,13 @@ const STRING_ENTRIES = [
   'Hueco: toca cuando la nota llegue aquí',
   'Trastes donde va la mano',
   'Borde blanco: lo siguiente que toca',
+  'Estela que sube: bending, con lo que se estira en tonos',
+  'Flecha: bending previo, estira antes de picar',
+  'Estela ondulada: vibrato',
+  'Estela a otro traste o trazo en diagonal: slide',
+  'Pequeña con H, P o T: hammer-on, pull-off o tapping, sin púa',
+  'PM: palm mute, apaga con la palma',
+  'Rombo: armónico',
   'Principio de compás',
 ];
 
@@ -63,6 +70,15 @@ describe('Leyenda de los símbolos', () => {
     select(track);
 
     expect(entries()).toEqual(STRING_ENTRIES);
+  });
+
+  it('cada técnica tiene su dibujo', async () => {
+    await openQuintet();
+    select('Guitarra solista');
+    const drawings = [...legend().querySelectorAll('li svg')].map((drawing) => drawing.innerHTML);
+
+    expect(new Set(drawings).size).toBe(STRING_ENTRIES.length);
+    expect(drawings.every((drawing) => drawing !== '')).toBe(true);
   });
 
   it('Plegar la leyenda: sigue plegada al cambiar de pista y de archivo', async () => {
@@ -105,11 +121,11 @@ describe('La leyenda explica el brillo', () => {
     expect(legend().textContent).not.toMatch(/[✓✗]/);
   });
 
-  it('Sin marcas: la de batería no lo explica', async () => {
+  it('Leyenda: en la app de escritorio, la de batería explica el destello', async () => {
     startInDesktopApp();
     await openQuintet();
     select('Batería');
 
-    expect(entries()).toEqual(DRUM_ENTRIES);
+    expect(entries()).toEqual([...DRUM_ENTRIES, 'Brillo: golpe acertado']);
   });
 });

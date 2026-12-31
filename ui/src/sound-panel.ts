@@ -1,3 +1,4 @@
+import type { DrumControls } from './drum-controls';
 import { createButton, createElementWithText } from './elements';
 import { createMeter } from './guitar-controls';
 import type { DeviceChoice, SoundCommand, SoundState } from './sound-bridge';
@@ -20,15 +21,17 @@ export interface SoundPanel {
 
 /**
  * El Sonido de la preparación. `notices` va debajo del botón, para verlos con el panel cerrado, y
- * `guitarControls`, dentro del panel.
+ * `guitarControls` y `drumControls`, dentro del panel.
  */
 export function createSoundPanel(
   send: (command: SoundCommand) => void,
   notices: HTMLElement,
   guitarControls: HTMLElement,
+  drumControls: DrumControls,
 ): SoundPanel {
   const input = createChoiceList('Entrada', (id) => id !== null && send({ type: 'setInput', id }));
   const output = createChoiceList('Salida', (id) => id !== null && send({ type: 'setOutput', id }));
+  const drums = createChoiceList('Batería', (id) => id !== null && send({ type: 'setDrums', id }));
   const plugin = createChoiceList('Plugin', (id) => send({ type: 'selectPlugin', id }));
 
   const windowButton = createButton('Abrir la ventana del plugin');
@@ -67,7 +70,7 @@ export function createSoundPanel(
   panel.setAttribute('aria-label', 'Sonido');
   // Un clic en el título o en un hueco deja el foco en el panel, y no en la preparación, donde Enter tocaría.
   panel.tabIndex = -1;
-  panel.append(heading, input.element, output.element, pluginRow, guitarControls);
+  panel.append(heading, input.element, output.element, pluginRow, guitarControls, drums.element, drumControls.element);
 
   const element = document.createElement('div');
   element.className = 'sound-corner';
@@ -76,6 +79,8 @@ export function createSoundPanel(
 
   function setOpen(open: boolean): void {
     panel.hidden = !open;
+    // Con el panel cerrado no se ve que se está esperando un golpe.
+    if (!open) drumControls.cancelLearning();
     openButton.setAttribute('aria-expanded', String(open));
   }
 
@@ -100,6 +105,7 @@ export function createSoundPanel(
       input.show(...deviceChoices(state.input, 'Elige una entrada'));
       output.show(...deviceChoices(state.output, 'Elige una salida'));
       plugin.show(...pluginChoices(state));
+      drums.show(...deviceChoices(state.drums, 'Elige una batería'));
       const failed = state.notices.some(({ code }) => code === 'deviceFailed');
       failedInput = failed ? (state.input.selected?.id ?? null) : null;
       retryButton.hidden = failedInput === null;

@@ -199,6 +199,16 @@ public:
         beginTest (utf8 ("Afinación de la pista: el Re2 de la 6.ª al aire en Drop D"));
         expectMarks ({ { { 1.0, { 38 } } }, { { 1.0, 38 } }, 1.0, 4.0, { 38, 45, 50, 55, 59, 64 } }, "✓", "Re2");
 
+        beginTest (utf8 ("La lista de notas puede llegar desordenada: se juzgan por su momento en la canción"));
+        {
+            Run run;
+            run.notes = { { 1.5, { 45 } }, { 0.5, { 45 } } };
+            run.plucks = { { 0.5, 45 } };
+            const auto decisions = run.play();
+            expect (decisions.contains (1) && decisions.at (1).hit);
+            expect (decisions.contains (0) && ! decisions.at (0).hit);
+        }
+
         beginTest (utf8 ("Dos notas iguales y un solo ataque: una ✓ y la otra ✗"));
         expectMarks ({ { { 1.0, { 45 } }, { 1.15, { 45 } } }, { { 1.075, 45 } } }, "✓✗", "a 150 ms");
 

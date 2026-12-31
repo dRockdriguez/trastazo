@@ -197,7 +197,11 @@ function useUnnamedSound(score) {
   }
 }
 
+// Sin argumentos se generan todas; con nombres de archivo, solo esas.
+const ONLY = process.argv.slice(2);
+
 function exportScore(file, title, artist, tracks, change = () => {}) {
+  if (ONLY.length > 0 && !ONLY.includes(file)) return;
   const settings = new alphaTab.Settings();
   const reader = new alphaTab.importer.AlphaTexImporter();
   const data = `\\title "${title}" \\artist "${artist}" \\tempo 120 .\n${tracks.join('\n')}`;
@@ -226,6 +230,50 @@ exportScore('drums.gp', 'Batería', 'Trastazo', DRUM_TRACKS, useUnnamedSound);
 exportScore('drum-kit.gp', 'Batería completa', 'Trastazo', [DRUM_KIT]);
 exportScore('sound-changes.gp', 'Cambios de sonido', 'Trastazo', SOUND_CHANGES, useProgramOutOfRange);
 
+// Un flam de caja (adorno y golpe principal) y un cencerro, que no se dibuja.
+exportScore('flam.gp', 'Flam y cencerro', 'Trastazo', [
+  drums('Flam', ':4 "Snare (hit)"{gr} "Snare (hit)" "Cowbell medium (hit)" r r'),
+]);
+
+// Las técnicas que dibuja la autopista, una pista por cosa. Los tests leen cada pista por su nombre.
+const ARTICULATIONS = [
+  // A 120, el bending empieza en el segundo 2,000: sube un tono en medio pulso y vuelve.
+  guitar('Bending', ':1 r | :4 5.3{be (0 0 30 4 60 0)} 7.3 r r'),
+  // Previo: se ataca ya estirada y baja.
+  guitar('Previo', ':4 5.3{be (0 4 60 0)} r r r'),
+  // El bending sigue en una nota ligada: sin puntos propios, se mantiene; con ellos, baja.
+  guitar('Bending ligado', ':4 r r r r | :4 5.3{be (0 0 60 4)} -.3 r r | :4 5.3{be (0 0 60 4)} -.3{be (0 4 60 0)} r r'),
+  // El bending está solo en la nota ligada.
+  guitar('Bending al final', ':4 5.3 -.3{be (0 0 60 4)} r r'),
+  // Vibrato normal y amplio, uno solo en la parte ligada y, al final, el de la palanca, que es de todo el beat.
+  guitar('Vibrato', ':4 5.3{v} 7.3{vw} r r | :4 5.3 -.3{v} r r | :4 5.3{v} -.3 r r | :4 5.3{vw} -.3{v} r r | :4 5.3{vw} r r r | :4 7.3.4{vw} r r r'),
+  // Slide ligado y slide que se vuelve a picar. En el último, el slide está en la nota ligada.
+  guitar('Slide', ':4 5.3{sl} 8.3 5.3{ss} 8.3 | :4 5.3 -.3{sl} 9.3 r'),
+  // Slides sin destino: dos de entrada y cuatro de salida. Después, uno ligado sin nota a la que ir.
+  guitar('Slide suelto', ':4 5.3{sib} 5.3{sia} 5.3{sou} 5.3{sod} | :4 5.3{psu} 5.3{psd} r r | :4 r r r 5.3{sl}'),
+  // Hammer-on y pull-off, tapping, ligado con la mano izquierda y destino de un slide ligado.
+  guitar('Letras', ':4 5.3{h} 7.3{h} 5.3 r | :4 12.3.4{tt} 7.3{lht} 5.3{sl} 8.3'),
+  // Palm mute y armónicos, natural y artificial.
+  guitar('Palm mute y armónicos', ':4 5.6{pm} 12.1{nh} 5.6{ah 12} 5.6'),
+  // Varias en una nota; un acorde en el que cada nota lleva las suyas, y otro con tapping.
+  guitar('Combinadas', ':4 5.3{be (0 0 60 4) v pm} (7.3{be (0 0 60 4)} 7.4{v} 5.5) (12.2 12.3).4{tt} r'),
+  // Para los tiempos en segundos: un bending, un vibrato y un slide en la nota ligada.
+  guitar('Tiempos', ':1 r | :4 5.3{be (0 0 30 4 60 0)} r r r | :4 5.3 -.3{v} r r | :4 5.3 -.3{sl} 8.3 r'),
+  // Para la pantalla: una nota con bending, otra sin nada y un acorde con una de sus tres notas con bending.
+  guitar('Comprobación', ':4 5.3{be (0 0 60 4)} 5.4 (3.6{be (0 0 60 4)} 5.5 7.4) r'),
+];
+exportScore('articulations.gp', 'Articulaciones', 'Trastazo', ARTICULATIONS);
+
+// Saltos de altura entre notas ligadas.
+exportScore('articulation-ties.gp', 'Articulaciones ligadas', 'Trastazo', [
+  guitar('Saltos', ':2 5.3{be (0 0 20 4)}{d} :4 -.3{be (0 0 60 4)} | :4 5.3 -.3{be (0 4 60 4)} r r'),
+]);
+
+// Un bending antes y después de un cambio de tempo, dentro de un compás que se repite.
+exportScore('articulation-tempos.gp', 'Articulaciones con tempo', 'Trastazo', [
+  guitar('Tempo', '\\ro \\rc 2 :4 5.3{be (0 0 60 4)} -.3{tempo 60} r r'),
+]);
+
 // Signos de repetir el compás anterior (%) y los dos anteriores. Esos compases no traen notas en el archivo.
 exportScore('simile-bars.gp', 'Compases repetidos', 'Trastazo', [
   guitar(
@@ -245,6 +293,16 @@ const RIFF = [
   '\\tempo 90 :8 12.3 14.3 12.2 15.2 12.1 15.1 14.2 12.2',
   ':2 14.3 :2 -.3',
   ':1 (0.6 2.5 2.4)',
+  // Las técnicas: bending y vuelta, previo y vibrato; slides; hammer-on, pull-off, tapping, PM y armónicos.
+  ':2 7.3{be (0 0 30 4 60 0)} 7.3{be (0 0 30 4 60 4)}',
+  ':2 7.3{be (0 4 30 4 60 0)} 7.3{v}',
+  ':2 7.3{vw} 7.3{be (0 0 15 2 60 2) v}',
+  ':4 5.5{sl} 8.5 5.4{ss} 8.4',
+  ':4 5.3{sib} 7.3{sia} 5.2{sou} 7.2{sod}',
+  ':4 5.5{h} 7.5{h} 5.5 12.3.4{tt}',
+  ':4 3.6{pm} :2 3.6{pm} :4 0.6{pm}',
+  ':2 12.3{nh} :4 7.4{nh} 5.2{ah 12}',
+  ':1 (7.5{be (0 0 30 4 60 4)} 7.4{v} 5.6)',
 ];
 const BASS_LINE = [
   ':8 0.4 0.4 3.4 5.4 0.4 0.4 3.4 5.4',

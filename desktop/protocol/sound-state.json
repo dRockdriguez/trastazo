@@ -14,6 +14,13 @@
     "connected": false,
     "options": [{ "id": "USB AUDIO  CODEC", "name": "USB AUDIO  CODEC" }]
   },
+  "drums": {
+    "selected": { "id": "TD-07", "name": "TD-07" },
+    "connected": true,
+    "options": [{ "id": "TD-07", "name": "TD-07" }]
+  },
+  "drumsOn": false,
+  "drumLearning": "midTom",
   "plugins": [
     { "id": "AudioUnit:Effects/aufx,tone,grid", "name": "ToneGrid", "format": "AudioUnit" },
     { "id": "/Library/Audio/Plug-Ins/VST3/Neurontube.vst3", "name": "Neurontube", "format": "VST3" }
@@ -38,6 +45,8 @@
     { "code": "pluginMissing", "name": "ToneGrid" },
     { "code": "pluginFailed", "name": "Neurontube" },
     { "code": "pluginCrashed", "name": "ToneGrid" },
-    { "code": "pluginNotEffect", "name": "Sintetizador" }
+    { "code": "pluginNotEffect", "name": "Sintetizador" },
+    { "code": "drumsMissing", "name": "TD-07" },
+    { "code": "drumsFailed", "name": "TD-07" }
   ]
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DrumPiece, HiHatStroke } from '../src/drums';
 import { parseScore, type DrumHit } from '../src/score-reader';
 import { readTestScore } from './helpers';
+import { createTimeline } from '../src/timeline';
 
 type Row = [bar: number, position: number, piece: DrumPiece, hiHatStroke?: HiHatStroke];
 
@@ -209,4 +210,23 @@ describe('Los cinco formatos', () => {
       expect(missingSounds).toEqual([]);
     },
   );
+});
+
+describe('Golpes de adorno', () => {
+  it('Flam: el golpe de adorno queda marcado y se sigue dibujando', () => {
+    const { hits: drumHits, missingSounds } = trackOf('flam.gp', 'Flam');
+
+    expect(drumHits.map(({ piece, grace }) => [piece, grace === true])).toEqual([
+      ['snare', true],
+      ['snare', false],
+    ]);
+    expect(drumHits[0]!.position).toBeLessThan(drumHits[1]!.position);
+    expect(missingSounds).toEqual(['cencerro']);
+  });
+
+  it('el adorno llega marcado a la canción', () => {
+    const score = parseScore(readTestScore('flam.gp'));
+
+    expect(createTimeline(score).drumEvents(0).map(({ grace }) => grace === true)).toEqual([true, false]);
+  });
 });

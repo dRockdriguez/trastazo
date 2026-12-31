@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numeric>
 
 namespace trastazo
 {
@@ -14,10 +13,6 @@ constexpr double margin = 0.15;
 constexpr float scrapeRatio = 0.5f;
 // El redondeo de las horas.
 constexpr double slack = 1.0e-6;
-// Una nota puede empezar esto antes del punto al que se salta, por el redondeo. Como en SongPlayer.
-constexpr double edgeMargin = 0.0005;
-// Lo que un trozo puede adelantarse a la hora desde la que se empieza de cero, por el redondeo.
-constexpr double sinceSlack = 0.001;
 // Un salto en las horas de la entrada mayor que esto es audio que falta.
 constexpr double maximumGap = 0.005;
 // Lo que necesita el detector antes de poder ver un ataque.
@@ -33,46 +28,28 @@ void NoteJudge::setNotes (const std::vector<int>& newStrings, std::vector<Expect
         tracker.reset();
     strings = newStrings;
     settings = settingsFor (strings);
-    songSince = since;
     notes = std::move (newNotes);
-    byStart.resize (notes.size());
-    std::iota (byStart.begin(), byStart.end(), 0);
-    std::stable_sort (byStart.begin(), byStart.end(), [this] (int a, int b)
-    {
-        return notes[static_cast<std::size_t> (a)].start < notes[static_cast<std::size_t> (b)].start;
-    });
+    std::vector<double> starts;
+    starts.reserve (notes.size());
+    for (const auto& note : notes)
+        starts.push_back (note.start);
+    passage.restart (std::move (starts), since);
     pending.clear();
-    songEnd.reset();
 }
 
 void NoteJudge::song (double time, double from, double to, double speed)
 {
-    if (time < songSince - sinceSlack)
+    const auto chunk = passage.advance (time, from, to);
+    if (! chunk.has_value())
         return;
-    songSince = 0.0;
+    if (chunk->rewoundFrom.has_value())
+        rewindPending (pending, *chunk->rewoundFrom);
 
-    const auto follows = songEnd.has_value() && std::abs (from - *songEnd) <= slack;
-    const auto lower = follows ? from : from - edgeMargin;
-    // Vuelta atrás: lo ya recorrido se decide igual. Una nota justo en el final del trozo es del
-    // compás siguiente y no ha llegado a sonar.
-    if (songEnd.has_value() && from < *songEnd - slack)
+    for (const auto index : chunk->notes)
     {
-        std::erase_if (pending, [end = *songEnd] (const Pending& note) { return ! note.reached && note.start >= end - edgeMargin; });
-        // Su segundo ya no se compara con los trozos que vengan, que son de otra pasada.
-        for (auto& note : pending)
-            note.reached = true;
-    }
-    songEnd = to;
-
-    const auto first = std::lower_bound (byStart.begin(), byStart.end(), lower, [this] (int index, double value)
-    {
-        return notes[static_cast<std::size_t> (index)].start < value;
-    });
-    for (auto i = first; i != byStart.end() && notes[static_cast<std::size_t> (*i)].start < to; ++i)
-    {
-        const auto& note = notes[static_cast<std::size_t> (*i)];
+        const auto& note = notes[static_cast<std::size_t> (index)];
         if (! note.keys.empty())
-            pending.push_back ({ time + (note.start - from) / speed, note.start, *i });
+            pending.push_back ({ time + (note.start - from) / speed, note.start, index });
     }
 }
 

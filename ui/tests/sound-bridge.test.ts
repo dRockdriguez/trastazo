@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   createSoundBridge,
   type AudioClock,
+  type DrumHitReading,
   type NoteMarks,
   type NoticeCode,
   type SoundCommand,
@@ -21,6 +22,7 @@ const AUDIO_CLOCK = readExample('audio-clock.json') as AudioClock;
 const CHECKED_NOTES = readExample('checked-notes.json') as SoundCommand[];
 const NOTE_MARKS = readExample('note-marks.json') as NoteMarks;
 const TUNER_READING = readExample('tuner-reading.json') as TunerReading;
+const DRUM_HITS = readExample('drum-hit.json') as DrumHitReading[];
 
 /** Las órdenes de la canción, escritas con los tipos de la página para comprobar que son los del ejemplo. */
 const SONG_COMMANDS: SoundCommand[] = [
@@ -71,6 +73,22 @@ const SONG_COMMANDS: SoundCommand[] = [
   { type: 'setNoteSpacing', spacing: 180 },
   { type: 'setTunerOpen', open: true },
   { type: 'setTunerOpen', open: false },
+  { type: 'setDrums', id: 'TD-07' },
+  { type: 'setDrumsOn', on: true },
+  { type: 'learnDrumPad', pad: 'midTom' },
+  { type: 'learnDrumPad', pad: null },
+  { type: 'resetDrumPads' },
+  {
+    type: 'setCheckedDrums',
+    target: 4,
+    since: 2.5,
+    notes: [
+      [1, 'kick'],
+      [1, 'snare'],
+      [1.5, 'hiHat'],
+      [2, 'hiHatPedal'],
+    ],
+  },
 ];
 
 /** Una ventana nueva por test, para que no queden escuchas de uno en otro. */
@@ -167,7 +185,7 @@ describe('Puente de sonido con la app de escritorio', () => {
     expect(received).toEqual([{ seconds: 1234.5, lead: 0.046875, running: true }, withoutDevice]);
   });
 
-  it('las órdenes de la canción, el transporte, los volúmenes y la separación son las del ejemplo', () => {
+  it('las órdenes de la canción, el transporte, los volúmenes, la separación y la batería son las del ejemplo', () => {
     expect(COMMANDS.slice(-SONG_COMMANDS.length)).toEqual(SONG_COMMANDS);
   });
 
@@ -196,7 +214,20 @@ describe('Puente de sonido con la app de escritorio', () => {
 
     app.emit('noteMarks', NOTE_MARKS);
 
-    expect(received).toEqual([{ target: 3, marks: [[0, true], [1, false]] }]);
+    expect(received).toEqual([{ target: 3, marks: [[0, true], [1, false]], early: [2] }]);
+  });
+
+  it('Golpes de batería: recibe cada uno como en el ejemplo, también el de un pad sin pieza', () => {
+    const app = openAppWindow();
+    const received: DrumHitReading[] = [];
+    createSoundBridge(app.target)!.onDrumHit((hit) => received.push(hit));
+
+    for (const hit of DRUM_HITS) app.emit('drumHit', hit);
+
+    expect(received).toEqual([
+      { note: 38, pad: 'snare' },
+      { note: 25, pad: null },
+    ]);
   });
 
   it('Afinador: recibe cada medida como en el ejemplo, también sin ninguna nota', () => {

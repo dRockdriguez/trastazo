@@ -30,6 +30,8 @@ const symbol = (text: string, color = '#fff') =>
 const note = (text: string) =>
   `<rect x="9" y="4" width="30" height="20" fill="#122a4d" stroke="${NOTE_COLOR}" stroke-width="4"/>${symbol(text)}`;
 
+const trail = (path: string) => `<path d="${path}" fill="none" stroke="${NOTE_COLOR}" stroke-width="4"/>`;
+
 const DRUM_ENTRIES: Entry[] = [
   { drawing: `<rect x="1" y="11" width="46" height="6" fill="${KICK_COLOR}"/>`, text: 'Bombo' },
   { drawing: `<rect x="9" y="7" width="30" height="14" fill="${laneColor('snare')}"/>`, text: 'Caja y toms, cada uno de su color' },
@@ -72,18 +74,38 @@ const STRING_ENTRIES: Entry[] = [
     drawing: `<rect x="7" y="2" width="34" height="24" fill="#122a4d" stroke="#fff" stroke-width="3"/><rect x="10.5" y="5.5" width="27" height="17" fill="none" stroke="${NOTE_COLOR}" stroke-width="4"/>${symbol('5')}`,
     text: 'Borde blanco: lo siguiente que toca',
   },
+  {
+    drawing: `${trail('M4 24C16 24 14 9 26 9H46')}${symbol('1')}`,
+    text: 'Estela que sube: bending, con lo que se estira en tonos',
+  },
+  {
+    drawing: `<path d="M9 25V5M3 11 9 4l6 7" fill="none" stroke="#fff" stroke-width="3"/>${trail('M22 8H46')}`,
+    text: 'Flecha: bending previo, estira antes de picar',
+  },
+  { drawing: trail('M2 14q5.5-10 11 0t11 0 11 0 11 0'), text: 'Estela ondulada: vibrato' },
+  { drawing: trail('M4 23 44 5'), text: 'Estela a otro traste o trazo en diagonal: slide' },
+  {
+    drawing: `<rect x="14" y="9" width="20" height="15" fill="#122a4d" stroke="${NOTE_COLOR}" stroke-width="3"/>${symbol('H')}`,
+    text: 'Pequeña con H, P o T: hammer-on, pull-off o tapping, sin púa',
+  },
+  { drawing: symbol('PM'), text: 'PM: palm mute, apaga con la palma' },
+  {
+    drawing: `<path d="M5 14 24 2 43 14 24 26Z" fill="#122a4d" stroke="${NOTE_COLOR}" stroke-width="3"/>${symbol('12')}`,
+    text: 'Rombo: armónico',
+  },
   BAR_LINE,
 ];
 
-/** El destello de una nota acertada, que solo pone la app de escritorio. */
-const FLASH_ENTRY: Entry = {
-  drawing: `<ellipse cx="24" cy="14" rx="23" ry="14" fill="${NOTE_COLOR}" opacity="0.45"/><rect x="5" y="2" width="38" height="24" fill="none" stroke="${NOTE_COLOR}" stroke-width="2"/><rect x="12" y="7" width="24" height="14" fill="${NOTE_COLOR}"/>`,
-  text: 'Brillo: nota acertada',
-};
+/** El destello de algo acertado, que solo pone la app de escritorio. */
+const flashEntry = (color: string, text: string): Entry => ({
+  drawing: `<ellipse cx="24" cy="14" rx="23" ry="14" fill="${color}" opacity="0.45"/><rect x="5" y="2" width="38" height="24" fill="none" stroke="${color}" stroke-width="2"/><rect x="12" y="7" width="24" height="14" fill="${color}"/>`,
+  text,
+});
 
-/** Explica los símbolos de la autopista. Con `withFlash`, también el brillo de una nota acertada. */
+/** Explica los símbolos de la autopista. Con `withFlash`, también el brillo de una nota o un golpe acertado. */
 export function createLegend(withFlash: boolean): Legend {
-  const stringEntries = withFlash ? [...STRING_ENTRIES, FLASH_ENTRY] : STRING_ENTRIES;
+  const stringEntries = withFlash ? [...STRING_ENTRIES, flashEntry(NOTE_COLOR, 'Brillo: nota acertada')] : STRING_ENTRIES;
+  const drumEntries = withFlash ? [...DRUM_ENTRIES, flashEntry(laneColor('snare'), 'Brillo: golpe acertado')] : DRUM_ENTRIES;
   const list = document.createElement('ul');
   const element = document.createElement('details');
   element.className = 'legend';
@@ -92,7 +114,7 @@ export function createLegend(withFlash: boolean): Legend {
   return {
     element,
     show(kind) {
-      list.replaceChildren(...(kind === 'drums' ? DRUM_ENTRIES : stringEntries).map(createEntry));
+      list.replaceChildren(...(kind === 'drums' ? drumEntries : stringEntries).map(createEntry));
     },
   };
 }

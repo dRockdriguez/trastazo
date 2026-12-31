@@ -2,7 +2,7 @@
 
 - quintet.gpx y quintet-compressed.gpx: Guitar Pro 6 guarda un XML parecido (score.gpif) en un
   contenedor propio, BCFS, dividido en sectores de 4096 bytes, normalmente comprimido (BCFZ).
-- drum-kit.gpx: lo mismo con drum-kit.gp, sin comprimir.
+- drum-kit.gpx y articulations.gpx: lo mismo con drum-kit.gp y articulations.gp, sin comprimir.
 - congas.gp: similar-instruments.gp con el tipo de instrumento de las congas cambiado de batería a congas.
 - score.mxl: MusicXML comprimido. Es un ZIP como los .gp, pero no es de Guitar Pro.
 
@@ -69,6 +69,9 @@ bcfs = bcfs_container(gpif)
 
 drum_kit = zipfile.ZipFile(FOLDER / "drum-kit.gp").read("Content/score.gpif")
 (FOLDER / "drum-kit.gpx").write_bytes(bcfs_container(drum_kit))
+
+articulations = zipfile.ZipFile(FOLDER / "articulations.gp").read("Content/score.gpif")
+(FOLDER / "articulations.gpx").write_bytes(bcfs_container(articulations))
 
 with zipfile.ZipFile(FOLDER / "similar-instruments.gp") as original:
     entries = {name: original.read(name) for name in original.namelist()}

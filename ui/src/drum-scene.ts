@@ -37,6 +37,15 @@ export interface VisibleHit {
   next: boolean;
 }
 
+/** El destello de un golpe acertado, en su sitio de la línea. */
+export interface DrumFlash {
+  /** Índice en `LANES`, o null si es el bombo. */
+  lane: number | null;
+  color: string;
+  /** Segundos de la página que lleva a la vista. */
+  age: number;
+}
+
 export interface DrumScene {
   /** Golpes que llegan a la línea en los `visibleSeconds` siguientes a ese segundo de la canción. */
   at(seconds: number, visibleSeconds: number): VisibleHit[];
@@ -47,10 +56,12 @@ const ROUNDING_MARGIN = 1e-6;
 
 /** Los eventos van ordenados por su inicio. */
 export function createDrumScene(events: DrumEvent[]): DrumScene {
-  const hits = events.map(({ start, piece, hiHatStroke }) => {
-    const lane = piece === 'kick' ? null : LANES.findIndex((lane) => lane.piece === piece);
-    return { start, piece, lane, color: lane === null ? KICK_COLOR : LANES[lane]!.color, shape: hitShape(piece, hiHatStroke) };
-  });
+  const hits = events.map(({ start, piece, hiHatStroke }) => ({
+    start,
+    piece,
+    ...placeOf(piece),
+    shape: hitShape(piece, hiHatStroke),
+  }));
 
   return {
     at(seconds, visibleSeconds) {
@@ -65,6 +76,17 @@ export function createDrumScene(events: DrumEvent[]): DrumScene {
       return visibleHits;
     },
   };
+}
+
+/** El pisado cae en el carril del charles. */
+export function drumFlash(piece: DrumPiece | 'hiHatPedal', age: number): DrumFlash {
+  return { ...placeOf(piece === 'hiHatPedal' ? 'hiHat' : piece), age };
+}
+
+/** El carril y el color de una pieza. */
+function placeOf(piece: DrumPiece): { lane: number | null; color: string } {
+  const lane = piece === 'kick' ? null : LANES.findIndex((lane) => lane.piece === piece);
+  return { lane, color: lane === null ? KICK_COLOR : LANES[lane]!.color };
 }
 
 /** Los carriles que se tocan enseguida, por su índice en `LANES`. El bombo no enciende ninguno. */

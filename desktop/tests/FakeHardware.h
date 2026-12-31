@@ -116,6 +116,54 @@ private:
 };
 
 //==============================================================================
+class FakeMidi final : public MidiDevices
+{
+public:
+    std::vector<MidiDevice> devices() override { return connected; }
+
+    bool open (const juce::String& id, Receiver receiverToUse) override
+    {
+        close();
+        attempts.push_back (id);
+        const auto found = std::any_of (connected.begin(), connected.end(), [&] (const auto& device) { return device.id == id; });
+        if (! found || id == failing)
+            return false;
+
+        opened = id;
+        receiver = std::move (receiverToUse);
+        return true;
+    }
+
+    void close() override
+    {
+        opened.reset();
+        receiver = nullptr;
+    }
+
+    void changed() { if (onChange) onChange(); }
+    void plug (const MidiDevice& device)
+    {
+        connected.push_back (device);
+        changed();
+    }
+    void unplug (const juce::String& id)
+    {
+        std::erase_if (connected, [&] (const auto& device) { return device.id == id; });
+        changed();
+    }
+    /** Un golpe en el aparato abierto. */
+    void hit (int note, int velocity = 100) { if (receiver) receiver (note, velocity); }
+
+    std::vector<MidiDevice> connected;
+    juce::String failing;
+    std::optional<juce::String> opened;
+    std::vector<juce::String> attempts;
+
+private:
+    Receiver receiver;
+};
+
+//==============================================================================
 struct InstalledPlugin
 {
     juce::String id;
@@ -364,14 +412,16 @@ public:
         levels.clear();
         clocks.clear();
         marks.clear();
+        drumHits.clear();
         engine = std::make_unique<AudioEngine> ([this] { return audioClock += audioCost; }, synths.factory(), &notes);
         devices.engine = engine.get();
         controller = std::make_unique<SoundController> (SoundController::Dependencies {
-            devices, plugins, permission, store, *engine, notes, [this] { return now; } });
+            devices, midi, plugins, permission, store, *engine, notes, [this] { return now; } });
         controller->onState = [this] (const SoundState& state) { sent.push_back (state); };
         controller->onInputLevel = [this] (float peak) { levels.push_back (peak); };
         controller->onAudioClock = [this] (const AudioClockState& clock) { clocks.push_back (clock); };
         controller->onNoteMarks = [this] (const NoteMarks& found) { marks.push_back (found); };
+        controller->onDrumHit = [this] (const DrumHit& hit) { drumHits.push_back (hit); };
         controller->start();
         send (Ready {});
     }
@@ -530,6 +580,8 @@ public:
     const juce::File settingsFile = folder.getChildFile ("settings.json");
     SettingsStore store { settingsFile };
     FakeDevices devices;
+    FakeMidi midi;
+    std::vector<DrumHit> drumHits;
     FakePluginHost plugins { store };
     FakePermission permission;
     double now = 1000.0;

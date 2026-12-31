@@ -1,10 +1,10 @@
 #pragma once
 
 #include "NoteDetector.h"
+#include "SongPassage.h"
 
 #include <cstddef>
 #include <memory>
-#include <optional>
 #include <vector>
 
 namespace trastazo
@@ -64,10 +64,8 @@ private:
     double audioEnd() const; // en segundos desde que empezó el audio
 
     std::vector<ExpectedNote> notes;
-    std::vector<int> byStart; // índices de `notes`, por orden
+    SongPassage passage;
     std::vector<Pending> pending;
-    std::optional<double> songEnd; // hasta dónde llegó el último trozo
-    double songSince = 0.0;        // hora antes de la cual los trozos son de antes de empezar de cero
     std::vector<int> strings;
     DetectorSettings settings;
     NoteDetector detector;

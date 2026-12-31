@@ -224,6 +224,36 @@ export function createPlate(color: string): MeshBasicMaterial {
   return new MeshBasicMaterial({ map: createTexture(canvas) });
 }
 
+/** El frente de un armónico: el mismo dibujo que el de una nota, en rombo. */
+export function createDiamondPlate(color: string): MeshBasicMaterial {
+  const { canvas, brush } = createCanvas(192, 104);
+  const base = new Color(color);
+  const rhombus = (inset: number) => {
+    brush.beginPath();
+    brush.moveTo(inset * 1.85, 52);
+    brush.lineTo(96, inset);
+    brush.lineTo(192 - inset * 1.85, 52);
+    brush.lineTo(96, 104 - inset);
+    brush.closePath();
+  };
+  rhombus(0);
+  brush.fillStyle = `#${base.clone().multiplyScalar(0.3).getHexString()}`;
+  brush.fill();
+  // Recortado a la forma, el trazo grueso solo queda por dentro.
+  brush.clip();
+  brush.strokeStyle = color;
+  brush.lineWidth = 24;
+  brush.stroke();
+  brush.strokeStyle = `#${base.clone().lerp(new Color(0xffffff), 0.65).getHexString()}`;
+  brush.lineWidth = 5;
+  rhombus(9);
+  brush.stroke();
+  const material = new MeshBasicMaterial({ map: createTexture(canvas) });
+  material.transparent = true;
+  material.depthWrite = false;
+  return material;
+}
+
 /** El hueco de la cuerda en el que va a caer una nota. */
 export function drawSlot(): CanvasTexture {
   const { canvas, brush } = createCanvas(192, 104);

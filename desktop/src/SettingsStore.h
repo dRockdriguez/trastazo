@@ -1,7 +1,10 @@
 #pragma once
 
+#include "DrumPieces.h"
+
 #include <juce_core/juce_core.h>
 
+#include <map>
 #include <optional>
 
 namespace trastazo
@@ -19,6 +22,12 @@ struct SavedPlugin
     juce::MemoryBlock state;
 };
 
+struct SavedDrums
+{
+    juce::String id;
+    juce::String name;
+};
+
 struct PendingPlugin
 {
     juce::String id;
@@ -32,6 +41,8 @@ struct Settings
     std::optional<juce::String> output;
     std::optional<SavedPlugin> plugin;
     std::optional<PendingPlugin> pendingPlugin; // el que se estaba cargando
+    std::optional<SavedDrums> drums;            // la batería MIDI elegida
+    std::map<int, Pad> drumPads;                // solo los pads cambiados, por su número MIDI
     bool pluginBlocked = false;                 // el guardado cerró la app: no se carga solo
     int volume = 50; // el del instrumento
     int masterVolume = 100;

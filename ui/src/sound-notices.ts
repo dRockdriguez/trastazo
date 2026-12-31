@@ -26,6 +26,9 @@ const TEXTS: Record<NoticeCode, (name: string, system: System) => string> = {
   pluginCrashed: (name) =>
     `La app se cerró mientras cargaba el plugin "${name}", y esta vez no lo ha cargado. Puedes volver a elegirlo o elegir otro.`,
   pluginNotEffect: (name) => `El plugin "${name}" no sirve para la guitarra, porque no es un efecto.`,
+  drumsMissing: (name) => `La batería "${name}" se ha desconectado. Vuelve a conectarla o elige otra en Sonido.`,
+  drumsFailed: (name) =>
+    `No se ha podido abrir la batería "${name}". Comprueba que no la usa otro programa y vuelve a conectarla, o elige otra en Sonido.`,
 };
 
 export interface SoundNotices {

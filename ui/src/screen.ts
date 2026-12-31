@@ -3,7 +3,7 @@ import { createFrameReport } from './frame-report';
 import { createHighway } from './highway';
 import { createLibrary } from './library';
 import { createLibraryBridge } from './library-bridge';
-import { createMarks } from './marks';
+import { createMarks, type CheckedHit } from './marks';
 import { createPlaybackPanel, type Environment } from './playback-panel';
 import { createPracticeReport } from './practice-report';
 import { createPreparation } from './preparation';
@@ -77,15 +77,22 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     (spacing) => bridge?.send({ type: 'setNoteSpacing', spacing }),
   );
   const marks = createMarks();
-  bridge?.onNoteMarks(marks.receive);
-  const sound = bridge && createSound(bridge, tracksPanel, noteSpacing, marks.setListening);
+  const drumMarks = createMarks<CheckedHit>();
+  bridge?.onNoteMarks((results) => {
+    // Cada una se queda con los suyos, por su `target`.
+    marks.receive(results);
+    drumMarks.receive(results);
+  });
+  const sound = bridge && createSound(bridge, tracksPanel, noteSpacing, marks.setListening, drumMarks.setListening);
   const recording = sound && video && createRecording({ ...environment, video }, sound.system, () => sound.tuner.element.open);
   const playback = createPlaybackPanel(
     environment,
     tracksPanel.element,
     noteSpacing,
     sound?.metronome ?? null,
+    sound?.drumsButton ?? null,
     marks,
+    drumMarks,
     recording,
   );
   if (bridge) {
