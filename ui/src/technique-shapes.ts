@@ -85,7 +85,7 @@ function instants(bend: Bend, vibrato: Vibrato, from: number, to: number, others
   for (const curve of curves) {
     const end = Math.min(curve.to, to);
     // Los pasos se cuentan desde el inicio de la nota para que la onda no resbale.
-    for (let step = Math.ceil(Math.max(curve.from, from) / STEP); step * STEP < end; step++) found.push(step * STEP);
+    for (let step = Math.ceil(Math.max(curve.from, from) / STEP); step * STEP < end - TIME_MARGIN; step++) found.push(step * STEP);
   }
   return found
     .filter((instant) => instant >= from && instant <= to)

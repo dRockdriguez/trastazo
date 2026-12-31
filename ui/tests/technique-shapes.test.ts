@@ -387,3 +387,26 @@ describe('La cifra del bending se lee de lejos', () => {
     expect(sizes[4]).toBeCloseTo(1.8, 6);
   });
 });
+
+describe('Un salto de altura tras una curva', () => {
+  // Al pasar las negras a segundos, el instante del salto puede quedar una fracción por encima de un paso de la curva.
+  const jump = 0.1 + 0.2;
+  const event = note(
+    {
+      bend: [
+        { at: 0, value: 0 },
+        { at: jump, value: 4 },
+        { at: jump, value: 0 },
+      ],
+    },
+    { duration: 1.5 },
+  );
+
+  it('no se convierte en una rampa por el redondeo', () => {
+    const after = tailPoints(shown(event), CENTER).filter(({ time }) => time > 1 + jump + 0.001);
+    const atJump = tailPoints(shown(event), CENTER).filter(({ time }) => Math.abs(time - 1 - jump) <= 0.001);
+
+    expect(atJump.map(({ rise }) => rise)).toEqual([expect.closeTo(0.8, 6), 0]);
+    expect(after.map(({ rise }) => rise)).toEqual(after.map(() => 0));
+  });
+});
