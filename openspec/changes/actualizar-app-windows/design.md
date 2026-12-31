@@ -71,7 +71,7 @@ En la misma versión fija `appcast` hay un archivo por sistema: `appcast.xml` (M
 ### Probar sin publicar
 
 - **En el Mac:** lectura del anuncio, fuente, publicación con un `gh` falso.
-- **En GitHub:** `scripts/test-windows-update.mjs` genera una clave desechable, compila dos versiones con anuncio en `127.0.0.1` (la actual y la 9.9.9), instala la vieja, comprueba el aviso, pulsa «Actualizar» y los botones de WinSparkle con UI Automation y comprueba que se abre la nueva con los volúmenes y la biblioteca. Se ejecuta a mano y al fusionar, nunca en etiquetas, para que no pueda bloquear una publicación, y después de guardar el instalador bueno.
+- **En GitHub:** `scripts/test-windows-update.mjs` genera con Node una clave desechable, cuya parte privada no sale de la memoria, compila dos versiones con anuncio en `127.0.0.1` (la actual y la 9.9.9), instala la vieja, comprueba el aviso, pulsa «Actualizar» y los botones de WinSparkle con UI Automation y comprueba que se abre la nueva con los volúmenes y la biblioteca. Se ejecuta a mano y al fusionar, nunca en etiquetas, para que no pueda bloquear una publicación, y después de guardar el instalador bueno. El servidor local va en un hilo aparte y el anuncio sale de `desktop/protocol/appcast-windows.xml`. Lo que comparte con la prueba del instalador está en `scripts/windows-app.mjs`.
 
 ### Dudas menores resueltas
 

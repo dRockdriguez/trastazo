@@ -9,6 +9,8 @@ on:
       - desktop/**
       - ui/**
       - scripts/test-windows-installer.mjs
+      - scripts/test-windows-update.mjs
+      - scripts/windows-app.mjs
       - scripts/publish-appcast.mjs
       - .github/workflows/app-windows.yml
   workflow_dispatch:
@@ -30,7 +32,7 @@ jobs:
   app-windows:
     name: App para Windows
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -77,13 +79,6 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/captures"
           node scripts/test-windows-installer.mjs "$RUNNER_TEMP/Trastazo-Setup.exe" "$VERSION" "$RUNNER_TEMP/captures"
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: Capturas-windows
-          path: ${{ runner.temp }}/captures
-          if-no-files-found: ignore
-          retention-days: 7
       # La app solo instala lo firmado con esta clave. No la ve ningún otro paso.
       - name: Firmar el instalador
         if: github.ref_type == 'tag' && env.ASIO == 'OFF'
@@ -106,6 +101,19 @@ jobs:
           path: |
             ${{ runner.temp }}/Trastazo-Setup.exe
             ${{ runner.temp }}/Trastazo-Setup.exe.sig
+      # Con el instalador bueno ya subido: recompila la app con un anuncio local y una clave de usar y tirar.
+      # Nunca en una etiqueta, para no bloquear una publicación.
+      - name: Actualizarla desde la propia app
+        if: github.ref_type != 'tag' && env.ASIO == 'OFF'
+        timeout-minutes: 40
+        run: node scripts/test-windows-update.mjs "$VERSION" "$RUNNER_TEMP/captures"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: Capturas-windows
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: ignore
+          retention-days: 7
       # El repositorio es público y lo compilado con ASIO no se puede repartir: solo lo abre quien tiene la clave.
       - name: Cifrar la versión con ASIO
         if: env.ASIO == 'ON'
