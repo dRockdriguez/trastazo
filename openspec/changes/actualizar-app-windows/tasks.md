@@ -4,7 +4,7 @@ Ninguna tarea pide tocar el instrumento; la 5.1 y la 5.3 las hace David. Los nú
 
 ## 1. Comprobar la firma
 
-- [ ] 1.1 **Lo primero, antes de cualquier otra.** Trabajo temporal en `app-windows.yml` de la rama, como describe `design.md`: la clave pública que sale del secreto es la de `desktop/sparkle-public-key.txt`; un archivo firmado con `winsparkle-tool` se verifica y uno cambiado en un byte no; la DLL acepta el primero y rechaza el segundo desde un anuncio local. Sin etiquetas, versiones ni artefactos. Se anota el resultado en `design.md` y se quita el trabajo. Si no funciona, se para y se pregunta a David. (5)
+- [x] 1.1 **Lo primero, antes de cualquier otra.** Trabajo temporal en `app-windows.yml` de la rama, como describe `design.md`: la clave pública que sale del secreto es la de `desktop/sparkle-public-key.txt`; un archivo firmado con `winsparkle-tool` se verifica y uno cambiado en un byte no; la DLL acepta el primero y rechaza el segundo desde un anuncio local. Sin etiquetas, versiones ni artefactos. Se anota el resultado en `design.md` y se quita el trabajo. Si no funciona, se para y se pregunta a David. (5)
 
 ## 2. App
 

@@ -35,6 +35,8 @@ La tarea 1.1 se hace antes que nada, en un Windows de GitHub, con la clave real 
 
 La clave privada va a un archivo de `RUNNER_TEMP` que se borra en el mismo paso, y no se sube ni se escribe en el registro. Si algo falla, se para y se pregunta a David.
 
+**Resultado (31 de diciembre de 2026, [ejecución 52987043398](https://github.com/dRockdriguez/trastazo/actions/runs/52987043398)): las tres comprobaciones pasan.** La clave pública es la misma, `winsparkle-tool` verifica el archivo firmado y rechaza el cambiado, y la DLL entrega el primero a `user_run_installer_callback` y con el segundo llama a `error_callback`.
+
 ### Quién hace qué
 
 WinSparkle no puede mirar sin abrir su ventana, así que:
