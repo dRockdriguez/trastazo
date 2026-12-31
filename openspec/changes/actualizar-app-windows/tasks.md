@@ -22,8 +22,8 @@ Ninguna tarea pide tocar el instrumento; la 5.1 y la 5.3 las hace David. Los nú
 
 ## 4. Prueba de actualización en Windows
 
-- [ ] 4.1 `scripts/test-windows-update.mjs` y su paso en `app-windows.yml` (nunca en etiquetas ni con ASIO, con el instalador bueno ya guardado y el tiempo máximo ampliado si hace falta): aviso con la 9.9.9 anunciada y ninguno con la misma versión; sin servidor, abre sin errores y el menú dice que no ha podido comprobarlo; cerrar la ventana de novedades no descarga nada y al volver a abrir avisa; una descarga cortada y un instalador cambiado en un byte no se instalan; al confirmar se abre la 9.9.9 sin pantallas del instalador, con los volúmenes y la biblioteca. Las capturas quedan en el artefacto de capturas. (1, 3, 4, 5, 9)
-- [ ] 4.2 Comprobar en el código y en las capturas de la 4.1 lo que el script no afirma: en el juego no aparece nada (2, lo cubre `ui/` con `npm test`), la ventana sale en español, sin casilla automática, y con un vídeo sin guardar la app pregunta antes de instalar. Lo que no se pueda automatizar se dice en el pull request.
+- [x] 4.1 `scripts/test-windows-update.mjs` y su paso en `app-windows.yml` (nunca en etiquetas ni con ASIO, con el instalador bueno ya guardado y el tiempo máximo ampliado si hace falta): aviso con la 9.9.9 anunciada y ninguno con la misma versión; sin servidor, abre sin errores y el menú dice que no ha podido comprobarlo; cerrar la ventana de novedades no descarga nada y al volver a abrir avisa; una descarga cortada y un instalador cambiado en un byte no se instalan; al confirmar se abre la 9.9.9 sin pantallas del instalador, con los volúmenes y la biblioteca. Las capturas quedan en el artefacto de capturas. (1, 3, 4, 5, 9)
+- [x] 4.2 Comprobar en el código y en las capturas de la 4.1 lo que el script no afirma: en el juego no aparece nada (2, lo cubre `ui/` con `npm test`), la ventana sale en español, sin casilla automática, y con un vídeo sin guardar la app pregunta antes de instalar. Lo que no se pueda automatizar se dice en el pull request.
 
 ## 5. Comprobación de David
 
