@@ -19,7 +19,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { createBorderMaterial, createDiamondBody, createDiamondBorder, createNoteBorder } from './border';
-import type { VisibleHit } from './drum-scene';
+import type { DrumFlash, VisibleHit } from './drum-scene';
 import { createDrumStage } from './drum-stage';
 import { FLASH_SECONDS } from './marks';
 import { createPool } from './pool';
@@ -70,6 +70,8 @@ export interface StringsView {
 export interface DrumsView {
   kind: 'drums';
   hits: VisibleHit[];
+  /** Los destellos de los golpes acertados, sobre la línea. */
+  flashes: DrumFlash[];
   /** Segundos que faltan para cada inicio o final de compás a la vista. */
   barBoundaries: number[];
   /** Cuánto se separan las notas: 1 es el 100 %. */

@@ -29,6 +29,8 @@ struct RecordingFeed final : NoteFeed
         samples.reserve (1 << 16);
         times.reserve (1 << 10);
         chunks.reserve (1 << 10);
+        coming.reserve (1 << 10);
+        heard.reserve (1 << 10);
     }
 
     void input (double time, double sampleRate, const float* data, int count) override
@@ -40,6 +42,14 @@ struct RecordingFeed final : NoteFeed
 
     void song (double time, double from, double to, double speed) override { chunks.push_back ({ time, from, to, speed }); }
 
+    void ahead (double time, double from, double to, double speed) override { coming.push_back ({ time, from, to, speed }); }
+
+    bool wantsSong() const override { return wants; }
+    void now (double time) override { heard.push_back (time); }
+
+    bool wants = false;
+    std::vector<double> heard;
+    std::vector<Chunk> coming;
     std::vector<float> samples;
     std::vector<double> times;
     std::vector<Chunk> chunks;
@@ -172,6 +182,50 @@ public:
             rig.engine.song().send ({ 1000.01, true, 0.0, {}, std::nullopt, 1.0 });
             rig.run (10);
             expect (rig.feed.samples.empty() && rig.feed.chunks.empty());
+        }
+
+        beginTest (utf8 ("Con cada trozo anuncia los 150 ms que vienen detrás, sin cambiar los trozos"));
+        {
+            Rig rig;
+            rig.engine.setListening (true);
+            rig.engine.song().load ({ 4.0, {}, {} });
+            rig.engine.song().send ({ 1000.01, true, 1.0, {}, std::nullopt, 1.0 });
+            rig.run (10);
+            expectEquals (static_cast<int> (rig.feed.chunks.size()), 10);
+            expectEquals (static_cast<int> (rig.feed.coming.size()), 10);
+            if (rig.feed.chunks.size() == 10 && rig.feed.coming.size() == 10)
+            {
+                const auto& chunk = rig.feed.chunks.back();
+                const auto& next = rig.feed.coming.back();
+                expectWithinAbsoluteError (next.from, chunk.to, 1.0e-6);
+                expectWithinAbsoluteError (next.to, chunk.to + 0.15, 1.0e-6);
+                expectWithinAbsoluteError (next.time, chunk.time + (chunk.to - chunk.from), 1.0e-6);
+            }
+            expectEquals (rig.operations, 0);
+        }
+
+        beginTest (utf8 ("Batería: con la guitarra apagada, quien pide la canción la recibe con sus adelantos, y no la entrada"));
+        {
+            Rig rig;
+            rig.feed.wants = true;
+            rig.engine.song().load ({ 4.0, {}, {} });
+            rig.engine.song().send ({ 1000.01, true, 0.0, {}, std::nullopt, 1.0 });
+            rig.run (10);
+            expectEquals (static_cast<int> (rig.feed.chunks.size()), 10);
+            expectEquals (static_cast<int> (rig.feed.coming.size()), 10);
+            expect (rig.feed.samples.empty());
+            expectEquals (rig.operations, 0);
+        }
+
+        beginTest (utf8 ("Batería: cada bloque dice la hora de lo que se oye, también con la canción parada"));
+        {
+            Rig rig;
+            rig.feed.wants = true;
+            rig.run (3);
+            expectEquals (static_cast<int> (rig.feed.heard.size()), 3);
+            if (rig.feed.heard.size() == 3)
+                // El primer bloque se oye 480 muestras después de pedirlo, y el reloj del test no avanza.
+                expectWithinAbsoluteError (rig.feed.heard[0], 1000.0, 1.0e-9);
         }
 
         beginTest (utf8 ("El callback no pide ni libera memoria al entregar"));

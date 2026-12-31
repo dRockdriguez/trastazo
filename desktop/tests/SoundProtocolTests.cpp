@@ -128,6 +128,11 @@ SoundState exampleState()
     state.plugin.status = PluginStatus::ready;
     state.canListen = false;
     state.guitarOn = false;
+    state.drums.selected = option ("TD-07", "TD-07");
+    state.drums.connected = true;
+    state.drums.options = { option ("TD-07", "TD-07") };
+    state.drumsOn = false;
+    state.drumLearning = Pad::midTom;
     state.volume = 50;
     state.masterVolume = 70;
     state.metronomeVolume = 20;
@@ -144,7 +149,9 @@ SoundState exampleState()
                       notice (NoticeCode::pluginMissing, utf8 ("ToneGrid")),
                       notice (NoticeCode::pluginFailed, utf8 ("Neurontube")),
                       notice (NoticeCode::pluginCrashed, utf8 ("ToneGrid")),
-                      notice (NoticeCode::pluginNotEffect, utf8 ("Sintetizador")) };
+                      notice (NoticeCode::pluginNotEffect, utf8 ("Sintetizador")),
+                      notice (NoticeCode::drumsMissing, utf8 ("TD-07")),
+                      notice (NoticeCode::drumsFailed, utf8 ("TD-07")) };
     return state;
 }
 
@@ -267,7 +274,46 @@ public:
         {
             const auto expected = readExample ("note-marks.json");
             expect (expected.isObject(), "No se ha podido leer note-marks.json");
-            expect (sameJson (toVar (NoteMarks { 3, { { 0, true }, { 1, false } } }), expected));
+            expectSameJson (toVar (NoteMarks { 3, { { 0, true }, { 1, false } }, { 2 } }), expected);
+            expectSameJson (toVar (NoteMarks { 3, {}, {} }), juce::JSON::parse (R"({"target":3,"marks":[]})"));
+        }
+
+        beginTest (utf8 ("drumHit sale como en drum-hit.json, con la pieza del pad o ninguna"));
+        {
+            const auto expected = readExample ("drum-hit.json");
+            expect (expected.size() == 2, "No se ha podido leer drum-hit.json");
+            expectSameJson (toVar (DrumHit { 38, Pad::snare }), expected[0]);
+            expectSameJson (toVar (DrumHit { 25, std::nullopt }), expected[1]);
+        }
+
+        beginTest (utf8 ("Sin batería elegida ni pieza por asignar salen como null"));
+        {
+            auto state = exampleState();
+            state.drums.selected = std::nullopt;
+            state.drumLearning = std::nullopt;
+
+            auto expected = readExample ("sound-state.json");
+            expected["drums"].getDynamicObject()->setProperty ("selected", juce::var());
+            expected.getDynamicObject()->setProperty ("drumLearning", juce::var());
+            expectSameJson (toVar (state), expected);
+        }
+
+        beginTest (utf8 ("Una orden de batería mal formada se ignora"));
+        {
+            for (const auto* type : { "setDrums", "setDrumsOn", "learnDrumPad", "setCheckedDrums" })
+                expectIgnored (juce::String (R"({"type":")") + type + R"("})");
+
+            expectIgnored (R"({"type":"setDrums","id":3})");
+            expectIgnored (R"({"type":"setDrumsOn","on":"true"})");
+            expectIgnored (R"({"type":"learnDrumPad","pad":"hiHat"})");
+            expectIgnored (R"({"type":"learnDrumPad","pad":3})");
+
+            const juce::String valid = R"({"type":"setCheckedDrums","target":4,"since":2.5,"notes":[[1,"kick"]]})";
+            expectEveryFieldNeeded (valid, {});
+            expectIgnoredWith (valid, { "notes", 0, 1 }, "hiHatOpen");
+            expectIgnoredWith (valid, { "notes", 0, 1 }, 36);
+            expectIgnoredWith (valid, { "notes", 0, 0 }, -1);
+            expectIgnoredWith (valid, { "notes", 0 }, juce::Array<juce::var> { 1 });
         }
 
         beginTest (utf8 ("tunerReading sale como en tuner-reading.json, y sin nota, con hz null"));
@@ -288,9 +334,9 @@ public:
         beginTest (utf8 ("Se leen todas las órdenes de sound-commands.json"));
         {
             const auto commands = readExample ("sound-commands.json");
-            expectEquals (commands.size(), 22);
+            expectEquals (commands.size(), 28);
 
-            if (commands.size() == 22)
+            if (commands.size() == 28)
             {
                 expectCommand<Ready> (commands[0], [] (const auto&) { return true; });
                 expectCommand<SetInput> (commands[1], [] (const auto& c) { return c.id == "USB AUDIO  CODEC#1"; });
@@ -343,6 +389,21 @@ public:
                 expectCommand<SetNoteSpacing> (commands[19], [] (const auto& c) { return c.spacing == 180; });
                 expectCommand<SetTunerOpen> (commands[20], [] (const auto& c) { return c.open; });
                 expectCommand<SetTunerOpen> (commands[21], [] (const auto& c) { return ! c.open; });
+                expectCommand<SetDrums> (commands[22], [] (const auto& c) { return c.id == "TD-07"; });
+                expectCommand<SetDrumsOn> (commands[23], [] (const auto& c) { return c.on; });
+                expectCommand<LearnDrumPad> (commands[24], [] (const auto& c) { return c.pad == Pad::midTom; });
+                expectCommand<LearnDrumPad> (commands[25], [] (const auto& c) { return ! c.pad.has_value(); });
+                expectCommand<ResetDrumPads> (commands[26], [] (const auto&) { return true; });
+                expectCommand<SetCheckedDrums> (commands[27], [] (const auto& c)
+                                                {
+                                                    const auto is = [&] (std::size_t i, double start, Piece piece)
+                                                    {
+                                                        return same (c.notes[i].start, start) && c.notes[i].piece == piece;
+                                                    };
+                                                    return c.target == 4 && same (c.since, 2.5) && c.notes.size() == 4
+                                                        && is (0, 1.0, Piece::kick) && is (1, 1.0, Piece::snare)
+                                                        && is (2, 1.5, Piece::hiHat) && is (3, 2.0, Piece::hiHatPedal);
+                                                });
             }
         }
 

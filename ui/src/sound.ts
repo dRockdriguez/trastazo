@@ -1,4 +1,5 @@
 import { createButton, createToggle, type PercentageSlider } from './elements';
+import { createDrumControls } from './drum-controls';
 import { createGuitarControls } from './guitar-controls';
 import type { SoundBridge, SoundState } from './sound-bridge';
 import { createSoundNotices } from './sound-notices';
@@ -13,6 +14,8 @@ export interface Sound {
   gameControls: HTMLElement;
   /** El botón y el volumen, para los controles del juego. */
   metronome: HTMLElement;
+  /** «Escuchar mi batería», para los controles del juego: en la cabecera no cabe. */
+  drumsButton: HTMLElement;
   gameNotices: HTMLElement;
   tuner: Tuner;
   /** «Afinar» en la preparación y en el juego. */
@@ -28,8 +31,11 @@ export function createSound(
   noteSpacing: PercentageSlider,
   /** Con cada estado, dice si la guitarra está encendida. */
   onGuitar: (on: boolean) => void,
+  /** Con cada estado, dice si la batería está conectada. */
+  onDrums: (connected: boolean) => void,
 ): Sound {
   const guitar = createGuitarControls(bridge.send);
+  const drums = createDrumControls(bridge.send);
   const masterVolume = createVolume(
     { text: 'Principal', accessibleName: 'Volumen principal', value: 100, places: 2 },
     (volume) => bridge.send({ type: 'setMasterVolume', volume }),
@@ -46,7 +52,7 @@ export function createSound(
     createGroup('sound-controls', masterVolume.elements[place]!, element),
   ) as [HTMLElement, HTMLElement];
   const [preparationNotices, gameNotices] = notices.elements;
-  const panel = createSoundPanel(bridge.send, preparationNotices, preparationControls);
+  const panel = createSoundPanel(bridge.send, preparationNotices, preparationControls, drums);
   const tuner = createTuner(bridge.send);
   const tuneButtons = { preparation: createButton('Afinar'), game: createButton('Afinar') };
   panel.addToBar(tuneButtons.preparation);
@@ -60,12 +66,15 @@ export function createSound(
     panel.showLevel(peak);
   });
   bridge.onTunerReading(tuner.receive);
+  bridge.onDrumHit(drums.showHit);
   bridge.onState((state) => {
     system = state.system;
     panel.show(state);
     guitar.show(state);
+    drums.show(state);
     tuner.show(state);
     onGuitar(state.guitarOn);
+    onDrums(state.drums.connected);
     masterVolume.show(state.masterVolume);
     metronomeVolume.show(state.metronomeVolume);
     notices.show(state.notices, state.system);
@@ -76,7 +85,7 @@ export function createSound(
     isFirstState = false;
   });
 
-  return { panel, gameControls, gameNotices, metronome, tuner, tuneButtons, system: () => system };
+  return { panel, gameControls, gameNotices, metronome, drumsButton: drums.buttons[1], tuner, tuneButtons, system: () => system };
 }
 
 function createGroup(className: string, ...children: HTMLElement[]): HTMLElement {

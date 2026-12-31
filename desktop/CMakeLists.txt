@@ -40,10 +40,14 @@ set(core_sources
     src/BankSynth.cpp
     src/BankVoice.cpp
     src/DeviceSession.cpp
+    src/DrumInput.cpp
+    src/DrumJudge.cpp
+    src/DrumSession.cpp
     src/FolderScan.cpp
     src/Hardware.cpp
     src/JsonValues.cpp
     src/JuceAudioDevices.cpp
+    src/JuceMidiDevices.cpp
     src/JucePluginHost.cpp
     src/LibraryController.cpp
     src/LibraryProtocol.cpp
@@ -56,6 +60,7 @@ set(core_sources
     src/PageServer.cpp
     src/PluginSession.cpp
     src/SettingsStore.cpp
+    src/SongPassage.cpp
     src/SongPlayer.cpp
     src/SoundBank.cpp
     src/SoundController.cpp
@@ -265,7 +270,7 @@ target_link_libraries(TrastazoTests PRIVATE
 
 juce_add_console_app(TrastazoEvaluate PRODUCT_NAME "TrastazoEvaluate")
 set_target_properties(TrastazoEvaluate PROPERTIES EXCLUDE_FROM_ALL TRUE)
-target_sources(TrastazoEvaluate PRIVATE ${evaluation_sources} evaluation/Main.cpp src/NoteDetector.cpp src/NoteJudge.cpp)
+target_sources(TrastazoEvaluate PRIVATE ${evaluation_sources} evaluation/Main.cpp src/NoteDetector.cpp src/NoteJudge.cpp src/SongPassage.cpp)
 target_include_directories(TrastazoEvaluate PRIVATE src evaluation)
 target_compile_definitions(TrastazoEvaluate PRIVATE
     JUCE_WEB_BROWSER=0

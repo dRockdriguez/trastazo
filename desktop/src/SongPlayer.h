@@ -22,6 +22,9 @@ class SongPlayer final : private Transport::Sink
 public:
     using SynthFactory = std::function<std::unique_ptr<SongSynth>()>;
 
+    /** Lo que se baja la mezcla de las pistas. Se ajusta de oído. */
+    static constexpr float trackMargin = 0.75f;
+
     explicit SongPlayer (SynthFactory factoryToUse);
     ~SongPlayer() override;
 

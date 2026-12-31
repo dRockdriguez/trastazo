@@ -2,6 +2,8 @@
 
 #include "AudioEngine.h"
 #include "DeviceSession.h"
+#include "DrumInput.h"
+#include "DrumSession.h"
 #include "Hardware.h"
 #include "Measurements.h"
 #include "NoteChecker.h"
@@ -18,6 +20,7 @@ public:
     struct Dependencies
     {
         AudioDevices& devices;
+        MidiDevices& midi;
         PluginHost& plugins;
         MicrophonePermission& permission;
         SettingsStore& settings;
@@ -37,13 +40,15 @@ public:
     std::function<void (float peak)> onInputLevel;
     std::function<void (const AudioClockState&)> onAudioClock;
     std::function<void (const NoteMarks&)> onNoteMarks;
+    /** Cada golpe en la batería, en el siguiente `tick`. */
+    std::function<void (const DrumHit&)> onDrumHit;
     /** Solo con el afinador abierto, en cada `tick`. */
     std::function<void (const TunerReading&)> onTunerReading;
 
     /** Abre lo que se guardó la última vez. */
     void start();
     void handle (const SoundCommand&);
-    /** Se llama cada 60 ms: manda el reloj, el nivel y la medida del afinador, y hace los guardados que estaban en espera. */
+    /** Se llama cada 60 ms: manda el reloj, el nivel, la medida del afinador y los golpes de la batería, y hace los guardados que estaban en espera. */
     void tick();
 
     SoundState state() const;
@@ -72,10 +77,19 @@ private:
     bool apply (const SetNoteSpacing&);
     bool apply (const SetCheckedNotes&);
     bool apply (const SetTunerOpen&);
+    bool apply (const SetDrums&);
+    bool apply (const SetDrumsOn&);
+    bool apply (const LearnDrumPad&);
+    bool apply (const ResetDrumPads&);
+    bool apply (const SetCheckedDrums&);
 
     void useChosenDevices();
     void setGuitarOn (bool);
     void forgetCheckedNotes();
+    /** Entrega los golpes que hayan llegado y, si se esperaba uno, le asigna la pieza. */
+    void takeDrumHits();
+    void assignPad (int note, Pad pad);
+    void savePads();
     /** `setting` es uno de los volúmenes de los ajustes, de 0 a 100. */
     void changeVolume (int& setting, int newVolume);
     void applyVolumes();
@@ -91,6 +105,9 @@ private:
     Measurements measurements;
     DeviceSession devices;
     PluginSession plugins;
+    DrumInput drumInput; // antes que la sesión, que le da los golpes desde el hilo de MIDI
+    DrumSession drums;
+    std::optional<Pad> drumLearning;
 
     /** Último cambio de un volumen o de la separación. Sin valor si ya están guardados. */
     std::optional<double> sliderChangedAt;

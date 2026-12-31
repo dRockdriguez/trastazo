@@ -62,6 +62,32 @@ public:
     std::function<void()> onChange;
 };
 
+struct MidiDevice
+{
+    juce::String id;
+    juce::String name;
+};
+
+/** Los aparatos MIDI de entrada. */
+class MidiDevices
+{
+public:
+    /** Un golpe: el número MIDI y su fuerza, mayor que 0. Se llama desde un hilo del sistema. */
+    using Receiver = std::function<void (int note, int velocity)>;
+
+    virtual ~MidiDevices() = default;
+
+    /** Solo lo que está conectado. */
+    virtual std::vector<MidiDevice> devices() = 0;
+    /** Abre ese en lugar del que hubiera. Si falla, no queda ninguno abierto. */
+    virtual bool open (const juce::String& id, Receiver receiver) = 0;
+    /** Al volver, el receptor ya no se llama. */
+    virtual void close() = 0;
+
+    /** Avisa cuando se conecta o se desconecta un aparato. */
+    std::function<void()> onChange;
+};
+
 /** Para usar bloques de 64 muestras o, si no se puede, del tamaño admitido siguiente. Sin ninguno mayor, el más grande. */
 int chooseBlockSize (const std::vector<int>& supported);
 

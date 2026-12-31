@@ -91,7 +91,8 @@ public:
             const auto json = juce::JSON::parse (temporary.settingsFile());
 
             expectKeys (json, { "version", "input", "output", "plugin", "pendingPlugin", "pluginBlocked", "volume",
-                                "masterVolume", "metronomeVolume", "noteSpacing", "tracksPanelOpen" });
+                                "masterVolume", "metronomeVolume", "noteSpacing", "tracksPanelOpen",
+                                "drums", "drumPads" });
             expectKeys (json["input"], { "device", "channel" });
             expectKeys (json["output"], { "device" });
             expectKeys (json["plugin"], { "id", "name", "state" });
@@ -225,6 +226,27 @@ public:
             expectSame (store.load(), fullSettings());
         }
 
+        beginTest (utf8 ("Batería: guarda y lee la elegida y los pads cambiados"));
+        {
+            const TemporaryFolder temporary;
+            Settings settings;
+            settings.drums = SavedDrums { "-123456", utf8 ("TD-07  Íñigo") };
+            settings.drumPads = { { 38, Pad::crash }, { 25, Pad::hiHatOpen } };
+            expect (SettingsStore (temporary.settingsFile()).save (settings));
+            expectSame (SettingsStore (temporary.settingsFile()).load(), settings);
+        }
+
+        beginTest (utf8 ("Batería: lo que falta o no se entiende toma el valor de la primera vez"));
+        {
+            expectSame (loadText (R"({"version":1})"), {});
+            for (const auto* drums : { "null", "[]", R"("TD-07")", R"({"id":"TD-07"})", R"({"id":1,"name":"TD-07"})" })
+                expect (! loadText (juce::String (R"({"drums":)") + drums + "}").drums.has_value(), drums);
+            for (const auto* pads : { "null", "[]", "3", R"({"200":"kick","-1":"kick","x":"kick","38":"gong","40":3})" })
+                expect (loadText (juce::String (R"({"drumPads":)") + pads + "}").drumPads.empty(), pads);
+            const auto mixed = loadText (R"({"drumPads":{"38":"gong","40":"ride"}})").drumPads;
+            expect (mixed == std::map<int, Pad> { { 40, Pad::ride } });
+        }
+
         beginTest (utf8 ("Si no se puede escribir, save devuelve false"));
         {
             const TemporaryFolder temporary;
@@ -274,6 +296,13 @@ private:
         }
 
         expect (actual.output == expected.output, "output");
+        expect (actual.drums.has_value() == expected.drums.has_value(), "drums");
+        if (actual.drums.has_value() && expected.drums.has_value())
+        {
+            expectEquals (actual.drums->id, expected.drums->id);
+            expectEquals (actual.drums->name, expected.drums->name);
+        }
+        expect (actual.drumPads == expected.drumPads, "drumPads");
 
         expect (actual.plugin.has_value() == expected.plugin.has_value(), "plugin");
         if (actual.plugin.has_value() && expected.plugin.has_value())

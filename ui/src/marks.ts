@@ -1,5 +1,5 @@
-import type { NoteMarks } from './sound-bridge';
-import type { NoteEvent } from './timeline';
+import type { CheckedDrumPiece, NoteMarks } from './sound-bridge';
+import type { DrumEvent, NoteEvent } from './timeline';
 
 /** Lo que dura un destello, en segundos de la página. */
 export const FLASH_SECONDS = 0.4;
@@ -23,9 +23,30 @@ export function checkedGroups(events: NoteEvent[]): CheckedGroup[] {
   return groups;
 }
 
-/** El destello de un grupo acertado. */
-export interface Flash {
-  /** Segundo de la canción de sus notas. */
+/** Un golpe de batería que se comprueba. */
+export interface CheckedHit {
+  /** Segundo de la canción en el que se toca. */
+  start: number;
+  piece: CheckedDrumPiece;
+}
+
+/** Sin los adornos. Con el charles, lo que se distingue es si se pisa. */
+export function checkedHits(events: DrumEvent[]): CheckedHit[] {
+  return events
+    .filter(({ grace }) => !grace)
+    .map(({ start, piece, hiHatStroke }) => ({ start, piece: hiHatStroke === 'pedal' ? 'hiHatPedal' : piece }));
+}
+
+/** Lo que hay que saber de lo que se comprueba, sea un grupo de notas o un golpe. */
+interface Checked {
+  /** Segundo de la canción en el que se toca. */
+  start: number;
+}
+
+/** El destello de un grupo de notas o de un golpe acertado. */
+export interface Flash<Item extends Checked = CheckedGroup> {
+  item: Item;
+  /** Segundo de la canción en el que se toca. */
   start: number;
   /** Segundos de la página que lleva a la vista. */
   age: number;
@@ -45,11 +66,11 @@ function percentages(hits: number, misses: number): Score {
   return { correct, incorrect: 100 - correct };
 }
 
-export interface Marks {
+export interface Marks<Item extends Checked = CheckedGroup> {
   /** Empieza sin destellos y con la cuenta a cero con las notas que se han mandado a comprobar. */
-  check(target: number, groups: CheckedGroup[]): void;
+  check(target: number, items: Item[]): void;
   receive(results: NoteMarks): void;
-  /** Con la guitarra apagada se borran los destellos y no entra ningún resultado. La cuenta se conserva. */
+  /** Sin escuchar (guitarra apagada o batería sin conectar) se borran los destellos y no entra ningún resultado. La cuenta se conserva. */
   setListening(on: boolean): void;
   /** Olvida también las notas, para no contar nada hasta que se manden otras. */
   clear(): void;
@@ -57,16 +78,19 @@ export interface Marks {
    * Los destellos a la vista a esa hora de la página. Hay que pedirlos en cada fotograma: cada uno empieza
    * en la primera petición después de su resultado.
    */
-  flashes(now: number): Flash[];
-  /** La cuenta de lo comprobado, o `null` con la guitarra apagada. */
+  flashes(now: number): Flash<Item>[];
+  /** La cuenta de lo comprobado, o `null` sin escuchar. */
   score(): Score | null;
 }
 
-export function createMarks(): Marks {
+export function createMarks<Item extends Checked = CheckedGroup>(): Marks<Item> {
   let target: number | null = null;
-  let groups: CheckedGroup[] = [];
-  /** Por el índice de su grupo, con la hora de la página a la que empezó, o null si aún no se ha visto. */
-  const flashes = new Map<number, { start: number; since: number | null }>();
+  let items: Item[] = [];
+  /**
+   * Por el índice de su elemento, con la hora de la página a la que empezó, o null si aún no se ha visto.
+   * `early` es el de un golpe adelantado cuyo acierto aún no ha llegado.
+   */
+  const flashes = new Map<number, { item: Item; since: number | null; early: boolean }>();
   let listening = true;
   let hits = 0;
   let misses = 0;
@@ -78,22 +102,29 @@ export function createMarks(): Marks {
   }
 
   return {
-    check(newTarget, newGroups) {
+    check(newTarget, newItems) {
       target = newTarget;
-      groups = newGroups;
+      items = newItems;
       reset();
     },
     receive(results) {
       if (!listening || results.target !== target) return;
+      for (const index of results.early ?? []) {
+        const item = items[index];
+        if (item) flashes.set(index, { item, since: null, early: true });
+      }
       for (const [index, hit] of results.marks) {
-        const group = groups[index];
-        if (!group) continue;
-        if (hit) {
-          hits++;
-          flashes.set(index, { start: group.start, since: null });
-        } else {
+        const item = items[index];
+        if (!item) continue;
+        if (!hit) {
           misses++;
+          continue;
         }
+        hits++;
+        const flash = flashes.get(index);
+        // El de un golpe adelantado ya ha salido.
+        if (flash?.early) flash.early = false;
+        else flashes.set(index, { item, since: null, early: false });
       }
     },
     setListening(on) {
@@ -102,15 +133,15 @@ export function createMarks(): Marks {
     },
     clear() {
       target = null;
-      groups = [];
+      items = [];
       reset();
     },
     flashes(now) {
-      const shown: Flash[] = [];
+      const shown: Flash<Item>[] = [];
       for (const [index, flash] of flashes) {
         flash.since ??= now;
         const age = now - flash.since;
-        if (age < FLASH_SECONDS) shown.push({ start: flash.start, age });
+        if (age < FLASH_SECONDS) shown.push({ item: flash.item, start: flash.item.start, age });
         else flashes.delete(index);
       }
       return shown;

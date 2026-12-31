@@ -31,6 +31,21 @@ public:
         virtual void ended (int sample) = 0;
     };
 
+    /** Un tramo de canción que aún no se ha pedido: empieza a la hora `time`. */
+    struct Stretch
+    {
+        double time = 0.0;
+        double from = 0.0, to = 0.0;
+        double speed = 1.0;
+    };
+
+    struct Stretches
+    {
+        // Con un bucle diminuto se dan las primeras vueltas, que bastan.
+        std::array<Stretch, 8> items;
+        std::size_t size = 0;
+    };
+
     /** Canción nueva: en pausa y sin los estados de la anterior. */
     void reset (double newDuration);
     void send (const SetTransport& state);
@@ -39,6 +54,10 @@ public:
 
     /** `blockTime` es la hora de la primera muestra. */
     void process (double blockTime, int numSamples, double sampleRate, Sink& sink);
+
+    /** La canción que viene en los `seconds` reales que siguen a `time`, el final del último
+        bloque. Se llama desde el hilo de audio. */
+    Stretches lookAhead (double time, double seconds) const;
 
     /** El segundo de la canción en el que se da la vuelta, o infinito si no se repite nada. Para
         usar desde `Sink::song`. */

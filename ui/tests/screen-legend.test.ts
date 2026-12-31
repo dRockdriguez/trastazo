@@ -121,11 +121,11 @@ describe('La leyenda explica el brillo', () => {
     expect(legend().textContent).not.toMatch(/[✓✗]/);
   });
 
-  it('Sin marcas: la de batería no lo explica', async () => {
+  it('Leyenda: en la app de escritorio, la de batería explica el destello', async () => {
     startInDesktopApp();
     await openQuintet();
     select('Batería');
 
-    expect(entries()).toEqual(DRUM_ENTRIES);
+    expect(entries()).toEqual([...DRUM_ENTRIES, 'Brillo: golpe acertado']);
   });
 });

@@ -789,6 +789,27 @@ ul {
   margin-left: 4.75rem;
 }
 
+/* La asignación de los pads, en columna. */
+.drum-controls,
+.drum-pads {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.drum-pads label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.drum-controls[hidden],
+.drum-pads[hidden],
+.drum-pads p:empty {
+  display: none;
+}
+
 .sound-controls,
 .guitar {
   display: flex;

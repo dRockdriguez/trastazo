@@ -27,6 +27,8 @@ export interface DrumEvent {
   piece: DrumPiece;
   /** null si no es el charles. */
   hiHatStroke: HiHatStroke | null;
+  /** Solo está si es un adorno. */
+  grace?: true;
 }
 
 /** Un sonido de una pista cada vez que suena. */
@@ -132,10 +134,11 @@ export function createTimeline(score: Score): Timeline {
         return event;
       }),
     drumEvents: (track) =>
-      inPlayOrder(score.tracks[track]!.hits, ({ position, piece, hiHatStroke }, secondsAt) => ({
+      inPlayOrder(score.tracks[track]!.hits, ({ position, piece, hiHatStroke, grace }, secondsAt) => ({
         start: secondsAt(position),
         piece,
         hiHatStroke,
+        ...(grace && { grace }),
       })),
     soundEvents: (track) =>
       withoutOverlaps(

@@ -187,6 +187,9 @@ public:
         return {};
     }
 
+    /** La muestra por la que va. */
+    std::int64_t blocksUpTo() const { return samples; }
+
     Transport transport;
     std::vector<Event> events;
     const double sampleRate;
@@ -243,6 +246,7 @@ public:
         testQueue();
         testNewSong();
         testLoops();
+        testLookAhead();
         testThreads();
     }
 
@@ -798,6 +802,77 @@ private:
             expectEquals (player.all (Event::Kind::cut).size(), cutsBefore, "Un estado se lee a medias");
             expectPosition (player, player.sampleAt (time + 0.5), time + 0.5 - 1000.0);
             expectSound (player);
+        }
+    }
+
+    void testLookAhead()
+    {
+        beginTest (utf8 ("Lo que viene: los 150 ms siguientes dentro de una vuelta"));
+        {
+            Player player;
+            player.transport.send (play (clockStart, 6.0));
+            player.runUntil (1001.0);
+            expectStretches (player, { { 1001.0, 7.0, 7.15, 1.0 } });
+        }
+
+        beginTest (utf8 ("Lo que viene a otra velocidad: 150 ms reales"));
+        {
+            Player player;
+            player.transport.send (play (clockStart, 6.0, 0.5));
+            player.runUntil (1001.0);
+            expectStretches (player, { { 1001.0, 6.5, 6.575, 0.5 } });
+        }
+
+        beginTest (utf8 ("Lo que viene tras la cuenta atrás, desde que acabe"));
+        {
+            Player player;
+            player.transport.send ({ clockStart, true, 6.0, { 2.0, 0.5, 4.0 }, std::nullopt, 1.0 });
+            player.runUntil (1000.5);
+            expectStretches (player, {});
+            player.runUntil (1000.9);
+            expectStretches (player, { { 1001.0, 6.0, 6.05, 1.0 } });
+        }
+
+        beginTest (utf8 ("Lo que viene al dar la vuelta al bucle"));
+        {
+            Player player;
+            player.transport.send (playLoop (clockStart, 4.0, { 4.0, 6.0 }));
+            player.runUntil (1001.9);
+            expectStretches (player, { { 1001.9, 5.9, 6.0, 1.0 }, { 1002.0, 4.0, 4.05, 1.0 } });
+        }
+
+        beginTest (utf8 ("Lo que viene al acabar la canción llega hasta el final, y después nada"));
+        {
+            Player player;
+            player.transport.send (play (clockStart, 23.0));
+            player.runUntil (1000.9);
+            expectStretches (player, { { 1000.9, 23.9, 24.0, 1.0 } });
+            player.runUntil (1002.0);
+            expectStretches (player, {});
+        }
+
+        beginTest (utf8 ("Parado o en pausa no viene nada"));
+        {
+            Player player;
+            expectStretches (player, {});
+            player.transport.send (play (clockStart, 6.0));
+            player.transport.send (pause (1000.5, 6.5));
+            player.runUntil (1001.0);
+            expectStretches (player, {});
+        }
+    }
+
+    void expectStretches (const Player& player, const std::vector<Transport::Stretch>& expected)
+    {
+        const auto time = player.events.empty() ? clockStart : clockStart + static_cast<double> (player.blocksUpTo()) / player.sampleRate;
+        const auto found = player.transport.lookAhead (time, 0.15);
+        expectEquals (static_cast<int> (found.size), static_cast<int> (expected.size()));
+        for (std::size_t i = 0; i < std::min (found.size, expected.size()); ++i)
+        {
+            expectWithinAbsoluteError (found.items[i].time, expected[i].time, 1.0e-4);
+            expectWithinAbsoluteError (found.items[i].from, expected[i].from, 1.0e-4);
+            expectWithinAbsoluteError (found.items[i].to, expected[i].to, 1.0e-4);
+            expectWithinAbsoluteError (found.items[i].speed, expected[i].speed, 1.0e-9);
         }
     }
 

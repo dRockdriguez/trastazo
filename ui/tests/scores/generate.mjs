@@ -230,6 +230,11 @@ exportScore('drums.gp', 'Batería', 'Trastazo', DRUM_TRACKS, useUnnamedSound);
 exportScore('drum-kit.gp', 'Batería completa', 'Trastazo', [DRUM_KIT]);
 exportScore('sound-changes.gp', 'Cambios de sonido', 'Trastazo', SOUND_CHANGES, useProgramOutOfRange);
 
+// Un flam de caja (adorno y golpe principal) y un cencerro, que no se dibuja.
+exportScore('flam.gp', 'Flam y cencerro', 'Trastazo', [
+  drums('Flam', ':4 "Snare (hit)"{gr} "Snare (hit)" "Cowbell medium (hit)" r r'),
+]);
+
 // Las técnicas que dibuja la autopista, una pista por cosa. Los tests leen cada pista por su nombre.
 const ARTICULATIONS = [
   // A 120, el bending empieza en el segundo 2,000: sube un tono en medio pulso y vuelve.

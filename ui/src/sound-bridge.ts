@@ -1,3 +1,5 @@
+import type { DrumPad, DrumPiece } from './drums';
+
 export interface Option {
   /** Opaco: se devuelve a la app tal cual. */
   id: string;
@@ -31,7 +33,11 @@ export type NoticeCode =
   | 'pluginFailed'
   /** El plugin cerró la app al cargarse. */
   | 'pluginCrashed'
-  | 'pluginNotEffect';
+  | 'pluginNotEffect'
+  /** La batería en uso se ha desconectado. */
+  | 'drumsMissing'
+  /** La batería no se ha podido abrir. */
+  | 'drumsFailed';
 
 export interface Notice {
   code: NoticeCode;
@@ -44,6 +50,12 @@ export interface SoundState {
   system: 'mac' | 'windows';
   input: DeviceChoice;
   output: DeviceChoice;
+  /** La batería MIDI. */
+  drums: DeviceChoice;
+  /** «Escuchar mi batería». */
+  drumsOn: boolean;
+  /** La pieza que se asignará al próximo golpe; null si no se espera ninguno. */
+  drumLearning: DrumPad | null;
   plugins: PluginOption[];
   plugin: {
     /** Identificador del plugin en uso o cargándose; null si no hay ninguno. */
@@ -78,16 +90,29 @@ export interface AudioClock {
 /** Las notas de un instante de la pista que se comprueban juntas: su segundo y sus alturas MIDI. */
 export type CheckedNote = [start: number, keys: number[]];
 
+/** Lo que se distingue al puntuar la batería: el charles pisado va aparte del de baqueta. */
+export type CheckedDrumPiece = DrumPiece | 'hiHatPedal';
+
+export type CheckedDrum = [start: number, piece: CheckedDrumPiece];
+
 /** Resultados de lo comprobado: el índice de cada grupo en la lista que mandó la página y si se ha acertado. */
 export interface NoteMarks {
   /** El de las notas a las que responde. */
   target: number;
   marks: [index: number, hit: boolean][];
+  /** Golpes de batería que casan con una nota que aún no ha llegado: dan destello, pero no cuentan todavía. */
+  early?: number[];
 }
 
 /** Lo que oye el afinador: la frecuencia en hercios, o null si no suena ninguna nota. */
 export interface TunerReading {
   hz: number | null;
+}
+
+/** Un golpe de la batería: su número MIDI y la pieza que tiene asignada, o null. */
+export interface DrumHitReading {
+  note: number;
+  pad: DrumPad | null;
 }
 
 export interface CountIn {
@@ -126,6 +151,13 @@ export type SoundCommand =
   | { type: 'ready' }
   | { type: 'setInput'; id: string }
   | { type: 'setOutput'; id: string }
+  | { type: 'setDrums'; id: string }
+  /** El próximo golpe queda asignado a `pad`; null para dejar de esperarlo. */
+  | { type: 'learnDrumPad'; pad: DrumPad | null }
+  | { type: 'resetDrumPads' }
+  | { type: 'setDrumsOn'; on: boolean }
+  /** Como `setCheckedNotes`, con los golpes de una pista de batería. */
+  | { type: 'setCheckedDrums'; target: number; since: number; notes: CheckedDrum[] }
   | { type: 'setGuitarOn'; on: boolean }
   | { type: 'setVolume'; volume: number }
   | { type: 'selectPlugin'; id: string | null }
@@ -160,6 +192,7 @@ export interface SoundBridge {
   onAudioClock(listener: (clock: AudioClock) => void): void;
   onNoteMarks(listener: (marks: NoteMarks) => void): void;
   onTunerReading(listener: (reading: TunerReading) => void): void;
+  onDrumHit(listener: (hit: DrumHitReading) => void): void;
   send(command: SoundCommand): void;
 }
 
@@ -203,6 +236,9 @@ export function createSoundBridge(target: Window): SoundBridge | null {
     },
     onTunerReading(listener) {
       backend.addEventListener('tunerReading', (data) => listener(data as TunerReading));
+    },
+    onDrumHit(listener) {
+      backend.addEventListener('drumHit', (data) => listener(data as DrumHitReading));
     },
     send,
   };

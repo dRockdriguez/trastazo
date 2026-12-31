@@ -32,6 +32,45 @@ juce::var toVar (const std::optional<PendingPlugin>& plugin)
     return plugin.has_value() ? makeObject ({ { "id", plugin->id }, { "name", plugin->name } }) : juce::var();
 }
 
+juce::var toVar (const std::optional<SavedDrums>& drums)
+{
+    return drums.has_value() ? makeObject ({ { "id", drums->id }, { "name", drums->name } }) : juce::var();
+}
+
+juce::var toVar (const std::map<int, Pad>& pads)
+{
+    auto object = std::make_unique<juce::DynamicObject>();
+    for (const auto& [note, pad] : pads)
+        object->setProperty (juce::String (note), juce::String (std::string (nameOf (pad))));
+    return object.release();
+}
+
+std::optional<SavedDrums> readDrums (const juce::var& value)
+{
+    const auto id = readString (value["id"]);
+    const auto name = readString (value["name"]);
+    if (! id.has_value() || ! name.has_value())
+        return std::nullopt;
+
+    return SavedDrums { *id, *name };
+}
+
+std::map<int, Pad> readDrumPads (const juce::var& value)
+{
+    std::map<int, Pad> pads;
+    if (const auto* object = value.getDynamicObject())
+        for (const auto& property : object->getProperties())
+        {
+            const auto key = property.name.toString();
+            const auto note = key.getIntValue();
+            const auto name = readString (property.value);
+            const auto pad = name.has_value() ? padNamed (name->toStdString()) : std::nullopt;
+            if (pad.has_value() && juce::isPositiveAndBelow (note, 128) && juce::String (note) == key)
+                pads[note] = *pad;
+        }
+    return pads;
+}
+
 std::optional<SavedInput> readInput (const juce::var& value)
 {
     const auto device = readString (value["device"]);
@@ -77,6 +116,8 @@ Settings SettingsStore::load() const
     settings.output = readString (json["output"]["device"]);
     settings.plugin = readPlugin (json["plugin"]);
     settings.pendingPlugin = readPendingPlugin (json["pendingPlugin"]);
+    settings.drums = readDrums (json["drums"]);
+    settings.drumPads = readDrumPads (json["drumPads"]);
 
     settings.pluginBlocked = readBool (json["pluginBlocked"]).value_or (false);
 
@@ -97,6 +138,8 @@ bool SettingsStore::save (const Settings& settings) const
                                     { "plugin", toVar (settings.plugin) },
                                     { "pendingPlugin", toVar (settings.pendingPlugin) },
                                     { "pluginBlocked", settings.pluginBlocked },
+                                    { "drums", toVar (settings.drums) },
+                                    { "drumPads", toVar (settings.drumPads) },
                                     { "volume", settings.volume },
                                     { "masterVolume", settings.masterVolume },
                                     { "metronomeVolume", settings.metronomeVolume },

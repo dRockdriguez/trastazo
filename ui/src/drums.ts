@@ -2,6 +2,9 @@ export type DrumPiece = 'kick' | 'hiHat' | 'crash' | 'snare' | 'highTom' | 'midT
 
 export type HiHatStroke = 'closed' | 'open' | 'pedal';
 
+/** Lo que se puede asignar a un pad. */
+export type DrumPad = Exclude<DrumPiece, 'hiHat'> | 'hiHatClosed' | 'hiHatOpen' | 'hiHatPedal';
+
 /** Un sonido de percusión de la partitura. */
 export interface PercussionSound {
   /** Número de General MIDI con el que suena. */
