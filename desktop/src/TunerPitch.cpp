@@ -154,8 +154,9 @@ std::optional<double> measurePitch (std::span<const float> signal, double sample
     if (const auto fine = firstPartial (heard, rate, coarse))
         return fine;
     // Con los armónicos estirados puede ganar el doble del periodo: entonces no suena nada ni en la
-    // frecuencia hallada ni en su triple ni en su quíntuple, y sí en el doble.
-    if (! firstPartial (heard, rate, 3.0 * coarse) && ! firstPartial (heard, rate, 5.0 * coarse))
+    // frecuencia hallada ni en sus múltiplos impares (hasta siete veces), y sí en el doble.
+    if (! firstPartial (heard, rate, 3.0 * coarse) && ! firstPartial (heard, rate, 5.0 * coarse)
+        && ! firstPartial (heard, rate, 7.0 * coarse))
         if (const auto octaveUp = firstPartial (heard, rate, 2.0 * coarse))
             return octaveUp;
     return coarse;

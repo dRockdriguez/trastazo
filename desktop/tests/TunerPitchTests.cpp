@@ -63,6 +63,8 @@ public:
                 expectMeasured (frequency, rate, { 0.0, 1.0, 1.0, 0.5 });
                 // Sin el tercer armónico: es el quinto el que dice que no es la octava.
                 expectMeasured (frequency, rate, { 0.0, 1.0, 0.0, 0.5, 0.7 });
+                // Flojos el fundamental, el tercero y el quinto: es el séptimo el que lo dice.
+                expectMeasured (frequency, rate, { 0.05, 1.0, 0.05, 0.5, 0.05, 0.3, 0.25, 0.2 });
             }
 
         // Guitarra y bajo de 5 cuerdas, en MIDI.

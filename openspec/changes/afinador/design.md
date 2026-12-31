@@ -24,7 +24,7 @@ C++ solo manda `{ hz: número | null }`. La cuerda, las centésimas, «afinada»
 - `desktop/src/TunerPitch.{h,cpp}`: función pura `(señal, frecuencia de muestreo) → Hz o nada`. Reutiliza `normalisedDifference` y `Decimator`; la primera sale del espacio anónimo de `NoteDetector.cpp` y se declara en `NoteDetector.h`, sin cambiar lo que hace.
 - Ventana de unos 0,17 s (caben 5 periodos de un Si grave) y búsqueda entre 27 y 1000 Hz. Se toma el primer mínimo claro, para no confundir la octava, y se afina con interpolación parabólica.
 - Si los tests no llegan a 1 centésima, primero interpolar sobre la diferencia sin normalizar y, después, medir el mínimo de un múltiplo del periodo y dividir.
-- Esa medida es la gruesa. Después se busca el pico del primer parcial entre −60 y +30 centésimas de ella (ventana Blackman-Harris), para que la rigidez de la cuerda no suba la lectura. Si ahí no hay un parcial, vale la gruesa. Si no suena nada en f, 3f ni 5f y sí en 2f, se devuelve 2f.
+- Esa medida es la gruesa. Después se busca el pico del primer parcial entre −60 y +30 centésimas de ella (ventana Blackman-Harris), para que la rigidez de la cuerda no suba la lectura. Si ahí no hay un parcial, vale la gruesa. Si no suena nada en f, 3f, 5f ni 7f y sí en 2f, se devuelve 2f.
 - Silencio y ruido: la ventana entera necesita un RMS de 0,004 y cada uno de sus 4 trozos (42 ms, más que un periodo del Si grave) el 25 % de ese nivel; con la ventana a medio llenar, el primer periodo ha de traer al menos 0,8 de la energía del siguiente. Aperiodicidad máxima: 0,25. **No salen de un prototipo:** se ajustan con señales sintéticas y los confirma David con el instrumento. Los límites de 1 y 3 centésimas y 0,3 s vienen de la issue.
 
 ### 3. Entrada y silencio (C++)
