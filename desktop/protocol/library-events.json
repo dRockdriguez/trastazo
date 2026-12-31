@@ -14,5 +14,13 @@
   { "type": "addResult", "fileName": "cortado.gp", "result": "failed" },
   { "type": "songContent", "id": "a1b2c3d4-0000-4000-8000-000000000001", "data": "AAEC/f7/EA==" },
   { "type": "songUnavailable", "id": "a1b2c3d4-0000-4000-8000-000000000001" },
-  { "type": "writeFailed" }
+  { "type": "writeFailed" },
+  { "type": "importScanning", "name": "Grupo" },
+  { "type": "importScanned", "files": ["ensayo.gp", "Directo/Canción del Árbol.gp5"], "unreadable": ["Directo/Privado"] },
+  { "type": "importFile", "index": 0, "data": "AAEC/f7/EA==" },
+  { "type": "importFileFailed", "index": 1 },
+  { "type": "importResult", "index": 0, "result": "added" },
+  { "type": "importResult", "index": 1, "result": "present" },
+  { "type": "importResult", "index": 2, "result": "repeated" },
+  { "type": "importResult", "index": 3, "result": "failed" }
 ]

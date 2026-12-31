@@ -103,6 +103,8 @@ const char* const validAdd = R"({"type":"addSong","fileName":"a.gp","data":"AAEC
 const char* const validMove = R"({"type":"moveSongs","ids":["a"],"folderId":"f"})";
 const char* const validTrack = R"({"type":"setSongTrack","id":"a","track":0})";
 const char* const validPractice = R"({"type":"recordPractice","id":"a","seconds":1,"completed":0,"flush":false})";
+const char* const validRead = R"({"type":"readImportFile","index":0})";
+const char* const validImport = R"({"type":"importSong","index":0,"title":"","artist":"","instruments":["bass"]})";
 
 class LibraryProtocolTests final : public juce::UnitTest
 {
@@ -114,9 +116,9 @@ public:
         beginTest (utf8 ("Se leen todas las órdenes de library-commands.json"));
         {
             const auto commands = readExample ("library-commands.json");
-            expectEquals (commands.size(), 15);
+            expectEquals (commands.size(), 19);
 
-            if (commands.size() == 15)
+            if (commands.size() == 19)
             {
                 expectCommand<RequestLibrary> (commands[0], [] (const auto&) { return true; });
                 expectCommand<AddSong> (commands[1], [] (const auto& c)
@@ -153,6 +155,14 @@ public:
                 {
                     return c.id == songId && juce::exactlyEqual (c.seconds, 0.25) && c.completed == 1 && c.flush;
                 });
+                expectCommand<ChooseImportFolder> (commands[15], [] (const auto&) { return true; });
+                expectCommand<ReadImportFile> (commands[16], [] (const auto& c) { return c.index == 0; });
+                expectCommand<ImportSong> (commands[17], [] (const auto& c)
+                {
+                    return c.index == 1 && c.title == utf8 ("Canción del Árbol") && c.artist == "Los Ejemplos"
+                        && c.instruments == juce::StringArray { "bass" };
+                });
+                expectCommand<EndImport> (commands[18], [] (const auto&) { return true; });
             }
         }
 
@@ -166,7 +176,15 @@ public:
                 toVar (AddResult { "cortado.gp", AddOutcome::failed }),
                 toVar (SongContent { songId, exampleData() }),
                 toVar (SongUnavailable { songId }),
-                toVar (WriteFailed {})
+                toVar (WriteFailed {}),
+                toVar (ImportScanning { "Grupo" }),
+                toVar (ImportScanned { { "ensayo.gp", utf8 ("Directo/Canción del Árbol.gp5") }, { "Directo/Privado" } }),
+                toVar (ImportFile { 0, exampleData() }),
+                toVar (ImportFileFailed { 1 }),
+                toVar (ImportResult { 0, ImportOutcome::added }),
+                toVar (ImportResult { 1, ImportOutcome::present }),
+                toVar (ImportResult { 2, ImportOutcome::repeated }),
+                toVar (ImportResult { 3, ImportOutcome::failed })
             };
 
             const auto expected = readExample ("library-events.json");
@@ -194,7 +212,7 @@ public:
 
         beginTest (utf8 ("Una orden a la que le falta un campo, o con uno de otro tipo, se ignora"));
         {
-            for (const auto* json : { validAdd, validMove, validTrack, validPractice,
+            for (const auto* json : { validAdd, validMove, validTrack, validPractice, validRead, validImport,
                                       R"({"type":"openSong","id":"a"})", R"({"type":"removeSong","id":"a"})",
                                       R"({"type":"createFolder","name":"Rock","parentId":"f"})",
                                       R"({"type":"renameFolder","id":"f","name":"Rock"})",
@@ -210,6 +228,7 @@ public:
             const juce::var mixed (juce::Array<juce::var> { "a", 7 });
             expectIgnoredWith (validAdd, "instruments", mixed);
             expectIgnoredWith (validMove, "ids", mixed);
+            expectIgnoredWith (validImport, "instruments", mixed);
         }
 
         beginTest (utf8 ("Números negativos, no finitos o no enteros donde se cuenta se ignoran"));
@@ -219,6 +238,8 @@ public:
             {
                 expectIgnoredWith (validTrack, "track", value);
                 expectIgnoredWith (validPractice, "completed", value);
+                expectIgnoredWith (validRead, "index", value);
+                expectIgnoredWith (validImport, "index", value);
             }
 
             for (const auto value : { -1.0, infinity, std::numeric_limits<double>::quiet_NaN() })

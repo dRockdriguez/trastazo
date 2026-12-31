@@ -1,6 +1,9 @@
 #include "LibraryController.h"
 
+#include "FakeMessages.h"
+
 #include <juce_core/juce_core.h>
+#include <juce_cryptography/juce_cryptography.h>
 
 #include <cstring>
 #include <vector>
@@ -41,7 +44,14 @@ struct TemporaryFolder
 struct Rig
 {
     // Con una biblioteca ya guardada, como al volver a abrir la app.
-    explicit Rig (const Library& initial = {}) : controller (prepare (initial), [this] { return now; })
+    explicit Rig (const Library& initial = {})
+        : controller (prepare (initial), [this] { return now; },
+                      [this] (std::function<void (const juce::File&)> chosen)
+                      {
+                          if (choice.has_value())
+                              chosen (*choice);
+                      },
+                      background.executor())
     {
         controller.onEvent = [this] (const LibraryEvent& event) { events.push_back (event); };
     }
@@ -75,6 +85,8 @@ struct Rig
     const TemporaryFolder temporary;
     juce::int64 now = 1'800'000'000'000; // milisegundos desde 1970; solo avanza cuando lo dice el test
     std::vector<LibraryEvent> events;
+    std::optional<juce::File> choice; // lo que se elige en el selector; sin valor, se cierra
+    fakes::Background background;
     LibraryController controller;
 };
 
@@ -121,29 +133,51 @@ Library nestedLibrary()
     return library;
 }
 
-// La ruta de cada carpeta, ordenadas: «Grupo/Directo».
+// La ruta de una carpeta: «Grupo/Directo».
+juce::String pathOf (const Library& library, const LibraryFolder& folder)
+{
+    auto path = folder.name;
+    for (auto above = folder.parentId; above.has_value();)
+    {
+        const auto parent = std::find_if (library.folders.begin(), library.folders.end(),
+                                          [&above] (const LibraryFolder& other) { return other.id == *above; });
+        if (parent == library.folders.end())
+            return "parentId perdido en " + folder.name;
+
+        path = parent->name + "/" + path;
+        above = parent->parentId;
+    }
+
+    return path;
+}
+
+// La ruta de cada carpeta, ordenadas.
 juce::String tree (const Library& library)
 {
     juce::StringArray paths;
     for (const auto& folder : library.folders)
-    {
-        auto path = folder.name;
-        for (auto above = folder.parentId; above.has_value();)
-        {
-            const auto parent = std::find_if (library.folders.begin(), library.folders.end(),
-                                              [&above] (const LibraryFolder& other) { return other.id == *above; });
-            if (parent == library.folders.end())
-                return "parentId perdido en " + folder.name;
-
-            path = parent->name + "/" + path;
-            above = parent->parentId;
-        }
-
-        paths.add (path);
-    }
+        paths.add (pathOf (library, folder));
 
     paths.sort (false);
     return paths.joinIntoString (", ");
+}
+
+// Cada canción con la ruta de su carpeta, ordenadas; «-» es «Sin carpeta».
+juce::String placed (const Library& library)
+{
+    juce::StringArray songs;
+    for (const auto& song : library.songs)
+    {
+        juce::String path ("-");
+        for (const auto& folder : library.folders)
+            if (song.folderId == folder.id)
+                path = pathOf (library, folder);
+
+        songs.add (path + "/" + song.fileName);
+    }
+
+    songs.sort (false);
+    return songs.joinIntoString (", ");
 }
 
 // La orden como la manda la página; sin `parentId`, en el primer nivel.
@@ -1153,4 +1187,432 @@ private:
 };
 
 LibraryControllerTests libraryControllerTests;
+
+// Una carpeta del disco, como la que elige el usuario, con un archivo por cada ruta.
+juce::File diskFolder (const Rig& rig, const juce::String& name,
+                       const std::vector<std::pair<juce::String, juce::String>>& files = {})
+{
+    const auto root = rig.temporary.folder.getChildFile ("disk").getChildFile (name);
+    root.createDirectory();
+    for (const auto& [path, content] : files)
+    {
+        const auto file = root.getChildFile (path);
+        file.getParentDirectory().createDirectory();
+        file.replaceWithData (content.toRawUTF8(), content.getNumBytesAsUTF8());
+    }
+
+    return root;
+}
+
+// Elige la carpeta y espera a que termine de recorrerse.
+void choose (Rig& rig, const juce::File& folder)
+{
+    rig.choice = folder;
+    rig.controller.handle (ChooseImportFolder {});
+    rig.background.run();
+}
+
+// Lo que hace la página con cada partitura: pide sus datos y la importa.
+void importFile (Rig& rig, int index)
+{
+    rig.controller.handle (ReadImportFile { index });
+    rig.controller.handle (ImportSong { index, "Titulo", "Artista", { "guitar" } });
+}
+
+// El recorrido entero, hasta `endImport`.
+void importFolder (Rig& rig, const juce::File& folder)
+{
+    rig.events.clear();
+    choose (rig, folder);
+
+    const auto scanned = rig.all<ImportScanned>();
+    const auto count = scanned.empty() ? 0 : scanned.back().files.size();
+    for (int i = 0; i < count; ++i)
+        importFile (rig, i);
+
+    rig.controller.handle (EndImport {});
+}
+
+class LibraryImportTests final : public juce::UnitTest
+{
+public:
+    LibraryImportTests() : juce::UnitTest ("LibraryImport", "trastazo") {}
+
+    void runTest() override
+    {
+        beginTest (utf8 ("Elegir carpeta: dice que la está buscando, la recorre en segundo plano y da sus partituras"));
+        {
+            Rig rig;
+            rig.choice = diskFolder (rig, "Grupo", { { "Directo/b.gp5", "b" }, { "a.gp", "a" }, { "notas.txt", "n" } });
+
+            rig.controller.handle (ChooseImportFolder {});
+
+            const auto scanning = rig.all<ImportScanning>();
+            expectEquals (static_cast<int> (scanning.size()), 1);
+            if (scanning.size() == 1)
+                expectEquals (scanning.front().name, juce::String ("Grupo"));
+            expect (rig.all<ImportScanned>().empty(), "Aún no se ha recorrido");
+            expectEquals (tree (rig.saved()), juce::String());
+
+            rig.background.run();
+
+            expectScanned (rig, "a.gp, Directo/b.gp5", "");
+            expect (rig.all<Library>().empty(), "La biblioteca no se manda hasta endImport");
+        }
+
+        beginTest (utf8 ("Elegir carpeta: si se cierra el selector no pasa nada"));
+        {
+            Rig rig;
+
+            rig.controller.handle (ChooseImportFolder {});
+            rig.background.run();
+
+            expect (rig.events.empty(), "No se manda nada");
+            expectEquals (tree (rig.saved()), juce::String());
+        }
+
+        beginTest (utf8 ("Tres niveles y una vacía: se crean todas las carpetas y cada canción va a la suya"));
+        {
+            Rig rig;
+            const auto root = diskFolder (rig, "Grupo", { { "a.gp", "a" }, { "Directo/b.gp5", "b" },
+                                                          { "Directo/2025/c.gpx", "c" }, { "notas.txt", "n" },
+                                                          { ".oculta/d.gp", "d" } });
+            expect (root.getChildFile ("Ideas").createDirectory().wasOk());
+
+            importFolder (rig, root);
+
+            expectEquals (tree (rig.saved()),
+                          juce::String ("Grupo, Grupo/Directo, Grupo/Directo/2025, Grupo/Ideas"));
+            expectEquals (placed (rig.saved()),
+                          juce::String ("Grupo/Directo/2025/c.gpx, Grupo/Directo/b.gp5, Grupo/a.gp"));
+        }
+
+        beginTest (utf8 ("Mismo nombre en sitios distintos: dos «Solos» distintas, con una canción cada una"));
+        {
+            Rig rig;
+            importFolder (rig, diskFolder (rig, "Todo", { { "Rock/Solos/a.gp", "a" }, { "Jazz/Solos/b.gp", "b" } }));
+
+            expectEquals (tree (rig.saved()),
+                          juce::String ("Todo, Todo/Jazz, Todo/Jazz/Solos, Todo/Rock, Todo/Rock/Solos"));
+            expectEquals (placed (rig.saved()), juce::String ("Todo/Jazz/Solos/b.gp, Todo/Rock/Solos/a.gp"));
+        }
+
+        beginTest (utf8 ("Sin partituras: no se crea ninguna carpeta y la biblioteca no cambia"));
+        {
+            Rig rig (playedLibrary());
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            const auto before = index.loadFileAsString();
+
+            importFolder (rig, diskFolder (rig, "Grupo", { { "Directo/a.pdf", "a" }, { "b.txt", "b" } }));
+
+            expectScanned (rig, "", "");
+            expectEquals (index.loadFileAsString(), before);
+        }
+
+        beginTest (utf8 ("Añadirla dos veces: las carpetas, las canciones y sus datos quedan igual"));
+        {
+            Rig rig;
+            const auto root = diskFolder (rig, "Grupo", { { "a.gp", "a" }, { "Directo/b.gp", "b" } });
+            importFolder (rig, root);
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            const auto before = index.loadFileAsString();
+
+            importFolder (rig, root);
+
+            expectResults (rig, "present present");
+            expectEquals (index.loadFileAsString(), before);
+        }
+
+        beginTest (utf8 ("Completar una carpeta: solo se añade la partitura nueva, sin carpetas repetidas"));
+        {
+            Rig rig;
+            const auto root = diskFolder (rig, "Grupo", { { "Directo/a.gp", "a" } });
+            importFolder (rig, root);
+            diskFolder (rig, "Grupo", { { "Directo/b.gp", "b" }, { "Nuevas/c.gp", "c" } });
+
+            importFolder (rig, root);
+
+            expectResults (rig, "present added added");
+            expectEquals (tree (rig.saved()), juce::String ("Grupo, Grupo/Directo, Grupo/Nuevas"));
+            expectEquals (placed (rig.saved()),
+                          juce::String ("Grupo/Directo/a.gp, Grupo/Directo/b.gp, Grupo/Nuevas/c.gp"));
+        }
+
+        beginTest (utf8 ("Encajar carpetas: primero la que se llama igual y después sin mayúsculas ni tildes"));
+        {
+            Library initial;
+            initial.folders = { { "grupo", "GRUPO", std::nullopt },
+                                { "cancion", utf8 ("Canción"), juce::String ("grupo") },
+                                { "exitos", utf8 ("Éxitos"), juce::String ("grupo") },
+                                { "suelta", "Ensayo", std::nullopt } };
+            Rig rig (initial);
+
+            // «Cancion» va antes en el recorrido, pero la que ya está es de «Canción». «Ensayo» está en otro sitio.
+            importFolder (rig, diskFolder (rig, "grupo", { { "Cancion/a.gp", "a" }, { utf8 ("Canción/b.gp"), "b" },
+                                                           { "exitos/c.gp", "c" }, { "Ensayo/d.gp", "d" } }));
+
+            expectEquals (tree (rig.saved()),
+                          utf8 ("Ensayo, GRUPO, GRUPO/Cancion, GRUPO/Canción, GRUPO/Ensayo, GRUPO/Éxitos"));
+            expectEquals (placed (rig.saved()),
+                          utf8 ("GRUPO/Cancion/a.gp, GRUPO/Canción/b.gp, GRUPO/Ensayo/d.gp, GRUPO/Éxitos/c.gp"));
+        }
+
+        beginTest (utf8 ("Encajar carpetas: una carpeta que ya está solo se empareja una vez"));
+        {
+            Library initial;
+            initial.folders = { { "grupo", "Grupo", std::nullopt },
+                                { "cancion", "CANCION", juce::String ("grupo") } };
+            Rig rig (initial);
+
+            importFolder (rig, diskFolder (rig, "Grupo", { { "Cancion/a.gp", "a" }, { utf8 ("Canción/b.gp"), "b" } }));
+
+            expectEquals (tree (rig.saved()), utf8 ("Grupo, Grupo/CANCION, Grupo/Canción"));
+            expectEquals (placed (rig.saved()), utf8 ("Grupo/CANCION/a.gp, Grupo/Canción/b.gp"));
+        }
+
+        beginTest (utf8 ("Nombres del disco: sin espacios sobrantes, y «Todas» y «Sin carpeta» se conservan"));
+        {
+            Rig rig;
+
+            importFolder (rig, diskFolder (rig, "Todas", { { "  Directo/a.gp", "a" }, { "Sin carpeta/b.gp", "b" } }));
+
+            expectEquals (tree (rig.saved()), juce::String ("Todas, Todas/Directo, Todas/Sin carpeta"));
+        }
+
+        beginTest (utf8 ("Añadida: guarda la copia de los bytes leídos, sus datos y su carpeta, sin mandar la biblioteca"));
+        {
+            Rig rig;
+            const auto root = diskFolder (rig, "Grupo", { { "Directo/b.GP5", "abc" } });
+            const auto original = root.getChildFile ("Directo/b.GP5");
+            const auto modified = original.getLastModificationTime();
+            choose (rig, root);
+            rig.events.clear();
+
+            rig.controller.handle (ReadImportFile { 0 });
+
+            const auto read = rig.all<ImportFile>();
+            expectEquals (static_cast<int> (read.size()), 1);
+            if (read.size() == 1)
+                expect (read.front().index == 0 && read.front().data == bytes ("abc"), "importFile");
+
+            expect (original.getLastModificationTime() == modified, "Se ha tocado la original");
+            // Lo que se guarda es lo leído, aunque el archivo cambie después.
+            expect (original.replaceWithText ("otra cosa"));
+            rig.controller.handle (ImportSong { 0, "Titulo", "Artista", { "bass" } });
+
+            expectResults (rig, "added");
+            expect (rig.all<Library>().empty(), "La biblioteca no se manda hasta endImport");
+            const auto library = rig.saved();
+            expectEquals (placed (library), juce::String ("Grupo/Directo/b.GP5"));
+            if (library.songs.size() == 1)
+            {
+                const auto& song = library.songs.front();
+                expectEquals (song.extension, juce::String ("gp5"));
+                expectEquals (song.title, juce::String ("Titulo"));
+                expectEquals (song.artist, juce::String ("Artista"));
+                expectEquals (song.instruments.joinIntoString (","), juce::String ("bass"));
+                expectEquals (song.sha256, juce::String (abcSha256));
+
+                juce::MemoryBlock copy;
+                expect (rig.temporary.copy (song).loadFileAsData (copy) && copy == bytes ("abc"), "copia");
+            }
+        }
+
+        beginTest (utf8 ("Una partitura que no se puede leer da importFileFailed y las demás se añaden"));
+        {
+            Rig rig;
+            const auto root = diskFolder (rig, "Grupo", { { "a.gp", "a" }, { "b.gp", "b" } });
+            choose (rig, root);
+            expect (root.getChildFile ("a.gp").deleteFile());
+            rig.events.clear();
+
+            rig.controller.handle (ReadImportFile { 0 });
+
+            const auto failed = rig.all<ImportFileFailed>();
+            expectEquals (static_cast<int> (failed.size()), 1);
+            if (failed.size() == 1)
+                expectEquals (failed.front().index, 0);
+            expect (rig.all<ImportFile>().empty(), "No hay datos que mandar");
+
+            importFile (rig, 1);
+            expectEquals (placed (rig.saved()), juce::String ("Grupo/b.gp"));
+        }
+
+        beginTest (utf8 ("Ya estaba: pasa a su carpeta solo si estaba en «Sin carpeta», y conserva sus datos"));
+        {
+            // Las tres tienen el contenido «abc» en `playedLibrary`; aquí solo dos, con huellas distintas.
+            auto initial = playedLibrary();
+            initial.songs.pop_back();
+            initial.songs[1].sha256 = juce::SHA256 (juce::String ("xyz").toUTF8()).toHexString();
+            initial.songs[1].folderId = juce::String ("rock");
+            Rig rig (initial);
+
+            importFolder (rig, diskFolder (rig, "Grupo", { { "a.gp", "abc" }, { "b.gp", "xyz" } }));
+
+            expectResults (rig, "present present");
+            const auto library = rig.saved();
+            expectEquals (placed (library), juce::String ("Grupo/uno.gp, Rock/dos.gp"));
+            for (size_t i = 0; i < library.songs.size(); ++i)
+            {
+                const auto& song = library.songs[i];
+                expectEquals (song.title, initial.songs[i].title);
+                expectEquals (song.artist, initial.songs[i].artist);
+                expectEquals (song.instruments.joinIntoString (","), juce::String ("bass"));
+                expectEquals (song.timesPlayed, 3);
+                expectEquals (song.secondsPlayed, 40.5);
+                expect (song.lastPlayedAt == initial.songs[i].lastPlayedAt, "lastPlayedAt");
+                expect (song.lastTrack == initial.songs[i].lastTrack, "lastTrack");
+            }
+        }
+
+        beginTest (utf8 ("El mismo archivo en dos subcarpetas: una sola canción, 1 añadida y 1 repetida, en la primera"));
+        {
+            Rig rig;
+
+            importFolder (rig, diskFolder (rig, "Grupo", { { "B/copia.gp", "abc" }, { "A/demo.gp", "abc" } }));
+
+            expectResults (rig, "added repeated");
+            expectEquals (placed (rig.saved()), juce::String ("Grupo/A/demo.gp"));
+            expectEquals (rig.temporary.library().getChildFile ("songs").getNumberOfChildFiles (juce::File::findFiles), 1);
+        }
+
+        beginTest (utf8 ("Dos iguales que ya estaban: la primera es «ya estaba» y la otra repetida, sin moverse más"));
+        {
+            Rig rig;
+            rig.add ("demo.gp", bytes ("abc"));
+            const auto root = diskFolder (rig, "Grupo", { { "A/a.gp", "abc" }, { "B/b.gp", "abc" } });
+
+            importFolder (rig, root);
+
+            expectResults (rig, "present repeated");
+            expectEquals (placed (rig.saved()), juce::String ("Grupo/A/demo.gp"));
+
+            // En la siguiente importación vuelve a ser «ya estaba».
+            importFolder (rig, root);
+            expectResults (rig, "present repeated");
+        }
+
+        beginTest (utf8 ("Si no se puede guardar, da failed y no deja entrada ni copia"));
+        {
+            Rig rig;
+            choose (rig, diskFolder (rig, "Grupo", { { "a.gp", "abc" } }));
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            expect (index.deleteFile());
+            expect (index.getChildFile ("ocupado").create().wasOk());
+            rig.events.clear();
+
+            importFile (rig, 0);
+
+            expectResults (rig, "failed");
+            expectEquals (rig.temporary.library().getChildFile ("songs").getNumberOfChildFiles (juce::File::findFiles), 0);
+            rig.controller.handle (EndImport {});
+            for (const auto& listed : rig.all<Library>())
+                expect (listed.songs.empty(), "No queda la canción");
+        }
+
+        beginTest (utf8 ("Si no se pueden guardar las carpetas, da writeFailed y la importación se abandona"));
+        {
+            Rig rig;
+            const auto index = rig.temporary.library().getChildFile ("library.json");
+            expect (index.getChildFile ("ocupado").create().wasOk());
+
+            choose (rig, diskFolder (rig, "Grupo", { { "a.gp", "abc" } }));
+
+            expectEquals (static_cast<int> (rig.all<WriteFailed>().size()), 1);
+            expect (rig.all<ImportScanned>().empty(), "No se piden partituras");
+
+            expect (index.deleteRecursively());
+            rig.events.clear();
+            importFile (rig, 0);
+
+            expect (rig.events.empty(), "Ya no hay importación");
+            expect (rig.saved().songs.empty() && rig.saved().folders.empty(), "No queda nada");
+        }
+
+        beginTest (utf8 ("Cancelar a medias: conserva lo añadido, manda la biblioteca y no añade nada más"));
+        {
+            Rig rig;
+            choose (rig, diskFolder (rig, "Grupo", { { "a.gp", "a" }, { "b.gp", "b" }, { "c.gp", "c" } }));
+            importFile (rig, 0);
+            rig.controller.handle (ReadImportFile { 1 });
+            rig.events.clear();
+
+            rig.controller.handle (EndImport {});
+
+            const auto listed = rig.all<Library>();
+            expectEquals (static_cast<int> (listed.size()), 1);
+            if (listed.size() == 1)
+                expectEquals (placed (listed.front()), juce::String ("Grupo/a.gp"));
+
+            rig.events.clear();
+            rig.controller.handle (ImportSong { 1, "Titulo", "Artista", { "guitar" } });
+            importFile (rig, 2);
+
+            expect (rig.events.empty(), "Lo que llega después se ignora");
+            expectEquals (placed (rig.saved()), juce::String ("Grupo/a.gp"));
+        }
+
+        beginTest (utf8 ("Cancelar mientras busca: no se crea nada ni se piden partituras"));
+        {
+            Rig rig;
+            rig.choice = diskFolder (rig, "Grupo", { { "a.gp", "a" } });
+            rig.controller.handle (ChooseImportFolder {});
+            rig.events.clear();
+
+            rig.controller.handle (EndImport {});
+            rig.background.run();
+
+            expectEquals (static_cast<int> (rig.all<Library>().size()), 1);
+            expect (rig.all<ImportScanned>().empty(), "importScanned");
+            expectEquals (tree (rig.saved()), juce::String());
+        }
+
+       #if ! JUCE_WINDOWS
+        beginTest (utf8 ("Una subcarpeta que no se puede leer se crea vacía y se nombra"));
+        {
+            Rig rig;
+            const auto root = diskFolder (rig, "Grupo", { { "a.gp", "a" }, { "Privado/b.gp", "b" } });
+            const auto locked = root.getChildFile ("Privado").getFullPathName();
+            expectEquals (chmod (locked.toRawUTF8(), 0), 0);
+
+            choose (rig, root);
+            expectEquals (chmod (locked.toRawUTF8(), 0700), 0);
+
+            expectScanned (rig, "a.gp", "Privado");
+            expectEquals (tree (rig.saved()), juce::String ("Grupo, Grupo/Privado"));
+        }
+       #endif
+    }
+
+private:
+    void expectScanned (const Rig& rig, const juce::String& files, const juce::String& unreadable)
+    {
+        const auto scanned = rig.all<ImportScanned>();
+        expectEquals (static_cast<int> (scanned.size()), 1);
+        if (scanned.size() == 1)
+        {
+            expectEquals (scanned.front().files.joinIntoString (", "), files);
+            expectEquals (scanned.front().unreadable.joinIntoString (", "), unreadable);
+        }
+    }
+
+    // Los `importResult`, en orden y con su índice correlativo.
+    void expectResults (const Rig& rig, const juce::String& wanted)
+    {
+        juce::StringArray actual;
+        const auto results = rig.all<ImportResult>();
+        for (size_t i = 0; i < results.size(); ++i)
+        {
+            expectEquals (results[i].index, static_cast<int> (i));
+            actual.add (results[i].result == ImportOutcome::added      ? "added"
+                        : results[i].result == ImportOutcome::present  ? "present"
+                        : results[i].result == ImportOutcome::repeated ? "repeated"
+                                                                       : "failed");
+        }
+
+        expectEquals (actual.joinIntoString (" "), wanted);
+    }
+};
+
+LibraryImportTests libraryImportTests;
 }

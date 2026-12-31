@@ -5,6 +5,9 @@
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <algorithm>
+#include <atomic>
+#include <map>
+#include <set>
 
 namespace trastazo
 {
@@ -33,11 +36,89 @@ juce::String folded (const juce::String& name)
 
     return result.toLowerCase();
 }
+
+// La carpeta de una ruta relativa, vacía para la elegida, y su último nombre.
+juce::String parentOf (const juce::String& path)
+{
+    return path.containsChar ('/') ? path.upToLastOccurrenceOf ("/", false, false) : juce::String();
 }
 
-LibraryController::LibraryController (const juce::File& folderToUse, std::function<juce::int64()> millisecondsNow)
-    : now (std::move (millisecondsNow)), songs (folderToUse.getChildFile ("songs")), store (folderToUse),
-      library (store.load())
+juce::String nameOf (const juce::String& path)
+{
+    return path.fromLastOccurrenceOf ("/", false, false);
+}
+
+// La raíz de un disco no tiene nombre.
+juce::String folderName (const juce::File& folder)
+{
+    const auto name = folder.getFileName();
+    return name.isNotEmpty() ? name : folder.getFullPathName();
+}
+
+/** Encaja las carpetas del disco que comparten sitio con las que ya hay en `parentId`: primero las que se
+    llaman igual, después sin mayúsculas ni tildes, y las que sigan sin pareja se crean. Devuelve sus
+    identificadores, en el mismo orden. */
+std::vector<juce::String> matchFolders (std::vector<LibraryFolder>& folders, const std::optional<juce::String>& parentId,
+                                        juce::StringArray names)
+{
+    for (auto& name : names)
+        if (name.trim().isNotEmpty())
+            name = name.trim();
+
+    std::vector<juce::String> ids (static_cast<size_t> (names.size()));
+    std::set<juce::String> taken;
+    const auto pairUp = [&] (const auto& same)
+    {
+        for (size_t i = 0; i < ids.size(); ++i)
+        {
+            if (ids[i].isNotEmpty())
+                continue;
+
+            const auto found = std::find_if (folders.begin(), folders.end(), [&] (const LibraryFolder& folder)
+            {
+                return folder.parentId == parentId && taken.count (folder.id) == 0
+                    && same (folder.name, names[static_cast<int> (i)]);
+            });
+            if (found != folders.end())
+            {
+                ids[i] = found->id;
+                taken.insert (found->id);
+            }
+        }
+    };
+
+    pairUp ([] (const juce::String& a, const juce::String& b) { return a == b; });
+    pairUp ([] (const juce::String& a, const juce::String& b) { return folded (a) == folded (b); });
+
+    // Se crean al final, para que ninguna se empareje con una recién creada.
+    for (size_t i = 0; i < ids.size(); ++i)
+        if (ids[i].isEmpty())
+        {
+            ids[i] = juce::Uuid().toDashedString();
+            folders.push_back ({ ids[i], names[static_cast<int> (i)], parentId });
+        }
+
+    return ids;
+}
+}
+
+struct LibraryController::Import
+{
+    ~Import() { *cancelled = true; }
+
+    // La comparte el hilo que busca, que puede sobrevivir a la importación.
+    const std::shared_ptr<std::atomic<bool>> cancelled = std::make_shared<std::atomic<bool>> (false);
+    juce::File root;
+    juce::StringArray files;                      // vacía hasta que termina la búsqueda
+    std::map<juce::String, juce::String> folders; // ruta relativa a identificador
+    std::optional<std::pair<int, juce::MemoryBlock>> read; // la partitura que la página está leyendo
+    std::set<juce::String> imported;              // huellas ya guardadas en esta importación
+};
+
+LibraryController::LibraryController (const juce::File& folderToUse, std::function<juce::int64()> millisecondsNow,
+                                      FolderChooser folderChooser, Executor executor)
+    : now (std::move (millisecondsNow)), chooseFolder (std::move (folderChooser)), execute (std::move (executor)),
+      songs (folderToUse.getChildFile ("songs")), store (folderToUse), library (store.load())
 {
 }
 
@@ -65,7 +146,7 @@ void LibraryController::apply (const RequestLibrary&)
 
 void LibraryController::apply (const AddSong& command)
 {
-    const auto outcome = add (command);
+    const auto outcome = add (command, std::nullopt);
     send (AddResult { command.fileName, outcome });
     if (outcome == AddOutcome::added)
         send (library);
@@ -186,6 +267,135 @@ void LibraryController::apply (const RecordPractice& command)
         flush();
 }
 
+void LibraryController::apply (const ChooseImportFolder&)
+{
+    current = std::make_shared<Import>();
+    chooseFolder ([this, waiting = std::weak_ptr (current)] (const juce::File& root)
+    {
+        // Sin ella, la importación ha terminado o ya no existe el controlador.
+        if (const auto import = waiting.lock())
+            scan (import, root);
+    });
+}
+
+void LibraryController::scan (const std::shared_ptr<Import>& import, const juce::File& root)
+{
+    import->root = root;
+    send (ImportScanning { folderName (root) });
+
+    const auto found = std::make_shared<std::optional<FolderScan>>();
+    execute ([found, root, cancelled = import->cancelled] { *found = scanFolder (root, [&cancelled] { return cancelled->load(); }); },
+             [this, found, waiting = std::weak_ptr (import)]
+             {
+                 if (const auto alive = waiting.lock(); alive != nullptr && found->has_value())
+                     finishScan (**found);
+             });
+}
+
+void LibraryController::finishScan (const FolderScan& found)
+{
+    if (! found.files.isEmpty())
+    {
+        auto updated = library;
+        auto& folders = current->folders;
+        folders[{}] = matchFolders (updated.folders, std::nullopt, { folderName (current->root) }).front();
+
+        // Cada carpeta va antes que las de dentro: al llegar a ella, ya tiene identificador.
+        juce::StringArray sites { juce::String() };
+        sites.addArray (found.folders);
+        for (const auto& site : sites)
+        {
+            juce::StringArray paths, names;
+            for (const auto& path : found.folders)
+                if (parentOf (path) == site)
+                {
+                    paths.add (path);
+                    names.add (nameOf (path));
+                }
+
+            const auto ids = matchFolders (updated.folders, folders.at (site), names);
+            for (int i = 0; i < paths.size(); ++i)
+                folders[paths[i]] = ids[static_cast<size_t> (i)];
+        }
+
+        if (! keep (std::move (updated)))
+        {
+            current.reset();
+            reportWriteFailure();
+            return;
+        }
+
+        current->files = found.files;
+    }
+
+    send (ImportScanned { found.files, found.unreadable });
+}
+
+void LibraryController::apply (const ReadImportFile& command)
+{
+    if (current == nullptr || ! juce::isPositiveAndBelow (command.index, current->files.size()))
+        return;
+
+    // Sin getChildFile, como en FolderScan.
+    const juce::File file (juce::File::addTrailingSeparator (current->root.getFullPathName()) + current->files[command.index]);
+    juce::MemoryBlock data;
+    if (! file.loadFileAsData (data))
+    {
+        current->read.reset();
+        send (ImportFileFailed { command.index });
+        return;
+    }
+
+    current->read.emplace (command.index, data);
+    send (ImportFile { command.index, std::move (data) });
+}
+
+void LibraryController::apply (const ImportSong& command)
+{
+    if (current == nullptr || ! current->read.has_value() || current->read->first != command.index)
+        return;
+
+    const auto path = current->files[command.index];
+    const AddSong song { nameOf (path), std::move (current->read->second), command.title, command.artist,
+                         command.instruments };
+    current->read.reset();
+    send (ImportResult { command.index, importSong (song, current->folders.at (parentOf (path))) });
+}
+
+void LibraryController::apply (const EndImport&)
+{
+    current.reset();
+    send (library);
+}
+
+ImportOutcome LibraryController::importSong (const AddSong& command, const std::optional<juce::String>& folderId)
+{
+    const auto hash = sha256Of (command.data);
+    if (current->imported.count (hash) > 0)
+        return ImportOutcome::repeated;
+
+    auto outcome = ImportOutcome::added;
+    const auto added = add (command, folderId);
+    if (added == AddOutcome::failed)
+        return ImportOutcome::failed;
+
+    if (added == AddOutcome::duplicate)
+    {
+        outcome = ImportOutcome::present;
+        const auto song = findContent (command.data);
+        if (! song->folderId.has_value())
+        {
+            auto updated = library;
+            updated.songs[static_cast<size_t> (song - library.songs.begin())].folderId = folderId;
+            if (! keep (std::move (updated)))
+                return ImportOutcome::failed;
+        }
+    }
+
+    current->imported.insert (hash);
+    return outcome;
+}
+
 void LibraryController::flush()
 {
     if (! unsavedSince.has_value() || keep (library))
@@ -251,8 +461,19 @@ juce::File LibraryController::copyOf (const LibrarySong& song) const
     return songs.getChildFile (song.id + "." + song.extension);
 }
 
-AddOutcome LibraryController::add (const AddSong& command)
+std::vector<LibrarySong>::const_iterator LibraryController::findContent (const juce::MemoryBlock& data) const
 {
+    const auto size = static_cast<juce::int64> (data.getSize());
+    const auto hash = sha256Of (data);
+    return std::find_if (library.songs.begin(), library.songs.end(), [&] (const LibrarySong& song)
+                         { return song.size == size && song.sha256 == hash; });
+}
+
+AddOutcome LibraryController::add (const AddSong& command, const std::optional<juce::String>& folderId)
+{
+    if (findContent (command.data) != library.songs.end())
+        return AddOutcome::duplicate;
+
     LibrarySong song;
     song.id = juce::Uuid().toDashedString();
     song.fileName = command.fileName;
@@ -262,9 +483,7 @@ AddOutcome LibraryController::add (const AddSong& command)
     song.instruments = command.instruments;
     song.size = static_cast<juce::int64> (command.data.getSize());
     song.sha256 = sha256Of (command.data);
-    if (std::any_of (library.songs.begin(), library.songs.end(), [&song] (const LibrarySong& other)
-                     { return other.size == song.size && other.sha256 == song.sha256; }))
-        return AddOutcome::duplicate;
+    song.folderId = folderId;
 
     const auto copy = copyOf (song);
     if (! writeDataAtomically (copy, command.data))

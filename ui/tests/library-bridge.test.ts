@@ -24,6 +24,10 @@ const COMMANDS: LibraryCommand[] = [
   { type: 'setSongTrack', id: 'a1b2c3d4-0000-4000-8000-000000000001', track: 2 },
   { type: 'recordPractice', id: 'a1b2c3d4-0000-4000-8000-000000000001', seconds: 1, completed: 0, flush: false },
   { type: 'recordPractice', id: 'a1b2c3d4-0000-4000-8000-000000000001', seconds: 0.25, completed: 1, flush: true },
+  { type: 'chooseImportFolder' },
+  { type: 'readImportFile', index: 0 },
+  { type: 'importSong', index: 1, title: 'Canción del Árbol', artist: 'Los Ejemplos', instruments: ['bass'] },
+  { type: 'endImport' },
 ];
 
 const EVENTS: LibraryEvent[] = [
@@ -43,6 +47,14 @@ const EVENTS: LibraryEvent[] = [
   { type: 'songContent', id: 'a1b2c3d4-0000-4000-8000-000000000001', data: 'AAEC/f7/EA==' },
   { type: 'songUnavailable', id: 'a1b2c3d4-0000-4000-8000-000000000001' },
   { type: 'writeFailed' },
+  { type: 'importScanning', name: 'Grupo' },
+  { type: 'importScanned', files: ['ensayo.gp', 'Directo/Canción del Árbol.gp5'], unreadable: ['Directo/Privado'] },
+  { type: 'importFile', index: 0, data: 'AAEC/f7/EA==' },
+  { type: 'importFileFailed', index: 1 },
+  { type: 'importResult', index: 0, result: 'added' },
+  { type: 'importResult', index: 1, result: 'present' },
+  { type: 'importResult', index: 2, result: 'repeated' },
+  { type: 'importResult', index: 3, result: 'failed' },
 ];
 
 /** Una ventana nueva por test, para que no queden escuchas de uno en otro. */

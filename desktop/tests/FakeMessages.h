@@ -7,6 +7,7 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 namespace trastazo::fakes
@@ -43,5 +44,27 @@ struct Messages
     std::vector<std::function<void()>> jobs;
     juce::WaitableEvent arrived, resume;
     std::atomic<bool> stall { false };
+};
+
+/** El hilo de fondo de mentira: no hace nada hasta que el test lo pide. */
+struct Background
+{
+    // El trabajo, fuera del hilo de mensajes; lo de después, de vuelta en él.
+    std::function<void (std::function<void()>, std::function<void()>)> executor()
+    {
+        return [this] (std::function<void()> work, std::function<void()> then)
+        { jobs.emplace_back (std::move (work), std::move (then)); };
+    }
+
+    void run()
+    {
+        for (auto& [work, then] : std::exchange (jobs, {}))
+        {
+            work();
+            then();
+        }
+    }
+
+    std::vector<std::pair<std::function<void()>, std::function<void()>>> jobs;
 };
 }
