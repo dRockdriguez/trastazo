@@ -67,8 +67,11 @@ export interface Techniques {
   bend?: { at: number; value: number }[];
   /** Los tramos en los que ondula. `wide` es el amplio. */
   vibrato?: { from: number; to: number; wide: boolean }[];
-  /** El traste al que desliza y el instante en que llega: el inicio de la nota de destino. */
-  slideTo?: { fret: number; at: number };
+  /**
+   * El traste al que desliza, desde cuándo (el inicio de la nota o de la ligada que lleva el slide) y cuándo llega:
+   * el inicio de la nota de destino.
+   */
+  slideTo?: { fret: number; from: number; at: number };
   /** De dónde viene un slide de entrada. */
   slideIn?: 'below' | 'above';
   /** Hacia dónde sale un slide sin nota de destino. */

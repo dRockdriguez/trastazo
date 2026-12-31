@@ -55,11 +55,12 @@ describe('Ver el vibrato', () => {
 describe('Ver el slide', () => {
   it('con destino: el traste y el instante de la nota de destino, también con el slide en la última ligada', () => {
     expect(techniquesOf('Slide')).toEqual([
-      { slideTo: { fret: 8, at: 1 } },
+      { slideTo: { fret: 8, from: 0, at: 1 } },
       undefined,
-      { slideTo: { fret: 8, at: 1 } },
+      { slideTo: { fret: 8, from: 0, at: 1 } },
       undefined,
-      { slideTo: { fret: 9, at: 2 } },
+      // El slide está en la ligada, que empieza una negra después.
+      { slideTo: { fret: 9, from: 1, at: 2 } },
       undefined,
     ]);
   });
@@ -85,7 +86,7 @@ describe('Ver las notas que no se pican con la púa', () => {
       { touch: 'P' },
       { touch: 'T' },
       { touch: 'T' },
-      { slideTo: { fret: 8, at: 1 } },
+      { slideTo: { fret: 8, from: 0, at: 1 } },
       undefined,
     ]);
   });
@@ -132,7 +133,7 @@ describe('Tiempos de las técnicas en segundos', () => {
     expect(eventsOf('articulations.gp', 'Tiempos')).toEqual([
       { start: 2, techniques: { bend: [{ at: 0, value: 0 }, { at: 0.25, value: 4 }, { at: 0.5, value: 0 }] } },
       { start: 4, techniques: { vibrato: [{ from: 0.5, to: 1, wide: false }] } },
-      { start: 6, techniques: { slideTo: { fret: 8, at: 1 } } },
+      { start: 6, techniques: { slideTo: { fret: 8, from: 0.5, at: 1 } } },
       { start: 7, techniques: undefined },
     ]);
   });
@@ -145,5 +146,21 @@ describe('Tiempos de las técnicas en segundos', () => {
       { start: 0, techniques: { bend } },
       { start: 3.5, techniques: { bend } },
     ]);
+  });
+});
+
+describe('Una nota ligada: la cuerda se mantiene hasta lo que diga la siguiente', () => {
+  it('estirada y mantenida, sigue arriba hasta la ligada que empieza sin estirar; y plana hasta una previa', () => {
+    const [held, previous] = parseScore(readTestScore('articulation-ties.gp')).tracks[0]!.notes;
+
+    // Sube en el primer pulso de una blanca con puntillo y la ligada es una negra que vuelve a estirar.
+    expect(held!.techniques!.bend).toEqual([
+      { at: 0, value: 0 },
+      { at: expect.closeTo(1, 6), value: 4 },
+      { at: 3, value: 4 },
+      { at: 3, value: 0 },
+      { at: 4, value: 4 },
+    ]);
+    expect(previous!.techniques!.bend).toEqual([{ at: 1, value: 0 }, { at: 1, value: 4 }, { at: 2, value: 4 }]);
   });
 });

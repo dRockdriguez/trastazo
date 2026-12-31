@@ -36,7 +36,7 @@ El campo `techniques` es opcional y solo existe si la nota lleva alguna, para qu
 export interface Techniques<Time = number> {
   bend?: { at: Time; value: number }[];               // cuartos de tono; no está si todo es 0
   vibrato?: { from: Time; to: Time; wide: boolean }[];
-  slideTo?: { fret: number; at: Time };               // inicio de la nota de destino
+  slideTo?: { fret: number; from: Time; at: Time };   // desde la nota o ligada que lleva el slide hasta el inicio del destino
   slideIn?: 'below' | 'above';
   slideOut?: 'up' | 'down';                           // solo sin destino
   touch?: 'H' | 'P' | 'T';
@@ -47,7 +47,8 @@ export interface Techniques<Time = number> {
 
 `Note.techniques?: Techniques` en negras; `NoteEvent.techniques?: Techniques` en segundos desde `start`, convertido en `timeline` punto a punto con `secondsAt(position + at) - start`, así vale con cambios de tempo y repeticiones.
 
-- Se recorre la cadena de ligadas: cada tramo aporta sus puntos en su posición; uno sin puntos repite el último valor hasta su final.
+- Se recorre la cadena de ligadas: cada tramo aporta sus puntos en su posición; uno sin puntos repite el último valor hasta su final. La cuerda se mantiene como estaba hasta el primer punto del tramo siguiente: si ese punto es otra altura, quedan dos puntos en el mismo instante, que son un salto.
+- La estela de un slide con destino sigue en su traste hasta que empieza la nota ligada que lo lleva (`slideTo.from`) y de ahí va al destino.
 - El destino de un slide se calcula en orden escrito, como ya hacen las ligadas: en el borde de una repetición o salto apunta a la nota escrita a continuación.
 - Un slide de tipo 1 o 2 sin `slideTarget` se trata como salida hacia abajo (es lo que hace alphaTab).
 - Letra: `T` si hay `beat.tap`; si no, `P` o `H` según el traste de origen sea mayor o no; si no, `T` con `isLeftHandTapped`. El destino de un slide ligado no lleva letra.
@@ -60,16 +61,16 @@ export interface Techniques<Time = number> {
 - `squaresAt` deja fuera las notas con bending. Las muertas y las no picadas siguen como ahora.
 - `checkedGroups` salta las notas con bending. Un acorde sin ninguna otra no genera grupo. No cambia el protocolo ni el motor.
 - Módulo nuevo `ui/src/technique-shapes.ts`, sin Three.js:
-  - `tailPoints(note)`: puntos `{ time, x, rise }` del trozo de estela que queda. `x` en trastes; `rise` en unidades de la escena. Bending: subida suavizada entre los puntos de la partitura, que se alcanzan en su instante. Vibrato: onda de 0,15 s de periodo medida desde el inicio de la nota, para que no resbale; amplitud 0,08 o 0,16. Slide: traste interpolado hasta `slideTo.at`. Paso de 0,15/8 s si ondula.
+  - `tailPoints(note, openX, until)`: puntos `{ time, x, rise }` del trozo de estela que queda, hasta donde acaba la carretera. `x` en coordenadas del mástil (`openX` es donde va una cuerda al aire); `rise` en unidades de la escena. Bending: subida suavizada entre los puntos de la partitura, que se alcanzan en su instante; en un salto hay dos puntos en el mismo instante. Vibrato: onda de 0,15 s de periodo medida desde el inicio de la nota, para que no resbale; amplitud 0,08 o 0,16. Solo está en la cuerda donde empieza o acaba de ondular: una ligadura con vibrato a los dos lados no la corta. Slide: traste interpolado de `slideTo.from` a `slideTo.at`. Paso de 0,15/8 s donde se curva.
   - `tailLabels(note)`: un texto por cada máximo local del bending, en su primer instante; el que ya pasó la línea se queda en ella mientras suena.
   - `headShape(note)`: `square` o `diamond`, escala y marcas (`H`, `P`, `T`, `PM`, `↑`).
   - `slideStrokes(note)`: los trazos cortos de entrada y salida.
 
 ### Dibujo (`highway.ts`, `stage.ts`)
 
-- Las estelas con forma son una cinta: una `BufferGeometry` por malla del `pool`, con capacidad fija (256 tramos) y `setDrawRange`, sin crear geometrías en cada fotograma. Una sola llamada de dibujo por nota. Las notas sin técnicas y con palm mute usan la caja actual.
-- El bending lleva debajo la línea tenue de la cuerda, como en el boceto. Sube siempre hacia arriba, con cualquier orden de cuerdas.
-- Medidas elegidas (aspecto, no límites): 0,5 unidades de subida por tono, con tope de 3 tonos; cabeza de H, P y T al 70 %; rombo de 1,3 × 1,6 veces la nota; opacidad de la estela con palm mute al 35 % de la normal.
+- Las estelas con forma son una cinta: una `BufferGeometry` por malla del `pool`, con capacidad fija (256 tramos) y `setDrawRange`, sin crear geometrías en cada fotograma. Su material no usa luces y pinta las dos caras, porque al bajar hacia el fondo enseña la de abajo. Una llamada de dibujo por nota; las que llevan bending, tres (cinta, velo y cuerda de referencia). Las notas sin técnicas y con palm mute usan la caja actual.
+- El bending lleva debajo la línea de la cuerda, como en el boceto, y un velo translúcido desde la cuerda hasta la cinta: con esta cámara, subir y alejarse se parecen. Sube siempre hacia arriba, con cualquier orden de cuerdas.
+- Medidas elegidas (aspecto, no límites): 0,8 unidades de subida por tono, con tope de 3 tonos; línea de la cuerda de 0,42 de ancho, aclarada un 65 % hacia el blanco y al 70 %; velo al 45 %; cifra de 0,6 en la línea que crece 0,03 por unidad de distancia, hasta 1,8, y se pinta después que la estela de su nota; cabeza de H, P y T al 70 %; rombo de 1,3 × 1,6 veces la nota; opacidad de la estela con palm mute al 35 % de la normal.
 - Rombo: geometría propia para el frente, el cuerpo y el borde blanco de la próxima.
 - En cuerda al aire, las marcas y la estela con forma van en el centro de la zona visible; con H, P o T la barra baja de altura al 70 %.
 - El cuadrado no se mueve del traste mientras se estira o se desliza; la estela sale de la línea en el punto que toca en ese instante.

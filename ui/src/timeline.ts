@@ -169,7 +169,9 @@ function inSeconds(techniques: Techniques, secondsAfter: (quarters: number) => n
     ...(vibrato && {
       vibrato: vibrato.map(({ from, to, wide }) => ({ from: secondsAfter(from), to: secondsAfter(to), wide })),
     }),
-    ...(slideTo && { slideTo: { fret: slideTo.fret, at: secondsAfter(slideTo.at) } }),
+    ...(slideTo && {
+      slideTo: { fret: slideTo.fret, from: secondsAfter(slideTo.from), at: secondsAfter(slideTo.at) },
+    }),
   };
 }
 

@@ -280,12 +280,13 @@ function slidesOf(links: Link[], origin: number, swingSpans: Map<model.Beat, Spa
   const slideIn = SLIDES_IN.get(links[0]!.note.slideInType);
   if (slideIn) slides.slideIn = slideIn;
 
-  const slide = links.map(({ note }) => note).find(({ slideOutType }) => SLIDES_OUT.has(slideOutType));
-  if (!slide) return slides;
+  const link = links.find(({ note }) => SLIDES_OUT.has(note.slideOutType));
+  if (!link) return slides;
+  const slide = link.note;
   const target = hasSlideTarget(slide) ? slide.slideTarget : null;
   if (!target) return { ...slides, slideOut: SLIDES_OUT.get(slide.slideOutType) };
   const at = (barStart(target.beat) + spanOf(target.beat, swingSpans).start - origin) / TICKS_PER_QUARTER;
-  return { ...slides, slideTo: { fret: target.fret, at } };
+  return { ...slides, slideTo: { fret: target.fret, from: link.from / TICKS_PER_QUARTER, at } };
 }
 
 /** El slide que acaba en otra nota, ligado o vuelto a picar. */
@@ -317,9 +318,12 @@ function bendOf(links: Link[]): Techniques['bend'] {
   const points: NonNullable<Techniques['bend']> = [];
   for (const { note, from, to } of links) {
     // Una ligada sin puntos propios mantiene la cuerda como estaba hasta su final.
+    const held = points.at(-1)?.value;
     const own = note.bendPoints?.length
       ? note.bendPoints.map(({ offset, value }) => ({ ticks: from + (offset / BEND_LENGTH) * (to - from), value }))
-      : [{ ticks: to, value: points.at(-1)?.value ?? 0 }];
+      : [{ ticks: to, value: held ?? 0 }];
+    // La cuerda sigue como estaba hasta lo primero que diga la ligada: si es otra altura, salta ahí.
+    if (held !== undefined) points.push({ at: own[0]!.ticks / TICKS_PER_QUARTER, value: held });
     points.push(...own.map(({ ticks, value }) => ({ at: ticks / TICKS_PER_QUARTER, value })));
   }
   // alphaTab repite el punto de arriba de algunos bendings, y una ligada empieza donde acaba la anterior.

@@ -2,7 +2,7 @@ import type { VisibleNote } from './scene';
 import type { Techniques } from './score-reader';
 
 /** Lo que sube la estela por cada tono que se estira, en unidades de la escena. */
-const RISE_PER_TONE = 0.5;
+const RISE_PER_TONE = 0.8;
 const MAX_TONES = 3;
 const QUARTER_TONES_PER_TONE = 4;
 /** Lo que dura una onda del vibrato, en segundos, y lo que se aparta de la cuerda. */
@@ -13,6 +13,16 @@ const WIDE_WAVE = 0.16;
 const STEP = WAVE_PERIOD / 8;
 /** Absorbe los errores de redondeo al comparar instantes. */
 const TIME_MARGIN = 1e-6;
+
+/** El tamaño de la cifra en la línea, lo que crece por cada unidad de distancia y su tope. */
+const LABEL_SIZE = 0.6;
+const LABEL_GROWTH = 0.03;
+const MAX_LABEL_SIZE = 1.8;
+
+/** La cifra crece al alejarse para que se lea antes de llegar, aunque menos de lo que la perspectiva la encoge. */
+export function labelSize(distance: number): number {
+  return Math.min(LABEL_SIZE + LABEL_GROWTH * distance, MAX_LABEL_SIZE);
+}
 
 /** Un punto de una estela con forma. */
 export interface TailPoint {
@@ -37,13 +47,21 @@ export function tailPoints(note: VisibleNote, openX: number, until = Infinity): 
   const from = Math.max(elapsed, 0);
   const to = Math.min(from + tail, elapsed + until);
   const { slideTo } = note.techniques ?? {};
-  const points = instants(bend, vibrato, from, to, slideTo ? [slideTo.at] : []);
+  const points = instants(bend, vibrato, from, to, slideTo ? [slideTo.from, slideTo.at] : []);
 
-  return points.map((instant) => ({
-    time: instant - elapsed,
-    x: xAt(note, instant, openX),
-    rise: riseOf(valueAt(bend, instant)) + waveAt(vibrato, instant),
-  }));
+  return points.flatMap((instant) => {
+    const point = (quarterTones: number): TailPoint => ({
+      time: instant - elapsed,
+      x: xAt(note, instant, openX),
+      rise: riseOf(quarterTones) + waveAt(vibrato, instant),
+    });
+    const value = valueAt(bend, instant);
+    // En un salto de altura hay dos puntos en el mismo instante: el de antes y el de después.
+    const before = bend.find(({ at }) => Math.abs(at - instant) <= TIME_MARGIN)?.value ?? value;
+    // Con el salto ya en la línea, de la altura de antes no queda nada por pasar.
+    const jumpsAhead = before !== value && instant - elapsed > TIME_MARGIN;
+    return jumpsAhead ? [point(before), point(value)] : [point(value)];
+  });
 }
 
 /** Dónde va la estela a lo ancho en ese instante: en su traste o, con un slide, camino del de destino. */
@@ -52,7 +70,8 @@ function xAt(note: VisibleNote, instant: number, openX: number): number {
   const { slideTo } = note.techniques ?? {};
   const start = xOf(note.fret);
   if (!slideTo) return start;
-  const progress = slideTo.at > 0 ? Math.min(Math.max(instant / slideTo.at, 0), 1) : 1;
+  const length = slideTo.at - slideTo.from;
+  const progress = length > 0 ? Math.min(Math.max((instant - slideTo.from) / length, 0), 1) : 1;
   return start + (xOf(slideTo.fret) - start) * progress;
 }
 
@@ -74,11 +93,15 @@ function instants(bend: Bend, vibrato: Vibrato, from: number, to: number, others
     .filter((instant, index, sorted) => index === 0 || instant - sorted[index - 1]! > TIME_MARGIN);
 }
 
-/** Lo que el vibrato aparta la estela en ese instante. En los extremos de su tramo está en la cuerda. */
+/**
+ * Lo que el vibrato aparta la estela en ese instante. Solo está en la cuerda donde empieza o acaba de ondular: una
+ * ligadura con vibrato a los dos lados no corta la onda.
+ */
 function waveAt(vibrato: Vibrato, instant: number): number {
-  const span = vibrato.find(({ from, to }) => instant > from + TIME_MARGIN && instant < to - TIME_MARGIN);
-  if (!span) return 0;
-  return (span.wide ? WIDE_WAVE : WAVE) * Math.sin((2 * Math.PI * instant) / WAVE_PERIOD);
+  const before = vibrato.some(({ from, to }) => instant > from + TIME_MARGIN && instant <= to + TIME_MARGIN);
+  const after = vibrato.find(({ from, to }) => instant >= from - TIME_MARGIN && instant < to - TIME_MARGIN);
+  if (!before || !after) return 0;
+  return (after.wide ? WIDE_WAVE : WAVE) * Math.sin((2 * Math.PI * instant) / WAVE_PERIOD);
 }
 
 /** Cuánto está estirada la cuerda, en cuartos de tono, suavizando la subida entre dos puntos. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createScene } from '../src/scene';
 import { visibleSeconds } from '../src/spacing';
-import { headShape, slideStrokes, tailLabels, tailPoints } from '../src/technique-shapes';
+import { headShape, labelSize, slideStrokes, tailLabels, tailPoints } from '../src/technique-shapes';
 import type { NoteEvent } from '../src/timeline';
 
 type Techniques = NonNullable<NoteEvent['techniques']>;
@@ -22,6 +22,9 @@ const note = (techniques?: Techniques, changes: Partial<NoteEvent> = {}): NoteEv
 /** Lo que se ve de una nota en ese segundo de la canción. */
 const shown = (event: NoteEvent, seconds = 1, lowOnTop = false) => createScene([event], 6).at(seconds, lowOnTop, 4)[0]!;
 
+/** Lo que sube la estela al estirar un tono, en unidades de la escena. */
+const ONE_TONE = 0.8;
+
 /** Dónde queda una cuerda al aire: el centro de la zona visible. */
 const CENTER = 6;
 
@@ -38,15 +41,15 @@ describe('Ver el bending: la estela', () => {
   /** Sube un tono en la primera mitad y vuelve en la segunda. */
   const bend = { bend: [{ at: 0, value: 0 }, { at: 0.25, value: 4 }, { at: 0.5, value: 0 }] };
 
-  it('Bending de un tono y vuelta: alcanza cada punto en su instante, con media unidad por tono', () => {
+  it('Bending de un tono y vuelta: alcanza cada punto en su instante, con 0,8 unidades por tono', () => {
     const points = tailPoints(shown(note(bend)), CENTER);
 
     expect(pointAt(points, 1)).toEqual({ time: near(1), x: 6.5, rise: near(0) });
-    expect(pointAt(points, 1.25)).toEqual({ time: near(1.25), x: 6.5, rise: near(0.5) });
+    expect(pointAt(points, 1.25)).toEqual({ time: near(1.25), x: 6.5, rise: near(ONE_TONE) });
     expect(pointAt(points, 1.5)).toEqual({ time: near(1.5), x: 6.5, rise: near(0) });
     const rises = points.map(({ rise }) => rise);
     expect(Math.min(...rises)).toBeGreaterThanOrEqual(0);
-    expect(Math.max(...rises)).toBeCloseTo(0.5, 6);
+    expect(Math.max(...rises)).toBeCloseTo(ONE_TONE, 6);
     // Suave: entre dos puntos de la partitura hay más.
     expect(points.length).toBeGreaterThan(8);
   });
@@ -62,9 +65,9 @@ describe('Ver el bending: la estela', () => {
     const playing = tailPoints(shown(note(bend), 2.25), CENTER);
     const huge = tailPoints(shown(note({ bend: [{ at: 0, value: 0 }, { at: 0.5, value: 16 }] })), CENTER);
 
-    expect(playing[0]).toEqual({ time: 0, x: 6.5, rise: near(0.5) });
+    expect(playing[0]).toEqual({ time: 0, x: 6.5, rise: near(ONE_TONE) });
     expect(playing.at(-1)!.time).toBeCloseTo(0.25, 6);
-    expect(Math.max(...huge.map(({ rise }) => rise))).toBeCloseTo(1.5, 6);
+    expect(Math.max(...huge.map(({ rise }) => rise))).toBeCloseTo(3 * ONE_TONE, 6);
   });
 });
 
@@ -83,7 +86,7 @@ describe('Ver el bending: cuánto se estira', () => {
     [8, '2'],
     [12, '3'],
   ])('%i cuartos de tono se leen «%s», junto a lo más alto', (value, text) => {
-    expect(labels(upTo(value))).toEqual([{ text, time: near(1.5), x: 6.5, rise: near(value / 8) }]);
+    expect(labels(upTo(value))).toEqual([{ text, time: near(1.5), x: 6.5, rise: near((value / 4) * ONE_TONE) }]);
   });
 
   it('una cifra en cada máximo, en su primer instante', () => {
@@ -105,7 +108,7 @@ describe('Ver el bending: cuánto se estira', () => {
   it('con la nota sonando, la cifra que ya pasó se queda en la línea; al acabar la nota, se va', () => {
     const bend = [{ at: 0, value: 0 }, { at: 0.25, value: 4 }];
 
-    expect(labels(bend, 2.4)).toEqual([{ text: '1', time: 0, x: 6.5, rise: near(0.5) }]);
+    expect(labels(bend, 2.4)).toEqual([{ text: '1', time: 0, x: 6.5, rise: near(ONE_TONE) }]);
     expect(createScene([note({ bend })], 6).at(2.6, false, 4)).toEqual([]);
   });
 });
@@ -120,7 +123,7 @@ describe('Distinguir el bending previo', () => {
     const [first, second, third] = [previous, normal, late].map((event) => shown(event, 0));
 
     expect([first, second, third].map((found) => headShape(found!).marks)).toEqual([['↑'], [], []]);
-    expect(tailPoints(first!, CENTER)[0]).toEqual({ time: near(2), x: 6.5, rise: near(0.5) });
+    expect(tailPoints(first!, CENTER)[0]).toEqual({ time: near(2), x: 6.5, rise: near(ONE_TONE) });
     expect(tailPoints(second!, CENTER)[0]!.rise).toBe(0);
   });
 });
@@ -166,7 +169,7 @@ describe('Ver el vibrato', () => {
 
   it('Bending y vibrato: sube, ondula encima y muestra la cifra', () => {
     const both = { ...vibrato(false), bend: [{ at: 0, value: 0 }, { at: 0.2, value: 4 }] };
-    const raised = points(both).filter(({ time }) => time > 1.2).map(({ rise }) => rise - 0.5);
+    const raised = points(both).filter(({ time }) => time > 1.2).map(({ rise }) => rise - ONE_TONE);
 
     expect(heights(raised)).toEqual([expect.closeTo(-0.08, 2), expect.closeTo(0.08, 2)]);
     expect(tailLabels(shown(long(both)), CENTER).map(({ text }) => text)).toEqual(['1']);
@@ -175,7 +178,7 @@ describe('Ver el vibrato', () => {
 
 describe('Ver el slide', () => {
   const slide = (fret: number, target: number) =>
-    tailPoints(shown(note({ slideTo: { fret: target, at: 0.5 } }, { fret })), CENTER);
+    tailPoints(shown(note({ slideTo: { fret: target, from: 0, at: 0.5 } }, { fret })), CENTER);
 
   it('Slide del traste 5 al 8: empieza en el 5 y llega al 8 a los 0,5 s', () => {
     const points = slide(5, 8);
@@ -191,7 +194,7 @@ describe('Ver el slide', () => {
   });
 
   it('ya sonando, sale de la línea en el punto que toca en ese instante', () => {
-    const playing = tailPoints(shown(note({ slideTo: { fret: 8, at: 0.5 } }, { fret: 5 }), 2.25), CENTER);
+    const playing = tailPoints(shown(note({ slideTo: { fret: 8, from: 0, at: 0.5 } }, { fret: 5 }), 2.25), CENTER);
 
     expect(playing[0]).toEqual({ time: 0, x: near(6), rise: 0 });
     expect(playing.at(-1)).toEqual({ time: near(0.25), x: 7.5, rise: 0 });
@@ -234,7 +237,7 @@ describe('Ver el slide: sin destino', () => {
 
     expect(both.map(({ time }) => time)).toEqual([0, near(0.25)]);
     expect(Math.abs(both[0]!.to.x - CENTER)).toBeLessThan(0.6);
-    expect(strokes({ slideTo: { fret: 8, at: 0.5 } })).toEqual([]);
+    expect(strokes({ slideTo: { fret: 8, from: 0, at: 0.5 } })).toEqual([]);
   });
 });
 
@@ -276,7 +279,7 @@ describe('Orden y separación', () => {
 
     expect(at150).toEqual(at100);
     expect(at200).toEqual(at100);
-    expect([1, 1.25, 1.5].map((time) => pointAt(at200!, time).rise)).toEqual([near(0), near(0.5), near(0)]);
+    expect([1, 1.25, 1.5].map((time) => pointAt(at200!, time).rise)).toEqual([near(0), near(ONE_TONE), near(0)]);
   });
 });
 
@@ -286,7 +289,101 @@ describe('La estela con forma acaba donde acaba la carretera', () => {
 
     const points = tailPoints(shown(event), CENTER, 4);
 
-    expect(points.at(-1)).toEqual({ time: near(4), x: 6.5, rise: near(0.5) });
+    expect(points.at(-1)).toEqual({ time: near(4), x: 6.5, rise: near(ONE_TONE) });
     expect(points.every(({ time }) => time <= 4 + 1e-6)).toBe(true);
+  });
+});
+
+describe('Un salto de altura es un salto, no una rampa', () => {
+  const risesAt = (points: ReturnType<typeof tailPoints>, time: number) =>
+    points.filter((point) => Math.abs(point.time - time) <= 0.001).map(({ rise }) => rise);
+  const long = (bend: NonNullable<Techniques['bend']>) => note({ bend }, { duration: 2 });
+
+  it('plana hasta la ligada con bending previo, y ahí salta', () => {
+    const event = long([{ at: 0.5, value: 0 }, { at: 0.5, value: 4 }, { at: 1, value: 4 }]);
+    const points = tailPoints(shown(event), CENTER);
+
+    expect(risesAt(points, 1.5)).toEqual([0, near(ONE_TONE)]);
+    expect(points.filter(({ time }) => time < 1.5 - 0.001).map(({ rise }) => rise)).toEqual([0]);
+  });
+
+  it('mantenida arriba hasta la ligada que empieza sin estirar, y ahí cae', () => {
+    const event = long([
+      { at: 0, value: 0 },
+      { at: 0.5, value: 4 },
+      { at: 1.5, value: 4 },
+      { at: 1.5, value: 0 },
+      { at: 2, value: 4 },
+    ]);
+    const points = tailPoints(shown(event), CENTER);
+
+    expect(risesAt(points, 2.5)).toEqual([near(ONE_TONE), 0]);
+    const held = points.filter(({ time }) => time > 1.5 - 0.001 && time < 2.5 - 0.001);
+    expect(held.map(({ rise }) => rise)).toEqual(held.map(() => near(ONE_TONE)));
+  });
+
+  it('pasado el salto, la estela empieza en la altura nueva', () => {
+    const event = long([{ at: 0.5, value: 0 }, { at: 0.5, value: 4 }]);
+
+    expect(tailPoints(shown(event, 2.5), CENTER)[0]).toEqual({ time: 0, x: 6.5, rise: near(ONE_TONE) });
+  });
+});
+
+describe('Ver el slide: desde una nota ligada', () => {
+  const event = note({ slideTo: { fret: 9, from: 0.5, at: 1 } }, { fret: 5, duration: 1 });
+
+  it('la estela sigue en su traste hasta que empieza la ligada con el slide, y de ahí va al destino', () => {
+    const points = tailPoints(shown(event), CENTER);
+
+    expect(points.map(({ time, x }) => [time, x])).toEqual([
+      [near(1), 4.5],
+      [near(1.5), 4.5],
+      [near(2), 8.5],
+    ]);
+  });
+
+  it('ya sonando, sale de la línea en el punto que toca', () => {
+    expect(tailPoints(shown(event, 2.25), CENTER)[0]!.x).toBe(4.5);
+    expect(tailPoints(shown(event, 2.75), CENTER)[0]!.x).toBeCloseTo(6.5, 6);
+  });
+});
+
+describe('Ver el vibrato: al cruzar una ligadura', () => {
+  const spans = (first: boolean, second: boolean) => ({
+    vibrato: [
+      { from: 0, to: 0.51, wide: first },
+      { from: 0.51, to: 1, wide: second },
+    ],
+  });
+  const waving = (techniques: Techniques) => tailPoints(shown(note(techniques, { duration: 1 })), CENTER);
+  /** La altura en el instante de la nota en que se unen las dos ligadas: ahí la onda no está en la cuerda. */
+  const atTie = (techniques: Techniques) => pointAt(waving(techniques), 1.51).rise;
+  const wave = (amplitude: number) => near(amplitude * Math.sin((2 * Math.PI * 0.51) / 0.15));
+
+  it.each([
+    { testCase: 'dos normales: la onda sigue', first: false, second: false, amplitude: 0.08 },
+    { testCase: 'dos amplios: la onda sigue', first: true, second: true, amplitude: 0.16 },
+    { testCase: 'de normal a amplio: cambia de tamaño sin pasar por la cuerda', first: false, second: true, amplitude: 0.16 },
+  ])('$testCase', ({ first, second, amplitude }) => {
+    expect(atTie(spans(first, second))).toEqual(wave(amplitude));
+  });
+
+  it('del mismo tipo, cada punto está donde estaría con un solo tramo', () => {
+    for (const { time, rise } of waving(spans(false, false))) {
+      const instant = time - 1;
+      const onString = instant > 1 - 1e-6;
+      expect(rise).toBeCloseTo(onString ? 0 : 0.08 * Math.sin((2 * Math.PI * instant) / 0.15), 6);
+    }
+  });
+});
+
+describe('La cifra del bending se lee de lejos', () => {
+  it('crece con la distancia, menos de lo que la perspectiva la encoge, y con tope', () => {
+    const sizes = [0, 10, 20, 40, 60].map(labelSize);
+
+    expect(sizes[0]).toBeCloseTo(0.6, 6);
+    expect(sizes[2]).toBeCloseTo(1.2, 6);
+    expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
+    expect(sizes[4]).toBeCloseTo(1.8, 6);
   });
 });

@@ -259,6 +259,11 @@ const ARTICULATIONS = [
 ];
 exportScore('articulations.gp', 'Articulaciones', 'Trastazo', ARTICULATIONS);
 
+// Saltos de altura entre notas ligadas.
+exportScore('articulation-ties.gp', 'Articulaciones ligadas', 'Trastazo', [
+  guitar('Saltos', ':2 5.3{be (0 0 20 4)}{d} :4 -.3{be (0 0 60 4)} | :4 5.3 -.3{be (0 4 60 4)} r r'),
+]);
+
 // Un bending antes y después de un cambio de tempo, dentro de un compás que se repite.
 exportScore('articulation-tempos.gp', 'Articulaciones con tempo', 'Trastazo', [
   guitar('Tempo', '\\ro \\rc 2 :4 5.3{be (0 0 60 4)} -.3{tempo 60} r r'),

@@ -341,7 +341,7 @@ describe('Estela de las notas cortas con técnica', () => {
     const events = [
       short(2, bend),
       short(2.2, { vibrato: [{ from: 0, to: 0.1, wide: false }] }),
-      short(2.4, { slideTo: { fret: 8, at: 0.1 } }),
+      short(2.4, { slideTo: { fret: 8, from: 0, at: 0.1 } }),
       short(2.6, { slideIn: 'below' }),
       short(2.8, { slideOut: 'up' }),
       short(3, { palmMute: true, harmonic: true, touch: 'H' }),

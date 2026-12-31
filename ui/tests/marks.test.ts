@@ -108,7 +108,7 @@ describe('Notas que no se comprueban: las que llevan bending', () => {
     const events: NoteEvent[] = [
       { ...note(1), techniques: { vibrato: [{ from: 0, to: 0.1, wide: false }] } },
       { ...note(2), techniques: { palmMute: true, harmonic: true } },
-      { ...note(3), techniques: { slideTo: { fret: 8, at: 0.1 } } },
+      { ...note(3), techniques: { slideTo: { fret: 8, from: 0, at: 0.1 } } },
     ];
 
     expect(frets(events)).toEqual([[1, [5]], [2, [5]], [3, [5]]]);
