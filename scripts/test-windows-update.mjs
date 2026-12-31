@@ -65,6 +65,7 @@ namespace Trastazo {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern int GetWindowLongW(IntPtr window, int index);
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint message, IntPtr first, IntPtr second);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
@@ -182,11 +183,11 @@ const readDialog = () =>
       } | ConvertTo-Json -Compress
     }`)
 
-/** Para entender un fallo: todas las ventanas de la app y todos sus hijos, también los ocultos. */
+/** Para entender un fallo: las ventanas de la app, si han dejado de responder y todos sus hijos. */
 const dumpWindows = () =>
   automate(`
     ConvertTo-Json -Depth 4 -Compress -InputObject @(TopWindows | ForEach-Object {
-      @{ window = Describe $_; children = @($Win32::Children($_) | ForEach-Object { Describe $_ }) }
+      @{ window = Describe $_; hung = $Win32::IsHungAppWindow($_); children = @($Win32::Children($_) | ForEach-Object { Describe $_ }) }
     })`)
 
 async function waitForDialog(text, seconds = 90) {
@@ -209,10 +210,16 @@ async function waitForDialog(text, seconds = 90) {
 
 const pressButton = (name) => automate(`PressButton '${name}'`)
 
-async function closeDialog() {
-  // WM_CLOSE, como el aspa de la ventana.
-  automate(`$Win32::PostMessageW((Dialog), 0x0010, [System.IntPtr]::Zero, [System.IntPtr]::Zero) | Out-Null`)
-  await waitFor('que se cierre la ventana de actualización', () => !readDialog())
+/** Con el botón que se diga o, sin él, con WM_CLOSE, como el aspa. */
+async function closeDialog(button) {
+  if (button) pressButton(button)
+  else automate(`$Win32::PostMessageW((Dialog), 0x0010, [System.IntPtr]::Zero, [System.IntPtr]::Zero) | Out-Null`)
+  try {
+    await waitFor('que se cierre la ventana de actualización', () => !readDialog())
+  } catch (error) {
+    console.error('Ventanas de la app:', JSON.stringify(dumpWindows()))
+    throw error
+  }
 }
 
 /** «Trastazo» → «Buscar actualizaciones…». El menú de JUCE se cierra si la app no está delante. */
@@ -409,7 +416,8 @@ async function main([version, captures]) {
     await waitForDialog(expected)
     captureScreen(join(captures, capture))
     assert.ok(downloads() > before, 'No ha llegado a descargar')
-    await closeDialog()
+    // En este estado, WM_CLOSE no la cerró en GitHub: se pulsa su botón.
+    await closeDialog('Cancelar')
     await sleep(3000)
     assert.ok(isRunning(), 'La app se ha cerrado')
     assert.equal(installedVersion(), version, 'Se ha instalado')
