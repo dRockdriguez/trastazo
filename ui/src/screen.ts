@@ -15,6 +15,8 @@ import { createSound } from './sound';
 import { createSoundBridge } from './sound-bridge';
 import { nextTabStop } from './tab-order';
 import { createTracksPanel } from './tracks-panel';
+import { createUpdateBridge } from './update-bridge';
+import { createUpdateNotice } from './update-notice';
 import { createVideoBridge } from './video-bridge';
 import { canRecord, prepare } from './video-encoder';
 
@@ -131,6 +133,9 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
       playback.selectTrack(playedTrack);
     },
   }, backToLibrary);
+
+  const updates = createUpdateBridge(window);
+  if (updates) preparation.element.firstElementChild!.after(createUpdateNotice(updates));
 
   const backButton = createButton('Volver a la preparación');
   const backToPreparation = () => {
