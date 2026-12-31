@@ -41,7 +41,7 @@ La app todavía no puntúa lo que tocas.
 En la app de Mac y Windows, el botón **Afinar** está en la preparación, junto a «Sonido», y en el juego, donde además pausa la canción. Se cierra con «Cerrar» o con Esc.
 
 - Pide las cuerdas de la afinación de la pista elegida, también las de bajo de 5 cuerdas o Drop D. Sin pista o con una de batería, eliges guitarra o bajo, con afinación estándar. La cejilla no se tiene en cuenta.
-- Reconoce solo la cuerda que suena y dice «Tensa» o «Afloja», con una aguja y la diferencia en centésimas de semitono respecto a La = 440 Hz. A 3 centésimas o menos sale «Afinada» y la cuerda queda señalada hasta que se cierra.
+- Reconoce solo la cuerda que suena y dice «Tensa» o «Afloja», con una aguja y la diferencia en centésimas de semitono respecto a La = 440 Hz. A 3 centésimas o menos sale «Afinada» y la cuerda queda señalada, para ver cuáles faltan. La marca se quita si vuelve a sonar desafinada, y todas se borran al cerrar.
 - Al pulsar una cuerda se fija, y se compara siempre con ella. Al pulsarla otra vez se suelta.
 - Escucha la señal limpia, aunque «Escuchar mi guitarra» esté apagado, y mientras está abierto tu instrumento no suena por la app. El monitor directo de la interfaz no pasa por la app y no se puede silenciar desde ella.
 - Si falta la entrada o el permiso del micrófono, dice cómo arreglarlo.
