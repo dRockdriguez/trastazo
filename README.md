@@ -81,7 +81,7 @@ El menú **Medidas** copia las imágenes por segundo y los cortes de audio desde
 
 ## Actualizar la app de Mac
 
-Al abrirse, la app mira si hay una versión más nueva. Si la hay, la preparación lo avisa con el botón «Actualizar», que enseña las novedades y deja instalarla o dejarlo para luego. No se descarga nada sin confirmarlo. También se puede buscar con **Trastazo**, «Buscar actualizaciones…», en la barra de menús.
+Al abrirse, la app mira si hay una versión más nueva. Si la hay, la biblioteca y la preparación lo avisan con el botón «Actualizar», que enseña las novedades y deja instalarla o dejarlo para luego. No se descarga nada sin confirmarlo. También se puede buscar con **Trastazo**, «Buscar actualizaciones…», en la barra de menús.
 
 La primera versión que sabe actualizarse se instala a mano, como se explica arriba. Para actualizarse, la app tiene que estar en Aplicaciones, no abierta desde `Trastazo.dmg`.
 
