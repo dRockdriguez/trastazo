@@ -18,24 +18,24 @@
 
 ## 3. Escena y formas
 
-- [ ] 3.1 Las notas cortas con bending, vibrato o slide llevan estela; las demás cortas, no. La zona de la mano no cambia por ello.
-- [ ] 3.2 Estela del bending: alcanza cada punto en su instante y sube hacia arriba con los dos órdenes de cuerdas.
-- [ ] 3.3 Cifras de cuánto se estira (¼ a 3), en cada máximo, también con la nota sonando.
-- [ ] 3.4 Flecha y estela ya arriba en el bending previo; sin flecha en el normal.
-- [ ] 3.5 Onda del vibrato, mayor en el amplio, solo en su tramo y sumada al bending.
-- [ ] 3.6 Estela del slide hasta el traste y el instante del destino, también hacia abajo y con cuerda al aire.
-- [ ] 3.7 Trazos cortos de los slides sin destino.
-- [ ] 3.8 Cabeza más pequeña con H, P o T, marca PM, estela apagada y rombo de los armónicos, también combinados.
-- [ ] 3.9 La separación (100, 150 y 200 %) no cambia los instantes de ningún punto.
+- [x] 3.1 Las notas cortas con bending, vibrato o slide llevan estela; las demás cortas, no. La zona de la mano no cambia por ello.
+- [x] 3.2 Estela del bending: alcanza cada punto en su instante y sube hacia arriba con los dos órdenes de cuerdas.
+- [x] 3.3 Cifras de cuánto se estira (¼ a 3), en cada máximo, también con la nota sonando.
+- [x] 3.4 Flecha y estela ya arriba en el bending previo; sin flecha en el normal.
+- [x] 3.5 Onda del vibrato, mayor en el amplio, solo en su tramo y sumada al bending.
+- [x] 3.6 Estela del slide hasta el traste y el instante del destino, también hacia abajo y con cuerda al aire.
+- [x] 3.7 Trazos cortos de los slides sin destino.
+- [x] 3.8 Cabeza más pequeña con H, P o T, marca PM, estela apagada y rombo de los armónicos, también combinados.
+- [x] 3.9 La separación (100, 150 y 200 %) no cambia los instantes de ningún punto.
 
 ## 4. Dibujo y leyenda
 
-- [ ] 4.1 `highway`: cintas de las estelas, cifras, marcas, flecha, trazos, cabeza pequeña y rombo (con su borde de «próxima»), comparados a ojo con el boceto en el navegador, con las dos órdenes de cuerdas y las tres separaciones; una pista sin técnicas se ve como antes. Ampliar `demo.gp` con cada técnica.
-- [ ] 4.2 Leyenda de guitarra y bajo con bending, bending previo, vibrato, slide, H/P/T, palm mute y armónico; la de batería no cambia.
+- [x] 4.1 `highway`: cintas de las estelas, cifras, marcas, flecha, trazos, cabeza pequeña y rombo (con su borde de «próxima»), comparados a ojo con el boceto en el navegador, con las dos órdenes de cuerdas y las tres separaciones; una pista sin técnicas se ve como antes. Ampliar `demo.gp` con cada técnica.
+- [x] 4.2 Leyenda de guitarra y bajo con bending, bending previo, vibrato, slide, H/P/T, palm mute y armónico; la de batería no cambia.
 
 ## 5. Formatos
 
-- [ ] 5.1 Generar `articulations.gpx`, `.gp3`, `.gp4` y `.gp5` (PyGuitarPro 0.11 en un entorno temporal) y comprobar que dan las mismas técnicas que el `.gp`, salvo las que el formato no guarda.
+- [x] 5.1 Generar `articulations.gpx`, `.gp3`, `.gp4` y `.gp5` (PyGuitarPro 0.11 en un entorno temporal) y comprobar que dan las mismas técnicas que el `.gp`, salvo las que el formato no guarda.
 
 ## 6. Pruebas de David (con el instrumento)
 

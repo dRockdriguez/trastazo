@@ -235,6 +235,8 @@ describe('Qué se ilumina', () => {
       group,
       // Las que ya se han tocado se mantienen.
       tail: timeLeft < 0 ? 1 : 0,
+      long: timeLeft < 0,
+      elapsed: -timeLeft,
       level: string - 1,
       color: '#ffffff',
       text: String(fret),
@@ -325,5 +327,35 @@ describe('Destello al acertar: las notas con bending no destellan', () => {
 
     expect(scene.squaresAt(2, LOW_AT_BOTTOM).map(({ fret }) => fret)).toEqual([5, 7]);
     expect(scene.squaresAt(3, LOW_AT_BOTTOM)).toEqual([]);
+  });
+});
+
+describe('Estela de las notas cortas con técnica', () => {
+  const short = (start: number, techniques?: NonNullable<import('../src/timeline').NoteEvent['techniques']>) => ({
+    ...note({ start, duration: 0.1 }),
+    ...(techniques && { techniques }),
+  });
+  const bend = { bend: [{ at: 0, value: 0 }, { at: 0.1, value: 4 }] };
+
+  it('Nota corta con técnica: las de bending, vibrato y slide llevan estela; las demás, no', () => {
+    const events = [
+      short(2, bend),
+      short(2.2, { vibrato: [{ from: 0, to: 0.1, wide: false }] }),
+      short(2.4, { slideTo: { fret: 8, at: 0.1 } }),
+      short(2.6, { slideIn: 'below' }),
+      short(2.8, { slideOut: 'up' }),
+      short(3, { palmMute: true, harmonic: true, touch: 'H' }),
+      short(3.2),
+    ];
+    const tenth = expect.closeTo(0.1, 6);
+    const shown = createScene(events, 6).at(2, LOW_AT_BOTTOM, VISIBLE);
+
+    expect(shown.map(({ tail }) => tail)).toEqual([tenth, tenth, tenth, tenth, tenth, 0, 0]);
+  });
+
+  it('la zona de la mano no cambia: una corta ya tocada no la sujeta aunque lleve estela', () => {
+    const events = [{ ...short(2, bend), fret: 3, duration: 0.3 }, note({ start: 2.5, fret: 12 })];
+
+    expect(handZone(createScene(events, 6).at(2.1, LOW_AT_BOTTOM, VISIBLE))).toEqual({ from: 12, to: 15 });
   });
 });
