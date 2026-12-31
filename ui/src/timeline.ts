@@ -1,5 +1,5 @@
 import type { DrumPiece, HiHatStroke } from './drums';
-import type { Score } from './score-reader';
+import type { Score, Techniques } from './score-reader';
 import type { SongClick } from './sound-bridge';
 
 /** Una nota cada vez que suena. En una repetición, la misma nota da varios eventos. */
@@ -16,6 +16,8 @@ export interface NoteEvent {
   key: number;
   /** No se vuelve a picar. */
   unpicked: boolean;
+  /** Solo si la nota lleva alguna. Los tiempos van en segundos desde `start`. */
+  techniques?: Techniques;
 }
 
 /** Un golpe de batería cada vez que suena. */
@@ -123,9 +125,11 @@ export function createTimeline(score: Score): Timeline {
     duration,
     barBoundaries: [...passes.map(({ start }) => start), duration],
     events: (track) =>
-      inPlayOrder(score.tracks[track]!.notes, ({ position, duration, string, fret, dead, key, unpicked }, secondsAt) => {
+      inPlayOrder(score.tracks[track]!.notes, ({ position, duration, string, fret, dead, key, unpicked, techniques }, secondsAt) => {
         const start = secondsAt(position);
-        return { start, duration: secondsAt(position + duration) - start, string, fret, dead, key, unpicked };
+        const event: NoteEvent = { start, duration: secondsAt(position + duration) - start, string, fret, dead, key, unpicked };
+        if (techniques) event.techniques = inSeconds(techniques, (quarters) => secondsAt(position + quarters) - start);
+        return event;
       }),
     drumEvents: (track) =>
       inPlayOrder(score.tracks[track]!.hits, ({ position, piece, hiHatStroke }, secondsAt) => ({
@@ -153,6 +157,19 @@ export function createTimeline(score: Score): Timeline {
       const { numerator, denominator } = score.timeSignatures[bar - 1]!;
       return { beats: numerator, secondsPerBeat: (4 / denominator) * secondsPerQuarterAt(writtenSeconds) };
     },
+  };
+}
+
+/** Las mismas técnicas con sus tiempos, que vienen en negras desde el inicio de la nota, pasados a segundos. */
+function inSeconds(techniques: Techniques, secondsAfter: (quarters: number) => number): Techniques {
+  const { bend, vibrato, slideTo } = techniques;
+  return {
+    ...techniques,
+    ...(bend && { bend: bend.map(({ at, value }) => ({ at: secondsAfter(at), value })) }),
+    ...(vibrato && {
+      vibrato: vibrato.map(({ from, to, wide }) => ({ from: secondsAfter(from), to: secondsAfter(to), wide })),
+    }),
+    ...(slideTo && { slideTo: { fret: slideTo.fret, at: secondsAfter(slideTo.at) } }),
   };
 }
 

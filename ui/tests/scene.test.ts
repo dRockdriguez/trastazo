@@ -310,3 +310,20 @@ describe('Qué se ilumina', () => {
     expect(handZone(scene.at(3, false, VISIBLE))).toMatchObject({ from: 3 });
   });
 });
+
+describe('Destello al acertar: las notas con bending no destellan', () => {
+  const bend = { bend: [{ at: 0, value: 0 }, { at: 0.25, value: 4 }] };
+
+  it('en un acorde brillan solo las demás, también la muerta y la de otra técnica', () => {
+    const events = [
+      { ...note({ start: 2, string: 1, fret: 3 }), techniques: bend },
+      note({ start: 2, string: 2, fret: 5, dead: true }),
+      { ...note({ start: 2, string: 3, fret: 7 }), techniques: { palmMute: true as const } },
+      { ...note({ start: 3, string: 1 }), techniques: bend },
+    ];
+    const scene = createScene(events, 6);
+
+    expect(scene.squaresAt(2, LOW_AT_BOTTOM).map(({ fret }) => fret)).toEqual([5, 7]);
+    expect(scene.squaresAt(3, LOW_AT_BOTTOM)).toEqual([]);
+  });
+});

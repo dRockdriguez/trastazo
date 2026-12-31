@@ -57,6 +57,26 @@ export interface Note {
   key: number;
   /** No se vuelve a picar: hammer-on, pull-off, ligado con la mano izquierda o destino de un slide ligado. */
   unpicked: boolean;
+  /** Solo si la nota lleva alguna. Los tiempos van en negras desde su inicio. */
+  techniques?: Techniques;
+}
+
+/** Cómo se toca una nota. Los tiempos se miden desde su inicio. */
+export interface Techniques {
+  /** Cuánto está estirada la cuerda, en cuartos de tono. */
+  bend?: { at: number; value: number }[];
+  /** Los tramos en los que ondula. `wide` es el amplio. */
+  vibrato?: { from: number; to: number; wide: boolean }[];
+  /** El traste al que desliza y el instante en que llega: el inicio de la nota de destino. */
+  slideTo?: { fret: number; at: number };
+  /** De dónde viene un slide de entrada. */
+  slideIn?: 'below' | 'above';
+  /** Hacia dónde sale un slide sin nota de destino. */
+  slideOut?: 'up' | 'down';
+  /** La letra de hammer-on, pull-off o tapping. */
+  touch?: 'H' | 'P' | 'T';
+  palmMute?: true;
+  harmonic?: true;
 }
 
 export interface DrumHit {

@@ -1,20 +1,20 @@
 ## 1. Leer las técnicas
 
-- [ ] 1.1 Bending de una nota: puntos en negras y valores en cuartos de tono, con la partitura de prueba `articulations.gp` en `generate.mjs`. Una nota sin técnicas no tiene `techniques`.
-- [ ] 1.2 Bending previo y bending que sigue en notas ligadas, con y sin puntos propios.
-- [ ] 1.3 Vibrato normal y amplio, con su tramo dentro de la cadena ligada; el de la palanca no cuenta.
-- [ ] 1.4 Slide con destino: traste e instante, también si el slide está en la última nota ligada.
-- [ ] 1.5 Slide de entrada y de salida sin destino.
-- [ ] 1.6 Letra H, P o T: hammer-on, pull-off, tapping y ligado con la mano izquierda.
-- [ ] 1.7 Palm mute y armónicos.
-- [ ] 1.8 Varias técnicas en una nota y, en un acorde, cada nota solo las suyas.
-- [ ] 1.9 `timeline`: tiempos de las técnicas en segundos, con cambio de tempo y con repetición.
+- [x] 1.1 Bending de una nota: puntos en negras y valores en cuartos de tono, con la partitura de prueba `articulations.gp` en `generate.mjs`. Una nota sin técnicas no tiene `techniques`.
+- [x] 1.2 Bending previo y bending que sigue en notas ligadas, con y sin puntos propios.
+- [x] 1.3 Vibrato normal y amplio, con su tramo dentro de la cadena ligada; el de la palanca no cuenta.
+- [x] 1.4 Slide con destino: traste e instante, también si el slide está en la última nota ligada.
+- [x] 1.5 Slide de entrada y de salida sin destino.
+- [x] 1.6 Letra H, P o T: hammer-on, pull-off, tapping y ligado con la mano izquierda.
+- [x] 1.7 Palm mute y armónicos.
+- [x] 1.8 Varias técnicas en una nota y, en un acorde, cada nota solo las suyas.
+- [x] 1.9 `timeline`: tiempos de las técnicas en segundos, con cambio de tempo y con repetición.
 
 ## 2. Comprobación y destello
 
-- [ ] 2.1 `checkedGroups`: las notas con bending no se comprueban; en un acorde cuentan las demás; un acorde entero con bending no cuenta; con otras técnicas se comprueban como ahora.
-- [ ] 2.2 `squaresAt`: las notas con bending no destellan; las demás, como ahora.
-- [ ] 2.3 Pantalla: con una pista con bendings, los porcentajes y destellos salen solo de las demás notas.
+- [x] 2.1 `checkedGroups`: las notas con bending no se comprueban; en un acorde cuentan las demás; un acorde entero con bending no cuenta; con otras técnicas se comprueban como ahora.
+- [x] 2.2 `squaresAt`: las notas con bending no destellan; las demás, como ahora.
+- [x] 2.3 Pantalla: con una pista con bendings, los porcentajes y destellos salen solo de las demás notas.
 
 ## 3. Escena y formas
 

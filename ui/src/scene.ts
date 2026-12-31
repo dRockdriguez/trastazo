@@ -38,14 +38,14 @@ export interface VisibleFlash extends Square {
 export interface HighwayScene {
   /** Notas que suenan en ese segundo de la canción o que llegan en los `visibleSeconds` siguientes. */
   at(seconds: number, lowOnTop: boolean, visibleSeconds: number): VisibleNote[];
-  /** Los cuadrados de todas las notas que empiezan en ese segundo, se vean todavía o no. */
+  /** Los cuadrados de las notas sin bending que empiezan en ese segundo, se vean todavía o no. */
   squaresAt(start: number, lowOnTop: boolean): Square[];
 }
 
 /** Los eventos van ordenados por su inicio. */
 export function createScene(events: NoteEvent[], stringCount: number): HighwayScene {
   let latestEnd = -Infinity;
-  const notes = events.map(({ start, duration, string, fret, dead }) => {
+  const notes = events.map(({ start, duration, string, fret, dead, techniques }) => {
     const end = start + duration;
     latestEnd = Math.max(latestEnd, end);
     return {
@@ -59,6 +59,8 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
       fret,
       text: dead ? 'X' : String(fret),
       open: fret === 0,
+      /** No se comprueban, así que tampoco destellan. */
+      bent: techniques?.bend !== undefined,
       group: null as number | null,
     };
   });
@@ -97,7 +99,8 @@ export function createScene(events: NoteEvent[], stringCount: number): HighwaySc
     squaresAt(start, lowOnTop) {
       const squares: Square[] = [];
       for (let i = firstIndexWhere(notes, (note) => note.start >= start); notes[i]?.start === start; i++) {
-        const { string, color, fret, open } = notes[i]!;
+        const { string, color, fret, open, bent } = notes[i]!;
+        if (bent) continue;
         squares.push({ level: stringLevel(string, stringCount, lowOnTop), color, fret, open });
       }
       return squares;
