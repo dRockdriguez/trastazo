@@ -67,6 +67,8 @@ export interface DrumHit {
   piece: DrumPiece;
   /** null si no es el charles. */
   hiHatStroke: HiHatStroke | null;
+  /** Solo está si es un adorno: se dibuja, pero no se puntúa. */
+  grace?: true;
 }
 
 export interface Tempo {

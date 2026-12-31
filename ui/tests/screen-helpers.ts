@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 import type { DrumsView, Highway, StringsView, View } from '../src/highway';
 import type { LibraryEnvironment, VideoEnvironment } from '../src/playback-panel';
 import { createScreen } from '../src/screen';
-import type { NoteMarks, SoundBridge, SoundCommand, SoundState, TunerReading } from '../src/sound-bridge';
+import type { DrumHitReading, NoteMarks, SoundBridge, SoundCommand, SoundState, TunerReading } from '../src/sound-bridge';
 import { isVisible } from './fake-dialog';
 import { readTestScore } from './helpers';
 
@@ -95,6 +95,10 @@ export type CheckedNotesCommand = Extract<SoundCommand, { type: 'setCheckedNotes
 
 const isCheckedNotes = (command: SoundCommand): command is CheckedNotesCommand => command.type === 'setCheckedNotes';
 
+export type CheckedDrumsCommand = Extract<SoundCommand, { type: 'setCheckedDrums' }>;
+
+const isCheckedDrums = (command: SoundCommand): command is CheckedDrumsCommand => command.type === 'setCheckedDrums';
+
 /** Lo que haría la app de escritorio al otro lado del puente. */
 export interface FakeDesktopApp {
   bridge: SoundBridge;
@@ -104,15 +108,19 @@ export interface FakeDesktopApp {
   songCommands(): SongCommand[];
   /** Las notas a comprobar, en el orden en que han llegado. */
   checkedNotes(): CheckedNotesCommand[];
+  /** Los golpes de batería a comprobar, en el orden en que han llegado. */
+  checkedDrums(): CheckedDrumsCommand[];
   frameReports(): Extract<SoundCommand, { type: 'reportFrames' }>[];
   stateSubscriptions(): number;
   /** Manda el estado completo: el anterior con estos cambios. */
   sendState(changes?: Partial<SoundState>): void;
   sendInputLevel(peak: number): void;
-  /** Manda resultados de las últimas notas que ha pedido comprobar la página. */
-  sendNoteMarks(marks: NoteMarks['marks']): void;
+  /** Manda resultados de las últimas notas que ha pedido comprobar la página. `early` son golpes adelantados. */
+  sendNoteMarks(marks: NoteMarks['marks'], early?: number[]): void;
   /** Lo que oye el afinador, en hercios, o null. */
   sendTunerReading(hz: number | null): void;
+  /** Un golpe de la batería: el número MIDI y la pieza que tiene asignada, o null. */
+  sendDrumHit(hit: DrumHitReading): void;
 }
 
 export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
@@ -121,6 +129,7 @@ export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
   const sent: SoundCommand[] = [];
   const markListeners: ((marks: NoteMarks) => void)[] = [];
   const readingListeners: ((reading: TunerReading) => void)[] = [];
+  const hitListeners: ((hit: DrumHitReading) => void)[] = [];
   let current = initialState;
   return {
     bridge: {
@@ -129,11 +138,19 @@ export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
       onAudioClock: () => {},
       onNoteMarks: (listener) => void markListeners.push(listener),
       onTunerReading: (listener) => void readingListeners.push(listener),
+      onDrumHit: (listener) => void hitListeners.push(listener),
       send: (command) => void sent.push(command),
     },
     commands: () =>
-      sent.filter((command) => command.type !== 'reportFrames' && !isSongCommand(command) && !isCheckedNotes(command)),
+      sent.filter(
+        (command) =>
+          command.type !== 'reportFrames' &&
+          !isSongCommand(command) &&
+          !isCheckedNotes(command) &&
+          !isCheckedDrums(command),
+      ),
     checkedNotes: () => sent.filter(isCheckedNotes),
+    checkedDrums: () => sent.filter(isCheckedDrums),
     songCommands: () => sent.filter(isSongCommand),
     frameReports: () => sent.filter((command) => command.type === 'reportFrames'),
     stateSubscriptions: () => stateListeners.length,
@@ -143,13 +160,17 @@ export function createFakeDesktopApp(initialState: SoundState): FakeDesktopApp {
       for (const listener of stateListeners) listener(structuredClone(current));
       frame();
     },
-    sendNoteMarks(marks) {
+    sendNoteMarks(marks, early) {
       const { target } = sent.filter(isCheckedNotes).at(-1)!;
-      for (const listener of markListeners) listener({ target, marks });
+      for (const listener of markListeners) listener({ target, marks, ...(early && { early }) });
       frame();
     },
     sendTunerReading(hz) {
       for (const listener of readingListeners) listener({ hz });
+      frame();
+    },
+    sendDrumHit(hit) {
+      for (const listener of hitListeners) listener(hit);
       frame();
     },
     sendInputLevel(peak) {

@@ -1,4 +1,4 @@
-import { createDrumScene } from './drum-scene';
+import { createDrumScene, drumFlash } from './drum-scene';
 import { No3DError, type Highway, type View } from './highway';
 import { createButton, createPercentageSlider, createToggle, type PercentageSlider } from './elements';
 import type { LibraryBridge } from './library-bridge';
@@ -6,7 +6,7 @@ import { createScene, visibleBoundaries } from './scene';
 import type { Score, Track } from './score-reader';
 import { createTimeline, type Timeline } from './timeline';
 import { createLegend } from './legend';
-import { checkedGroups, type CheckedGroup, type Marks } from './marks';
+import { checkedGroups, checkedHits, type CheckedGroup, type CheckedHit, type Marks } from './marks';
 import { createMinimap } from './minimap';
 import { createPlayer, type Player } from './player';
 import { createPractice, type Practice } from './practice';
@@ -78,12 +78,11 @@ interface Song {
   practice: Practice;
 }
 
-/** La pista cuyas notas tiene la app para comprobar. Las de batería van sin cuerdas ni notas. */
-interface CheckedTrack {
-  index: number;
-  strings: number[];
-  groups: CheckedGroup[];
-}
+/** La pista cuyas notas o golpes tiene la app para comprobar. */
+type CheckedTrack = { index: number } & (
+  | { kind: 'strings'; strings: number[]; groups: CheckedGroup[] }
+  | { kind: 'drums'; hits: CheckedHit[] }
+);
 
 /** Lo que se ve de una pista en ese segundo de la canción. */
 type ViewAt = (seconds: number) => View;
@@ -91,7 +90,7 @@ type ViewAt = (seconds: number) => View;
 /**
  * `tracksPanel` se ve encima de la autopista, enfrente de la leyenda.
  * `noteSpacing` dice cuánto se separan las notas y va detrás de la velocidad.
- * `marks` guarda la cuenta de aciertos y fallos y los destellos.
+ * `marks` guarda la cuenta de aciertos y fallos y los destellos de la guitarra, y `drumMarks`, los de la batería.
  * `metronome` y `recording` van con los demás controles, y son null en el navegador, sin la app de escritorio.
  */
 export function createPlaybackPanel(
@@ -100,6 +99,7 @@ export function createPlaybackPanel(
   noteSpacing: PercentageSlider,
   metronome: HTMLElement | null,
   marks: Marks,
+  drumMarks: Marks<CheckedHit>,
   recording: Recording | null,
 ): PlaybackPanel {
   const minimap = createMinimap({ seek: seekToBar, setLoop });
@@ -201,6 +201,7 @@ export function createPlaybackPanel(
     // En la preparación no se ve nada de esto, pero los destellos se gastan igual: no salen al volver.
     if (element.closest('[hidden]')) {
       marks.flashes(environment.frameNow());
+      drumMarks.flashes(environment.frameNow());
       return;
     }
     const { score, timeline, player } = song;
@@ -221,10 +222,10 @@ export function createPlaybackPanel(
     recording?.addImage(highway.canvas);
   });
 
-  /** Solo con las notas de una pista de cuerda en la app y la guitarra encendida. */
+  /** En la app: en las de cuerda con la guitarra encendida, y en las de batería con ella conectada. */
   function showScore(): void {
-    // Las de batería van sin cuerdas, y en el navegador no hay ninguna pista.
-    const current = checkedTrack?.strings.length ? marks.score() : null;
+    // En el navegador no hay ninguna pista.
+    const current = checkedTrack && (checkedTrack.kind === 'drums' ? drumMarks : marks).score();
     setHidden(score, current === null);
     if (!current) return;
     const { correct, incorrect } = current;
@@ -299,6 +300,7 @@ export function createPlaybackPanel(
         return {
           kind: 'drums',
           hits: scene.at(seconds, visible),
+          flashes: drumMarks.flashes(environment.frameNow()).map(({ item, age }) => drumFlash(item.piece, age)),
           barBoundaries: visibleBoundaries(barBoundaries, seconds, visible),
           separation,
         };
@@ -332,22 +334,39 @@ export function createPlaybackPanel(
     if (!environment.sound || index === checkedTrack?.index) return;
     checkedTrack =
       kind === 'drums'
-        ? { index, strings: [], groups: [] }
-        : { index, strings, groups: checkedGroups(timeline.events(index)) };
+        ? { index, kind, hits: checkedHits(timeline.drumEvents(index)) }
+        : { index, kind: 'strings', strings, groups: checkedGroups(timeline.events(index)) };
     sendCheckedNotes(0);
   }
 
   /** Manda a la app de escritorio lo que tiene que comprobar desde `since`, con la cuenta a cero. */
   function sendCheckedNotes(since: number): void {
     if (!environment.sound || !checkedTrack) return;
-    const { strings, groups } = checkedTrack;
-    marks.check(++target, groups);
+    const newTarget = ++target;
+    const isDrums = checkedTrack.kind === 'drums';
+    // Con batería, las de cuerda van vacías, para que la app deje de comprobarlas.
+    const strings = checkedTrack.kind === 'drums' ? [] : checkedTrack.strings;
+    const groups = checkedTrack.kind === 'drums' ? [] : checkedTrack.groups;
+    if (isDrums) marks.clear();
+    else marks.check(newTarget, groups);
     environment.sound.send({
       type: 'setCheckedNotes',
-      target,
+      target: newTarget,
       since,
       strings,
       notes: groups.map(({ start, notes }) => [start, notes.map(({ key }) => key)]),
+    });
+    if (checkedTrack.kind !== 'drums') {
+      drumMarks.clear();
+      return;
+    }
+    const { hits } = checkedTrack;
+    drumMarks.check(newTarget, hits);
+    environment.sound.send({
+      type: 'setCheckedDrums',
+      target: newTarget,
+      since,
+      notes: hits.map(({ start, piece }) => [start, piece]),
     });
   }
 
@@ -383,6 +402,7 @@ export function createPlaybackPanel(
       song = { score, timeline, player, practice };
       checkedTrack = null;
       marks.clear();
+      drumMarks.clear();
       showLoop();
       viewAt = null;
       highway?.destroy();

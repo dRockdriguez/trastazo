@@ -13,10 +13,11 @@ import {
   type PerspectiveCamera,
 } from 'three';
 import { createBorderMaterial, createRectangularRim, createRoundRim } from './border';
-import { LANES, lanesInUse, type HitShape, type VisibleHit } from './drum-scene';
+import { LANES, lanesInUse, type DrumFlash, type HitShape, type VisibleHit } from './drum-scene';
 import { BAR_LINE_ORDER, FLOOR_ORDER, glowAt, opacityAt } from './fade';
 import { createPool } from './pool';
 import type { DrumsView } from './highway';
+import { FLASH_SECONDS } from './marks';
 import { distanceTo, ROAD_LENGTH, visibleSeconds } from './spacing';
 import { createCanvas, createGlow, createLabel, createTexture } from './stage';
 
@@ -33,6 +34,9 @@ const KICK = { width: ROAD_WIDTH, height: 0.08, depth: 0.24 };
 const BORDER_ORDER = 0.0005;
 const MARK_ORDER = 0.001;
 const WHITE = new Color(0xffffff);
+/** El destello va encima de todo lo que llega a la línea. */
+const FLASH_ORDER = 1;
+const isCymbal = (piece: string) => piece === 'hiHat' || piece === 'crash' || piece === 'ride';
 
 export interface DrumStage {
   object: Group;
@@ -59,14 +63,14 @@ export function createDrumStage(noteGlow: CanvasTexture): DrumStage {
     floor.position.set(x, -0.02, -ROAD_LENGTH / 2);
     floor.scale.set(LANE_WIDTH, ROAD_LENGTH, 1);
 
-    const isCymbal = piece === 'hiHat' || piece === 'crash' || piece === 'ride';
+    const round = isCymbal(piece);
     const target = new Mesh(
       plane,
-      new MeshBasicMaterial({ map: drawTarget(isCymbal), color, transparent: true, depthWrite: false, fog: false }),
+      new MeshBasicMaterial({ map: drawTarget(round), color, transparent: true, depthWrite: false, fog: false }),
     );
     target.rotation.x = -Math.PI / 2;
     target.position.set(x, 0.02, 0);
-    target.scale.set(1.14, isCymbal ? 1.14 : 0.62, 1);
+    target.scale.set(1.14, round ? 1.14 : 0.62, 1);
 
     const label = new Mesh(plane, createNameLabel(name));
     label.rotation.x = -Math.PI / 3;
@@ -110,6 +114,20 @@ export function createDrumStage(noteGlow: CanvasTexture): DrumStage {
   };
   const borderMaterial = createBorderMaterial();
   const borders = createPool(() => new Mesh(cymbalBorder.geometry, borderMaterial), object);
+  const createFlash = (texture: CanvasTexture) => {
+    const mesh = new Mesh(plane, createGlow(texture));
+    // Se ve aunque lo tape el siguiente golpe.
+    mesh.material.depthTest = false;
+    mesh.renderOrder = FLASH_ORDER;
+    mesh.rotation.x = -Math.PI / 2;
+    return mesh;
+  };
+  const drumOutline = drawTarget(false);
+  const cymbalOutline = drawTarget(true);
+  const flashHalos = createPool(() => createFlash(noteGlow), object);
+  const drumFlashes = createPool(() => createFlash(drumOutline), object);
+  const cymbalFlashes = createPool(() => createFlash(cymbalOutline), object);
+  const flashPools = [flashHalos, drumFlashes, cymbalFlashes];
   const hitPools = [drums, cymbals, openCymbals, kicks, pedalMarks, glows, borders];
   const poolFor: Record<HitShape, typeof drums> = {
     bar: kicks,
@@ -172,9 +190,30 @@ export function createDrumStage(noteGlow: CanvasTexture): DrumStage {
     }
   }
 
+  /** Como el de guitarra: un halo y un contorno con la forma del sitio que se abre. El del bombo cruza la línea. */
+  function drawFlash({ lane, color, age }: DrumFlash): void {
+    const progress = age / FLASH_SECONDS;
+    const strength = 1 - progress;
+    const x = lane === null ? 0 : laneX(lane);
+
+    const halo = flashHalos.nextItem();
+    halo.material.color.set(color).multiplyScalar(strength * (lane === null ? 0.5 : 0.8));
+    halo.position.set(x, 0.2, 0);
+    halo.scale.set(lane === null ? ROAD_WIDTH * 1.2 : LANE_WIDTH * 3, lane === null ? 1.8 : 3, 1);
+
+    const round = lane !== null && isCymbal(LANES[lane]!.piece);
+    const outline = (round ? cymbalFlashes : drumFlashes).nextItem();
+    outline.material.color.set(color).lerp(WHITE, 0.3).multiplyScalar(strength);
+    outline.position.set(x, 0.2, 0);
+    const growth = 1 + 0.6 * progress;
+    // La barra del bombo ya cruza la carretera: solo puede abrirse a lo alto.
+    if (lane === null) outline.scale.set(ROAD_WIDTH, 0.5 + progress, 1);
+    else outline.scale.set(1.3 * growth, (round ? 1.3 : 0.75) * growth, 1);
+  }
+
   return {
     object,
-    draw({ hits, barBoundaries, separation }, progress) {
+    draw({ hits, flashes, barBoundaries, separation }, progress) {
       lightLanes(hits, progress);
       barLines.begin();
       for (const timeLeft of barBoundaries) {
@@ -187,6 +226,9 @@ export function createDrumStage(noteGlow: CanvasTexture): DrumStage {
       for (const pool of hitPools) pool.begin();
       for (const hit of hits) drawHit(hit, separation);
       for (const pool of hitPools) pool.finish();
+      for (const pool of flashPools) pool.begin();
+      for (const flash of flashes) drawFlash(flash);
+      for (const pool of flashPools) pool.finish();
     },
     placeCamera(camera) {
       // En ventanas estrechas la cámara se aleja para que quepan los siete carriles.
@@ -198,6 +240,8 @@ export function createDrumStage(noteGlow: CanvasTexture): DrumStage {
       pedalLabel.map?.dispose();
       pedalLabel.dispose();
       borderMaterial.dispose();
+      drumOutline.dispose();
+      cymbalOutline.dispose();
       for (const geometry of [box, plane, disc, ring]) geometry.dispose();
       for (const { geometry } of Object.values(borderFor)) geometry.dispose();
     },

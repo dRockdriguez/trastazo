@@ -35,18 +35,27 @@ export function readDrums(
   const sounds = attacksOf(track.staves)
     // alphaTab oculta las ligadas de batería que no tienen nota de origen: no suenan.
     .filter(({ note }) => note.isVisible)
-    .map(({ note, bar }) => ({ bar, position: positionOf(note, swingSpans), sound: soundOf(note, track) }))
+    .map(({ note, bar }) => ({
+      bar,
+      position: positionOf(note, swingSpans),
+      sound: soundOf(note, track),
+      grace: note.beat.graceType !== model.GraceType.None,
+    }))
     .sort((a, b) => a.bar - b.bar || a.position - b.position);
 
-  for (const { bar, position, sound } of sounds) {
+  for (const { bar, position, sound, grace } of sounds) {
     const stroke = drumStroke(sound);
     if (!stroke) {
       missingSounds.add(missingSoundName(sound));
       continue;
     }
     const key = `${bar}:${position}:${stroke.piece}`;
-    const previousStroke = hits.get(key)?.hiHatStroke ?? null;
-    hits.set(key, { bar, position, piece: stroke.piece, hiHatStroke: dominantStroke(previousStroke, stroke.hiHatStroke) });
+    const previous = hits.get(key);
+    const hiHatStroke = dominantStroke(previous?.hiHatStroke ?? null, stroke.hiHatStroke);
+    const hit: DrumHit = { bar, position, piece: stroke.piece, hiHatStroke };
+    // Solo es adorno si lo es todo lo que se une en él.
+    if (grace && (!previous || previous.grace)) hit.grace = true;
+    hits.set(key, hit);
   }
   return { hits: [...hits.values()], missingSounds: [...missingSounds] };
 }

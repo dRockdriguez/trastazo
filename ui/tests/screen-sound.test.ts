@@ -72,6 +72,9 @@ const IN_USE: SoundState = {
   system: 'mac',
   input: using(INPUT_1, INPUTS),
   output: using(CODEC, OUTPUTS),
+  drums: { selected: null, connected: false, options: [] },
+  drumsOn: false,
+  drumLearning: null,
   plugins: [TONEGRID, TONEGRID_VST3, NEURONTUBE],
   plugin: { selected: null, status: 'none' },
   canListen: true,
@@ -1338,6 +1341,6 @@ describe('3.8 Destello al acertar', () => {
     startInDesktopApp({ guitarOn: true });
     await openQuintet();
     select('Batería');
-    expect(drumsView()).not.toHaveProperty('flashes');
+    expect(drumsView().flashes).toEqual([]);
   });
 });

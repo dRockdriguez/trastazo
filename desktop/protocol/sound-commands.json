@@ -45,5 +45,16 @@
   { "type": "setTrackEnabled", "track": 1, "on": false },
   { "type": "setNoteSpacing", "spacing": 180 },
   { "type": "setTunerOpen", "open": true },
-  { "type": "setTunerOpen", "open": false }
+  { "type": "setTunerOpen", "open": false },
+  { "type": "setDrums", "id": "TD-07" },
+  { "type": "setDrumsOn", "on": true },
+  { "type": "learnDrumPad", "pad": "midTom" },
+  { "type": "learnDrumPad", "pad": null },
+  { "type": "resetDrumPads" },
+  {
+    "type": "setCheckedDrums",
+    "target": 4,
+    "since": 2.5,
+    "notes": [[1, "kick"], [1, "snare"], [1.5, "hiHat"], [2, "hiHatPedal"]]
+  }
 ]

@@ -226,6 +226,11 @@ exportScore('drums.gp', 'Batería', 'Trastazo', DRUM_TRACKS, useUnnamedSound);
 exportScore('drum-kit.gp', 'Batería completa', 'Trastazo', [DRUM_KIT]);
 exportScore('sound-changes.gp', 'Cambios de sonido', 'Trastazo', SOUND_CHANGES, useProgramOutOfRange);
 
+// Un flam de caja (adorno y golpe principal) y un cencerro, que no se dibuja.
+exportScore('flam.gp', 'Flam y cencerro', 'Trastazo', [
+  drums('Flam', ':4 "Snare (hit)"{gr} "Snare (hit)" "Cowbell medium (hit)" r r'),
+]);
+
 // Signos de repetir el compás anterior (%) y los dos anteriores. Esos compases no traen notas en el archivo.
 exportScore('simile-bars.gp', 'Compases repetidos', 'Trastazo', [
   guitar(
