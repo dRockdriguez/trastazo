@@ -14,7 +14,8 @@ const COMMANDS: LibraryCommand[] = [
   { type: 'addSong', fileName: 'Canción del Árbol.gp5', data: 'AAEC/f7/EA==', title: 'Canción del Árbol', artist: 'Los Ejemplos', instruments: ['bass'] },
   { type: 'openSong', id: 'a1b2c3d4-0000-4000-8000-000000000001' },
   { type: 'removeSong', id: 'a1b2c3d4-0000-4000-8000-000000000001' },
-  { type: 'createFolder', name: 'Rock' },
+  { type: 'createFolder', name: 'Rock', parentId: null },
+  { type: 'createFolder', name: 'Solos', parentId: 'f0d1e2c3-0000-4000-8000-000000000001' },
   { type: 'renameFolder', id: 'f0d1e2c3-0000-4000-8000-000000000001', name: 'Directo' },
   { type: 'deleteFolder', id: 'f0d1e2c3-0000-4000-8000-000000000001' },
   { type: 'moveSongs', ids: ['a1b2c3d4-0000-4000-8000-000000000001', 'a1b2c3d4-0000-4000-8000-000000000002'], folderId: 'f0d1e2c3-0000-4000-8000-000000000001' },
@@ -23,12 +24,19 @@ const COMMANDS: LibraryCommand[] = [
   { type: 'setSongTrack', id: 'a1b2c3d4-0000-4000-8000-000000000001', track: 2 },
   { type: 'recordPractice', id: 'a1b2c3d4-0000-4000-8000-000000000001', seconds: 1, completed: 0, flush: false },
   { type: 'recordPractice', id: 'a1b2c3d4-0000-4000-8000-000000000001', seconds: 0.25, completed: 1, flush: true },
+  { type: 'chooseImportFolder' },
+  { type: 'readImportFile', index: 0 },
+  { type: 'importSong', index: 1, title: 'Canción del Árbol', artist: 'Los Ejemplos', instruments: ['bass'] },
+  { type: 'endImport' },
 ];
 
 const EVENTS: LibraryEvent[] = [
   { type: 'library', folders: [], songs: [] },
   { type: 'library',
-    folders: [{ id: 'f0d1e2c3-0000-4000-8000-000000000001', name: 'Rock' }],
+    folders: [
+      { id: 'f0d1e2c3-0000-4000-8000-000000000001', name: 'Rock', parentId: null },
+      { id: 'f0d1e2c3-0000-4000-8000-000000000002', name: 'Solos', parentId: 'f0d1e2c3-0000-4000-8000-000000000001' },
+    ],
     songs: [
       { id: 'a1b2c3d4-0000-4000-8000-000000000001', fileName: 'ensayo.gp', title: '', artist: '', instruments: ['guitar', 'drums'], folderId: null, timesPlayed: 0, secondsPlayed: 0, lastPlayedAt: null, lastTrack: null },
       { id: 'a1b2c3d4-0000-4000-8000-000000000002', fileName: 'Canción del Árbol.gp5', title: 'Canción del Árbol', artist: 'Los Ejemplos', instruments: ['bass'], folderId: 'f0d1e2c3-0000-4000-8000-000000000001', timesPlayed: 3, secondsPlayed: 3900.5, lastPlayedAt: 1_798_646_400_000, lastTrack: 1 },
@@ -39,6 +47,14 @@ const EVENTS: LibraryEvent[] = [
   { type: 'songContent', id: 'a1b2c3d4-0000-4000-8000-000000000001', data: 'AAEC/f7/EA==' },
   { type: 'songUnavailable', id: 'a1b2c3d4-0000-4000-8000-000000000001' },
   { type: 'writeFailed' },
+  { type: 'importScanning', name: 'Grupo' },
+  { type: 'importScanned', files: ['ensayo.gp', 'Directo/Canción del Árbol.gp5'], unreadable: ['Directo/Privado'] },
+  { type: 'importFile', index: 0, data: 'AAEC/f7/EA==' },
+  { type: 'importFileFailed', index: 1 },
+  { type: 'importResult', index: 0, result: 'added' },
+  { type: 'importResult', index: 1, result: 'present' },
+  { type: 'importResult', index: 2, result: 'repeated' },
+  { type: 'importResult', index: 3, result: 'failed' },
 ];
 
 /** Una ventana nueva por test, para que no queden escuchas de uno en otro. */

@@ -3,8 +3,9 @@ import { createElementWithText } from './elements';
 import type { Score } from './score-reader';
 import type { LibraryBridge, LibraryCommand, LibrarySong } from './library-bridge';
 import { createFolderPanel } from './library-folders';
+import { createImportDialog } from './library-import';
 import { searchSongs, songName, type SongOrder, sortSongs } from './library-list';
-import { createRemovalDialog, createSongRow } from './library-song';
+import { createRemovalDialog, createSongRow, songDetails } from './library-song';
 import { readScore, readScoreFile, unreadableText } from './preparation';
 
 /** En el orden en que se ofrecen. El primero es el que viene elegido. */
@@ -140,21 +141,27 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
 
   const removal = createRemovalDialog((id) => bridge.send({ type: 'removeSong', id }));
 
+  const importing = createImportDialog(
+    (command) => bridge.send(command),
+    () => notice.replaceChildren(),
+  );
+
   const element = document.createElement('section');
   element.className = 'library';
   element.setAttribute('aria-label', 'Biblioteca');
   const toolbar = document.createElement('div');
   toolbar.className = 'toolbar';
-  toolbar.append(label, searchLabel, orderLabel);
+  toolbar.append(label, importing.button, searchLabel, orderLabel);
   /** Lo que va al lado de la lista de carpetas. */
   const catalog = document.createElement('div');
   catalog.className = 'catalog';
   catalog.append(folders.mover, emptyExplanation, songList);
   const heading = createElementWithText('p', 'Canciones');
   heading.className = 'screen-name';
-  element.append(toolbar, notice, folders.element, catalog, heading, removal.element);
+  element.append(toolbar, notice, folders.element, catalog, heading, removal.element, importing.element);
 
   bridge.onEvent((event) => {
+    importing.receive(event);
     if (event.type === 'library') {
       emptyExplanation.hidden = event.songs.length > 0;
       songs = event.songs;
@@ -181,13 +188,5 @@ async function addCommand(file: File): Promise<LibraryCommand | null> {
   const read = await readScoreFile(file);
   if (!read) return null;
   const { score, bytes } = read;
-  const instruments = score.tracks.map(({ kind }) => kind).filter((kind) => kind !== 'other');
-  return {
-    type: 'addSong',
-    fileName: file.name,
-    data: toBase64(bytes),
-    title: score.title.trim(),
-    artist: score.artist.trim(),
-    instruments: [...new Set(instruments)],
-  };
+  return { type: 'addSong', fileName: file.name, data: toBase64(bytes), ...songDetails(score) };
 }

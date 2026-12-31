@@ -65,6 +65,7 @@ juce::MemoryBlock exampleData()
 const char* const songId = "a1b2c3d4-0000-4000-8000-000000000001";
 const char* const otherSongId = "a1b2c3d4-0000-4000-8000-000000000002";
 const char* const folderId = "f0d1e2c3-0000-4000-8000-000000000001";
+const char* const subfolderId = "f0d1e2c3-0000-4000-8000-000000000002";
 
 // La biblioteca del segundo ejemplo, con lo que la página no necesita saber de cada copia.
 Library exampleLibrary()
@@ -93,7 +94,7 @@ Library exampleLibrary()
     played.lastTrack = 1;
 
     Library library;
-    library.folders = { { folderId, "Rock" } };
+    library.folders = { { folderId, "Rock", std::nullopt }, { subfolderId, "Solos", juce::String (folderId) } };
     library.songs = { added, played };
     return library;
 }
@@ -102,6 +103,8 @@ const char* const validAdd = R"({"type":"addSong","fileName":"a.gp","data":"AAEC
 const char* const validMove = R"({"type":"moveSongs","ids":["a"],"folderId":"f"})";
 const char* const validTrack = R"({"type":"setSongTrack","id":"a","track":0})";
 const char* const validPractice = R"({"type":"recordPractice","id":"a","seconds":1,"completed":0,"flush":false})";
+const char* const validRead = R"({"type":"readImportFile","index":0})";
+const char* const validImport = R"({"type":"importSong","index":0,"title":"","artist":"","instruments":["bass"]})";
 
 class LibraryProtocolTests final : public juce::UnitTest
 {
@@ -113,9 +116,9 @@ public:
         beginTest (utf8 ("Se leen todas las órdenes de library-commands.json"));
         {
             const auto commands = readExample ("library-commands.json");
-            expectEquals (commands.size(), 14);
+            expectEquals (commands.size(), 19);
 
-            if (commands.size() == 14)
+            if (commands.size() == 19)
             {
                 expectCommand<RequestLibrary> (commands[0], [] (const auto&) { return true; });
                 expectCommand<AddSong> (commands[1], [] (const auto& c)
@@ -132,29 +135,38 @@ public:
                 expectCommand<OpenSong> (commands[3], [] (const auto& c) { return c.id == songId; });
                 expectCommand<RemoveSong> (commands[4], [] (const auto& c) { return c.id == songId; });
                 expectCommand<CreateFolder> (commands[5], [] (const auto& c) { return c.name == "Rock"; });
-                expectCommand<RenameFolder> (commands[6], [] (const auto& c)
+                expectCommand<CreateFolder> (commands[6], [] (const auto& c) { return c.name == "Solos"; });
+                expectCommand<RenameFolder> (commands[7], [] (const auto& c)
                                              { return c.id == folderId && c.name == "Directo"; });
-                expectCommand<DeleteFolder> (commands[7], [] (const auto& c) { return c.id == folderId; });
-                expectCommand<MoveSongs> (commands[8], [] (const auto& c)
+                expectCommand<DeleteFolder> (commands[8], [] (const auto& c) { return c.id == folderId; });
+                expectCommand<MoveSongs> (commands[9], [] (const auto& c)
                 {
                     return c.ids == juce::StringArray { songId, otherSongId } && c.folderId == juce::String (folderId);
                 });
-                expectCommand<MoveSongs> (commands[9], [] (const auto& c)
+                expectCommand<MoveSongs> (commands[10], [] (const auto& c)
                                           { return c.ids == juce::StringArray { songId } && ! c.folderId.has_value(); });
-                expectCommand<SetSongTrack> (commands[10], [] (const auto& c) { return c.id == songId && c.track == 0; });
-                expectCommand<SetSongTrack> (commands[11], [] (const auto& c) { return c.id == songId && c.track == 2; });
-                expectCommand<RecordPractice> (commands[12], [] (const auto& c)
+                expectCommand<SetSongTrack> (commands[11], [] (const auto& c) { return c.id == songId && c.track == 0; });
+                expectCommand<SetSongTrack> (commands[12], [] (const auto& c) { return c.id == songId && c.track == 2; });
+                expectCommand<RecordPractice> (commands[13], [] (const auto& c)
                 {
                     return c.id == songId && juce::exactlyEqual (c.seconds, 1.0) && c.completed == 0 && ! c.flush;
                 });
-                expectCommand<RecordPractice> (commands[13], [] (const auto& c)
+                expectCommand<RecordPractice> (commands[14], [] (const auto& c)
                 {
                     return c.id == songId && juce::exactlyEqual (c.seconds, 0.25) && c.completed == 1 && c.flush;
                 });
+                expectCommand<ChooseImportFolder> (commands[15], [] (const auto&) { return true; });
+                expectCommand<ReadImportFile> (commands[16], [] (const auto& c) { return c.index == 0; });
+                expectCommand<ImportSong> (commands[17], [] (const auto& c)
+                {
+                    return c.index == 1 && c.title == utf8 ("Canción del Árbol") && c.artist == "Los Ejemplos"
+                        && c.instruments == juce::StringArray { "bass" };
+                });
+                expectCommand<EndImport> (commands[18], [] (const auto&) { return true; });
             }
         }
 
-        beginTest (utf8 ("Todos los sucesos salen igual que en library-events.json"));
+        beginTest (utf8 ("Todos los sucesos salen igual que en library-events.json, con parentId siempre en las carpetas"));
         {
             const std::vector<juce::var> events {
                 toVar (Library()),
@@ -164,7 +176,15 @@ public:
                 toVar (AddResult { "cortado.gp", AddOutcome::failed }),
                 toVar (SongContent { songId, exampleData() }),
                 toVar (SongUnavailable { songId }),
-                toVar (WriteFailed {})
+                toVar (WriteFailed {}),
+                toVar (ImportScanning { "Grupo" }),
+                toVar (ImportScanned { { "ensayo.gp", utf8 ("Directo/Canción del Árbol.gp5") }, { "Directo/Privado" } }),
+                toVar (ImportFile { 0, exampleData() }),
+                toVar (ImportFileFailed { 1 }),
+                toVar (ImportResult { 0, ImportOutcome::added }),
+                toVar (ImportResult { 1, ImportOutcome::present }),
+                toVar (ImportResult { 2, ImportOutcome::repeated }),
+                toVar (ImportResult { 3, ImportOutcome::failed })
             };
 
             const auto expected = readExample ("library-events.json");
@@ -192,9 +212,9 @@ public:
 
         beginTest (utf8 ("Una orden a la que le falta un campo, o con uno de otro tipo, se ignora"));
         {
-            for (const auto* json : { validAdd, validMove, validTrack, validPractice,
+            for (const auto* json : { validAdd, validMove, validTrack, validPractice, validRead, validImport,
                                       R"({"type":"openSong","id":"a"})", R"({"type":"removeSong","id":"a"})",
-                                      R"({"type":"createFolder","name":"Rock"})",
+                                      R"({"type":"createFolder","name":"Rock","parentId":"f"})",
                                       R"({"type":"renameFolder","id":"f","name":"Rock"})",
                                       R"({"type":"deleteFolder","id":"f"})" })
                 expectEveryFieldNeeded (json);
@@ -208,6 +228,7 @@ public:
             const juce::var mixed (juce::Array<juce::var> { "a", 7 });
             expectIgnoredWith (validAdd, "instruments", mixed);
             expectIgnoredWith (validMove, "ids", mixed);
+            expectIgnoredWith (validImport, "instruments", mixed);
         }
 
         beginTest (utf8 ("Números negativos, no finitos o no enteros donde se cuenta se ignoran"));
@@ -217,6 +238,8 @@ public:
             {
                 expectIgnoredWith (validTrack, "track", value);
                 expectIgnoredWith (validPractice, "completed", value);
+                expectIgnoredWith (validRead, "index", value);
+                expectIgnoredWith (validImport, "index", value);
             }
 
             for (const auto value : { -1.0, infinity, std::numeric_limits<double>::quiet_NaN() })

@@ -40,6 +40,7 @@ set(core_sources
     src/BankSynth.cpp
     src/BankVoice.cpp
     src/DeviceSession.cpp
+    src/FolderScan.cpp
     src/Hardware.cpp
     src/JsonValues.cpp
     src/JuceAudioDevices.cpp

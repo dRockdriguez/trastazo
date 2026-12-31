@@ -1,6 +1,7 @@
 import { createButton, createElementWithText } from './elements';
 import type { LibraryBridge, LibraryFolder, LibrarySong } from './library-bridge';
-import { ALL_SONGS_NAME, isValidFolderName, sortFolders, UNFILED_NAME } from './library-list';
+import { createConfirmDialog } from './library-dialog';
+import { ALL_SONGS_NAME, childFolders, folderPath, isValidFolderName, treeOrder, UNFILED_NAME } from './library-list';
 
 /** Lo que se está viendo: una carpeta, por su `id`, o uno de los dos apartados que no lo son. */
 const ALL = 'all';
@@ -31,6 +32,8 @@ export function createFolderPanel({ send, onName, onShow, onMove }: FolderPanelO
   let shown = ALL;
   /** La carpeta, con su nombre, que se puso en el campo de renombrar. */
   let named = '';
+  /** Las carpetas plegadas. No se guarda: al abrir la app están todas desplegadas. */
+  const collapsed = new Set<string>();
 
   const list = document.createElement('nav');
   list.setAttribute('aria-label', 'Carpetas');
@@ -43,22 +46,44 @@ export function createFolderPanel({ send, onName, onShow, onMove }: FolderPanelO
     if (valid) accept(name);
   }
 
-  const creation = createNameForm('Nueva carpeta', 'Crear carpeta', (box) =>
-    submitName(box, folders, (name) => {
-      send({ type: 'createFolder', name });
+  /** Crea la carpeta escrita dentro de `parentId`. El nombre no puede repetir el de una hermana. */
+  function create(box: HTMLInputElement, parentId: string | null): void {
+    submitName(box, childFolders(folders, parentId), (name) => {
+      send({ type: 'createFolder', name, parentId });
       box.value = '';
-    }),
-  );
-  const renaming = createNameForm('Nombre de la carpeta', 'Renombrar carpeta', (box) =>
-    submitName(box, folders.filter(({ id }) => id !== shown), (name) => send({ type: 'renameFolder', id: shown, name })),
+    });
+  }
+
+  const creation = createNameForm('Nueva carpeta', 'Crear carpeta', (box) => create(box, null));
+  const subfolderButton = createButton('Crear subcarpeta');
+  subfolderButton.addEventListener('click', () => create(creation.box, shown));
+  subfolderButton.hidden = true;
+  creation.element.append(subfolderButton);
+
+  const renaming = createNameForm('Nombre de la carpeta', 'Renombrar carpeta', (box) => {
+    const parentId = folders.find(({ id }) => id === shown)?.parentId ?? null;
+    const siblings = childFolders(folders, parentId).filter(({ id }) => id !== shown);
+    submitName(box, siblings, (name) => send({ type: 'renameFolder', id: shown, name }));
+  });
+
+  const deletion = createConfirmDialog(
+    'folder-deletion-question',
+    'Borrar',
+    'Se borran también sus subcarpetas. Las canciones no se borran: pasan a «Sin carpeta».',
   );
   const deleteButton = createButton('Borrar carpeta');
-  deleteButton.addEventListener('click', () => send({ type: 'deleteFolder', id: shown }));
+  deleteButton.addEventListener('click', () => {
+    const id = shown;
+    const remove = () => send({ type: 'deleteFolder', id });
+    // Solo pregunta si con ella se van otras carpetas.
+    if (childFolders(folders, id).length === 0) remove();
+    else deletion.ask(`¿Borrar «${folders.find((folder) => folder.id === id)?.name}»?`, remove);
+  });
   renaming.element.append(deleteButton);
 
   const element = document.createElement('div');
   element.className = 'folders';
-  element.append(list, creation.element, renaming.element);
+  element.append(list, creation.element, renaming.element, deletion.element);
 
   const target = document.createElement('select');
   const targetLabel = createElementWithText('label', 'Mover a');
@@ -75,18 +100,53 @@ export function createFolderPanel({ send, onName, onShow, onMove }: FolderPanelO
     onShow();
   }
 
+  /** El elemento de la lista con el botón que elige qué se ve. */
+  function viewItem(id: string, name: string): HTMLLIElement {
+    const button = createButton(name);
+    button.setAttribute('aria-pressed', String(id === shown));
+    button.addEventListener('click', () => show(id));
+    const item = document.createElement('li');
+    item.append(button);
+    return item;
+  }
+
+  /** La carpeta y, si tiene subcarpetas, el botón que las pliega y despliega. */
+  function folderItem({ id, name }: LibraryFolder): HTMLLIElement {
+    const item = viewItem(id, name);
+    const children = childFolders(folders, id);
+    if (children.length === 0) return item;
+    const subfolders = document.createElement('ul');
+    subfolders.append(...children.map(folderItem));
+    const toggle = createButton('');
+    toggle.setAttribute('aria-label', `Subcarpetas de ${name}`);
+    function showSubfolders(): void {
+      const expanded = !collapsed.has(id);
+      toggle.textContent = expanded ? '▾' : '▸';
+      toggle.setAttribute('aria-expanded', String(expanded));
+      subfolders.hidden = !expanded;
+    }
+    // Sin rehacer la lista, para que el botón no pierda el foco.
+    toggle.addEventListener('click', () => {
+      if (!collapsed.delete(id)) collapsed.add(id);
+      showSubfolders();
+    });
+    showSubfolders();
+    item.prepend(toggle);
+    item.append(subfolders);
+    return item;
+  }
+
   function showList(): void {
-    const views = [{ id: ALL, name: ALL_SONGS_NAME }, { id: UNFILED, name: UNFILED_NAME }, ...sortFolders(folders)];
-    list.replaceChildren(
-      ...views.map(({ id, name }) => {
-        const button = createButton(name);
-        button.setAttribute('aria-pressed', String(id === shown));
-        button.addEventListener('click', () => show(id));
-        return button;
-      }),
+    const tree = document.createElement('ul');
+    tree.append(
+      viewItem(ALL, ALL_SONGS_NAME),
+      viewItem(UNFILED, UNFILED_NAME),
+      ...childFolders(folders, null).map(folderItem),
     );
+    list.replaceChildren(tree);
     const folder = folders.find(({ id }) => id === shown);
     renaming.element.hidden = !folder;
+    subfolderButton.hidden = !folder;
     // Solo si cambia la carpeta o su nombre, para no borrar lo que se esté escribiendo.
     const nowNamed = folder ? `${folder.id} ${folder.name}` : '';
     if (nowNamed !== named) renaming.box.value = folder?.name ?? '';
@@ -104,11 +164,19 @@ export function createFolderPanel({ send, onName, onShow, onMove }: FolderPanelO
       const chosen = target.value;
       target.replaceChildren(
         new Option(UNFILED_NAME, ''),
-        ...sortFolders(folders).map(({ id, name }) => new Option(name, id)),
+        ...treeOrder(folders).map(({ id }) => {
+          const route = folderPath(folders, id).map(({ name }) => name);
+          return new Option(route.join(' / '), id);
+        }),
       );
       target.value = folders.some(({ id }) => id === chosen) ? chosen : '';
     },
-    contains: ({ folderId }) => shown === ALL || (folderId ?? UNFILED) === shown,
+    contains: ({ folderId }) => {
+      if (shown === ALL) return true;
+      if (shown === UNFILED) return folderId === null;
+      // Una carpeta enseña también lo de sus subcarpetas.
+      return folderPath(folders, folderId).some(({ id }) => id === shown);
+    },
   };
 }
 

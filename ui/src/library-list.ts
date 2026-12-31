@@ -44,4 +44,16 @@ export function isValidFolderName(name: string, otherFolders: LibraryFolder[]): 
   return name !== '' && !taken.some((other) => plain(other) === plain(name));
 }
 
-export const sortFolders = (folders: LibraryFolder[]) => [...folders].sort((a, b) => collator.compare(a.name, b.name));
+/** Las carpetas que cuelgan directamente de `parentId`, o las del primer nivel con `null`, en orden alfabético. */
+export const childFolders = (folders: LibraryFolder[], parentId: string | null) =>
+  folders.filter((folder) => folder.parentId === parentId).sort((a, b) => collator.compare(a.name, b.name));
+
+/** La carpeta `id` precedida de todas las que la contienen, desde el primer nivel. Vacía si no existe. */
+export function folderPath(folders: LibraryFolder[], id: string | null): LibraryFolder[] {
+  const folder = folders.find((candidate) => candidate.id === id);
+  return folder ? [...folderPath(folders, folder.parentId), folder] : [];
+}
+
+/** Todas, cada una seguida de sus subcarpetas. */
+export const treeOrder = (folders: LibraryFolder[], parentId: string | null = null): LibraryFolder[] =>
+  childFolders(folders, parentId).flatMap((folder) => [folder, ...treeOrder(folders, folder.id)]);

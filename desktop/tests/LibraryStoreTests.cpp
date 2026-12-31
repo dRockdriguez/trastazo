@@ -1,3 +1,4 @@
+#include "LibraryProtocol.h"
 #include "LibraryStore.h"
 
 #include <juce_core/juce_core.h>
@@ -51,6 +52,24 @@ Library fullLibrary()
     library.folders = { { "rock", utf8 ("Rock  añejo") }, { "vacia", "Directo" } };
     library.songs = { played, added };
     return library;
+}
+
+// Un índice con esas carpetas, escritas tal cual, y sin canciones.
+juce::String indexWith (const char* folders)
+{
+    return juce::String (R"({"version":1,"folders":)") + folders + R"(,"songs":[]})";
+}
+
+// De qué carpeta cuelga cada una: «hija<madre», o solo «hija» si no lleva parentId.
+juce::String parentsOf (const juce::var& folders)
+{
+    juce::StringArray parents;
+    if (const auto* array = folders.getArray())
+        for (const auto& folder : *array)
+            parents.add (folder["id"].toString()
+                         + (folder["parentId"].isString() ? "<" + folder["parentId"].toString() : juce::String()));
+
+    return parents.joinIntoString (", ");
 }
 
 class LibraryStoreTests final : public juce::UnitTest
@@ -121,6 +140,76 @@ public:
                 expect (temporary.damaged().existsAsFile(), "library.json.damaged");
                 expectEquals (temporary.damaged().loadFileAsString(), juce::String (text));
                 expectSame (LibraryStore (temporary.library()).load(), fullLibrary());
+            }
+        }
+
+        beginTest (utf8 ("Biblioteca de la versión anterior: se lee y se vuelve a escribir igual, sin parentId"));
+        {
+            const auto* previous = R"({"version":1,"folders":[{"id":"rock","name":"Rock"},{"id":"vacia","name":"Directo"}],)"
+                                   R"("songs":[{"id":"3f2a","fileName":"a.gp5","extension":"gp5","title":"A","artist":"B",)"
+                                   R"("instruments":["bass"],"size":7,"sha256":"abab","folderId":"rock","timesPlayed":3,)"
+                                   R"("secondsPlayed":40.5,"lastPlayedAt":1798588800123,"lastTrack":1}]})";
+            const TemporaryFolder temporary;
+            temporary.library().createDirectory();
+            expect (temporary.index().replaceWithText (previous), "No se ha podido preparar el índice del test");
+
+            LibraryStore store (temporary.library());
+            expect (store.save (store.load()));
+
+            expectEquals (juce::JSON::toString (juce::JSON::parse (temporary.index()), true),
+                          juce::JSON::toString (juce::JSON::parse (juce::String (previous)), true));
+            expect (! temporary.damaged().exists());
+        }
+
+        beginTest (utf8 ("Carpetas en árbol: al volver a abrirla cada subcarpeta sigue en su carpeta, a cualquier nivel"));
+        {
+            // La nieta va antes que sus madres: el orden del índice no importa.
+            const TemporaryFolder temporary;
+            temporary.library().createDirectory();
+            expect (temporary.index().replaceWithText (indexWith (
+                        R"([{"id":"anio","name":"2025","parentId":"directo"},{"id":"grupo","name":"Grupo"},)"
+                        R"({"id":"directo","name":"Directo","parentId":"grupo"}])")),
+                    "No se ha podido preparar el índice del test");
+
+            LibraryStore store (temporary.library());
+            expect (store.save (store.load()));
+            const auto folders = juce::JSON::parse (temporary.index())["folders"];
+
+            expectEquals (parentsOf (folders), juce::String ("anio<directo, grupo, directo<grupo"));
+            // Solo se escribe cuando existe.
+            expectKeys (folders[0], { "id", "name", "parentId" });
+            expectKeys (folders[1], { "id", "name" });
+        }
+
+        beginTest (utf8 ("Un parentId que no existe o que forma un ciclo deja la carpeta en el primer nivel, sin dar el índice por dañado"));
+        {
+            struct Case { const char* folders; const char* expected; };
+            for (const auto& [folders, expected] : {
+                     Case { R"([{"id":"a","name":"A","parentId":"nadie"},{"id":"b","name":"B","parentId":"a"}])", "a, b<a" },
+                     Case { R"([{"id":"a","name":"A","parentId":"a"}])", "a" },
+                     Case { R"([{"id":"a","name":"A","parentId":"b"},{"id":"b","name":"B","parentId":"a"}])", "a, b" },
+                     Case { R"([{"id":"a","name":"A","parentId":"c"},{"id":"b","name":"B","parentId":"a"},)"
+                            R"({"id":"c","name":"C","parentId":"b"}])", "a, b, c" } })
+            {
+                logMessage (juce::String ("  ") + folders);
+                const TemporaryFolder temporary;
+                temporary.library().createDirectory();
+                expect (temporary.index().replaceWithText (indexWith (folders)),
+                        "No se ha podido preparar el índice del test");
+
+                LibraryStore store (temporary.library());
+                const auto loaded = store.load();
+
+                // Lo que recibe la página: parentId va siempre, texto o null.
+                const auto message = toVar (loaded)["folders"];
+                expectEquals (parentsOf (message), juce::String (expected), "Mensaje library");
+                for (int i = 0; i < message.size(); ++i)
+                    expect (message[i].hasProperty ("parentId"), "Falta parentId en el mensaje");
+
+                expect (store.save (loaded));
+                expectEquals (parentsOf (juce::JSON::parse (temporary.index())["folders"]), juce::String (expected),
+                              "library.json");
+                expect (! temporary.damaged().exists(), "library.json.damaged");
             }
         }
 

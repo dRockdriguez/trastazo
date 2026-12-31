@@ -52,7 +52,8 @@ En la app de Mac y Windows, el botón **Afinar** está en la preparación, junto
 - Al pulsar el título de una canción se abre en la preparación, con la última pista que elegiste en ella. «Volver a la biblioteca» te trae de vuelta.
 - De cada una se ven el artista, los instrumentos, las veces tocada, el tiempo tocado y la última vez. El tiempo no cuenta las pausas ni la cuenta atrás. La canción suma una vez tocada cuando llega al final y ha sonado al menos la mitad.
 - «Buscar» mira en el título y el artista de todas las carpetas, sin distinguir mayúsculas ni tildes. «Ordenar por» ordena por título, artista, veces tocada o última vez.
-- Las carpetas son de un solo nivel: se crean, se renombran y se borran. Para mover canciones, márcalas, elige el destino en «Mover a» y pulsa «Mover». Al borrar una carpeta, sus canciones pasan a «Sin carpeta».
+- «Añadir carpeta» copia a la biblioteca una carpeta del ordenador con su nombre, sus subcarpetas (también las vacías) y sus partituras, sin modificar la original. Ignora lo oculto y los demás archivos. Una carpeta que ya existe en el mismo sitio se completa, y una canción que ya estaba no se duplica: solo cambia de carpeta si estaba en «Sin carpeta». Mientras añade se puede cancelar, y al terminar dice cuántas ha añadido, cuántas ya estaban y cuáles no ha podido leer. Para traer partituras nuevas, vuelve a añadir la carpeta.
+- Las carpetas forman un árbol que se pliega y despliega: se crean, también como subcarpetas, se renombran y se borran. Al elegir una se ven sus canciones y las de sus subcarpetas. Para mover canciones, márcalas, elige el destino en «Mover a» y pulsa «Mover». Al borrar una carpeta se borran también sus subcarpetas, con confirmación, y las canciones pasan a «Sin carpeta».
 - «Quitar» pide confirmación y borra la copia y los datos de la canción, no el original.
 
 La biblioteca se guarda en tu ordenador, en esta carpeta:

@@ -11,6 +11,7 @@ struct LibraryFolder
 {
     juce::String id;
     juce::String name;
+    std::optional<juce::String> parentId {}; // sin él, es del primer nivel
 };
 
 struct LibrarySong

@@ -21,6 +21,25 @@ juce::String toString (AddOutcome outcome)
     return {};
 }
 
+juce::String toString (ImportOutcome outcome)
+{
+    switch (outcome)
+    {
+        case ImportOutcome::added:    return "added";
+        case ImportOutcome::present:  return "present";
+        case ImportOutcome::repeated: return "repeated";
+        case ImportOutcome::failed:   return "failed";
+    }
+
+    jassertfalse;
+    return {};
+}
+
+juce::String toBase64 (const juce::MemoryBlock& data)
+{
+    return juce::Base64::toBase64 (data.getData(), data.getSize());
+}
+
 // Una lista en la que todo son textos.
 std::optional<juce::StringArray> readStrings (const juce::var& value)
 {
@@ -51,6 +70,18 @@ std::optional<int> readIndex (const juce::var& value)
     return static_cast<int> (*number);
 }
 
+// La carpeta de ese campo, o ninguna con null; sin valor si falta o es otra cosa.
+std::optional<std::optional<juce::String>> readFolderId (const juce::var& message, const char* field)
+{
+    if (const auto id = readString (message[field]))
+        return id;
+
+    if (message.hasProperty (field) && message[field].isVoid())
+        return std::optional<juce::String>();
+
+    return std::nullopt;
+}
+
 std::optional<LibraryCommand> readAddSong (const juce::var& message)
 {
     const auto fileName = readString (message["fileName"]);
@@ -66,17 +97,28 @@ std::optional<LibraryCommand> readAddSong (const juce::var& message)
     return AddSong { *fileName, std::move (*data), *title, *artist, *instruments };
 }
 
+std::optional<LibraryCommand> readImportSong (const juce::var& message)
+{
+    const auto index = readIndex (message["index"]);
+    const auto title = readString (message["title"]);
+    const auto artist = readString (message["artist"]);
+    const auto instruments = readStrings (message["instruments"]);
+
+    if (! index.has_value() || ! title.has_value() || ! artist.has_value() || ! instruments.has_value())
+        return std::nullopt;
+
+    return ImportSong { *index, *title, *artist, *instruments };
+}
+
 std::optional<LibraryCommand> readMoveSongs (const juce::var& message)
 {
     const auto ids = readStrings (message["ids"]);
-    const auto folderId = readString (message["folderId"]);
+    const auto folderId = readFolderId (message, "folderId"); // null es «Sin carpeta»
 
-    // null es «Sin carpeta»; si falta el campo, la orden no vale.
-    const auto noFolder = message.hasProperty ("folderId") && message["folderId"].isVoid();
-    if (! ids.has_value() || (! folderId.has_value() && ! noFolder))
+    if (! ids.has_value() || ! folderId.has_value())
         return std::nullopt;
 
-    return MoveSongs { *ids, folderId };
+    return MoveSongs { *ids, *folderId };
 }
 
 std::optional<LibraryCommand> readRecordPractice (const juce::var& message, const juce::String& id)
@@ -96,7 +138,14 @@ juce::var toVar (const Library& library)
 {
     juce::Array<juce::var> folders;
     for (const auto& folder : library.folders)
-        folders.add (toVar (folder));
+    {
+        // A la página parentId le llega siempre, con null en el primer nivel.
+        auto message = toVar (folder);
+        if (! folder.parentId.has_value())
+            message.getDynamicObject()->setProperty ("parentId", juce::var());
+
+        folders.add (message);
+    }
 
     juce::Array<juce::var> songs;
     for (const auto& song : library.songs)
@@ -119,9 +168,7 @@ juce::var toVar (const AddResult& event)
 
 juce::var toVar (const SongContent& event)
 {
-    return makeObject ({ { "type", "songContent" },
-                         { "id", event.id },
-                         { "data", juce::Base64::toBase64 (event.data.getData(), event.data.getSize()) } });
+    return makeObject ({ { "type", "songContent" }, { "id", event.id }, { "data", toBase64 (event.data) } });
 }
 
 juce::var toVar (const SongUnavailable& event)
@@ -132,6 +179,31 @@ juce::var toVar (const SongUnavailable& event)
 juce::var toVar (const WriteFailed&)
 {
     return makeObject ({ { "type", "writeFailed" } });
+}
+
+juce::var toVar (const ImportScanning& event)
+{
+    return makeObject ({ { "type", "importScanning" }, { "name", event.name } });
+}
+
+juce::var toVar (const ImportScanned& event)
+{
+    return makeObject ({ { "type", "importScanned" }, { "files", event.files }, { "unreadable", event.unreadable } });
+}
+
+juce::var toVar (const ImportFile& event)
+{
+    return makeObject ({ { "type", "importFile" }, { "index", event.index }, { "data", toBase64 (event.data) } });
+}
+
+juce::var toVar (const ImportFileFailed& event)
+{
+    return makeObject ({ { "type", "importFileFailed" }, { "index", event.index } });
+}
+
+juce::var toVar (const ImportResult& event)
+{
+    return makeObject ({ { "type", "importResult" }, { "index", event.index }, { "result", toString (event.result) } });
 }
 
 std::optional<LibraryCommand> parseLibraryCommand (const juce::var& message)
@@ -149,10 +221,29 @@ std::optional<LibraryCommand> parseLibraryCommand (const juce::var& message)
     if (*type == "moveSongs")
         return readMoveSongs (message);
 
+    if (*type == "chooseImportFolder")
+        return ChooseImportFolder {};
+
+    if (*type == "readImportFile")
+    {
+        if (const auto index = readIndex (message["index"]))
+            return ReadImportFile { *index };
+
+        return std::nullopt;
+    }
+
+    if (*type == "importSong")
+        return readImportSong (message);
+
+    if (*type == "endImport")
+        return EndImport {};
+
     if (*type == "createFolder")
     {
-        if (const auto name = readString (message["name"]))
-            return CreateFolder { *name };
+        const auto name = readString (message["name"]);
+        const auto parentId = readFolderId (message, "parentId"); // null es el primer nivel
+        if (name.has_value() && parentId.has_value())
+            return CreateFolder { *name, *parentId };
 
         return std::nullopt;
     }

@@ -74,7 +74,7 @@ function installFakeApp() {
   });
   const library = {
     type: 'library',
-    folders: [{ id: 'f1', name: 'Para practicar' }],
+    folders: [{ id: 'f1', name: 'Para practicar', parentId: null }],
     songs: [
       song('quintet', 'Ejercicio de prueba', { timesPlayed: 12 }),
       song('long', 'Doce pistas con un título también bastante largo y que sigue un poco más'),
@@ -87,6 +87,15 @@ function installFakeApp() {
     ready: () => emit('soundState', app.state),
     setCheckedNotes: ({ target }) => (app.target = target),
     requestLibrary: () => emit('libraryEvent', library),
+    chooseImportFolder: () => emit('libraryEvent', { type: 'importScanning', name: 'Grupo de ensayo' }),
+    // Entrega cada partitura hasta llegar a `importUntil`, para dejar el avance a la vista.
+    readImportFile: ({ index }) => {
+      if (index >= app.importUntil) return;
+      const data = app.songs.quintet;
+      setTimeout(() => emit('libraryEvent', index % 3 === 1 ? { type: 'importFileFailed', index } : { type: 'importFile', index, data }));
+    },
+    importSong: ({ index }) =>
+      setTimeout(() => emit('libraryEvent', { type: 'importResult', index, result: ['added', 'present', 'repeated', 'failed'][index % 4] })),
     openSong: ({ id }) => emit('libraryEvent', { type: 'songContent', id, data: app.songs[id] ?? app.songs.quintet }),
     write: ({ id, position }) => setTimeout(() => emit('videoEvent', { type: 'written', id, position })),
     // Tarda, para poder ver «Cerrando el vídeo…».
@@ -488,6 +497,70 @@ async function tourApp(url, size, scores) {
   await check('app-13-doce-pistas-sonido', size);
 }
 
+/** Carpetas en varios niveles y «Añadir carpeta»: buscando, el avance, el resumen y sin partituras. */
+async function tourFolders(url, size, scores) {
+  await load(url, size);
+  await chrome.evaluate(`Object.assign(fakeApp.songs, ${JSON.stringify(scores)})`);
+  await waitFor("document.querySelector('.songs li')");
+  const folder = (id, name, parentId = null) => ({ id, name, parentId });
+  const folders = [
+    folder('g', 'Grupo de ensayo'),
+    folder('d', 'Directo', 'g'),
+    folder('y', 'Gira de verano con un nombre bastante largo', 'd'),
+    folder('b', 'Bises', 'y'),
+    folder('i', 'Ideas', 'g'),
+    folder('r', 'Rock'),
+    folder('s', 'Solos', 'r'),
+    folder('j', 'Jazz'),
+    folder('p', 'Para practicar'),
+  ];
+  const show = (songs) =>
+    chrome.evaluate(`fakeApp.emit('libraryEvent', ${JSON.stringify({ type: 'library', folders, songs })})`);
+  await show([]);
+  await check('carpetas-0-sin-canciones', size);
+  await show(
+    ['g', 'd', 'y', 'b', 'r'].map((folderId, index) => ({
+      id: folderId,
+      fileName: `${folderId}.gp`,
+      title: `Canción de ensayo ${index + 1}`,
+      artist: 'Trastazo',
+      instruments: ['guitar', 'bass'],
+      folderId,
+      timesPlayed: 2,
+      secondsPlayed: 90,
+      lastPlayedAt: null,
+      lastTrack: null,
+    })),
+  );
+  await check('carpetas-1-arbol', size);
+  await click('Directo');
+  await check('carpetas-2-arbol-elegida', size);
+  await click('Borrar carpeta');
+  await check('carpetas-3-borrar', size);
+  await click('Cancelar');
+
+  await click('Añadir carpeta');
+  await check('carpetas-4-buscando', size);
+  const files = Array.from({ length: 24 }, (_, index) => `Directo/2025/Canción número ${index + 1} del repertorio.gp`);
+  const scanned = JSON.stringify({ type: 'importScanned', files, unreadable: ['Privada'] });
+  await chrome.evaluate(`fakeApp.importUntil = 9; fakeApp.emit('libraryEvent', ${scanned})`);
+  await waitFor("document.querySelector('.import').textContent.includes('Llevas 9 de 24')");
+  await check('carpetas-5-avance', size);
+  await click('Cancelar');
+  await check('carpetas-6-cancelado', size);
+  await click('Cerrar');
+
+  await click('Añadir carpeta');
+  await chrome.evaluate(`fakeApp.importUntil = 24; fakeApp.emit('libraryEvent', ${scanned})`);
+  await waitFor(byText('Cerrar'));
+  await check('carpetas-7-resumen', size);
+  await click('Cerrar');
+
+  await click('Añadir carpeta');
+  await chrome.evaluate("fakeApp.emit('libraryEvent', { type: 'importScanned', files: [], unreadable: [] })");
+  await check('carpetas-8-sin-partituras', size);
+}
+
 async function tourBrowser(url, size, scores) {
   await load(url, size);
   await check('web-1-inicio', size);
@@ -514,6 +587,7 @@ try {
   for (const size of SIZES) await tourBrowser(url, size, scores);
   await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${installFakeApp})()` });
   for (const size of SIZES) await tourApp(url, size, scores);
+  for (const size of SIZES) await tourFolders(url, size, scores);
 } finally {
   await chrome.close();
   server.close();

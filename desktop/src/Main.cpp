@@ -9,7 +9,9 @@
 #include "Updater.h"
 
 #include <algorithm>
+#include <chrono>
 #include <future>
+#include <vector>
 
 namespace trastazo
 {
@@ -92,13 +94,8 @@ public:
         // Con el nombre ya terminado en .mp4, el diálogo la añade si falta, antes de avisar de que el archivo existe.
         const auto proposed = juce::File::getSpecialLocation (juce::File::userMoviesDirectory)
                                   .getChildFile (juce::Time::getCurrentTime().formatted ("Trastazo %Y-%m-%d %H.%M.mp4"));
-       #if JUCE_WINDOWS
-        juce::Component* const owner = this;
-       #else
-        // En Mac no se usa y, en Linux sin zenity, el diálogo quedaría dentro de la ventana, tapado por la página.
-        juce::Component* const owner = nullptr;
-       #endif
-        saveDialog = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Guardar vídeo"), proposed, "*.mp4", true, false, owner);
+        saveDialog = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Guardar vídeo"), proposed, "*.mp4", true,
+                                                          false, dialogOwner());
 
         using Browser = juce::FileBrowserComponent;
         saveDialog->launchAsync (Browser::saveMode | Browser::canSelectFiles | Browser::warnAboutOverwriting,
@@ -107,6 +104,21 @@ public:
                                      const auto chosen = dialog.getResult();
                                      respond (chosen != juce::File() ? std::optional (withVideoExtension (chosen)) : std::nullopt);
                                  });
+    }
+
+    /** Si se cierra sin elegir, no responde. Al destruir la ventana, el diálogo se cierra sin responder. */
+    void chooseImportFolder (std::function<void (const juce::File&)> chosen)
+    {
+        importDialog = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Añadir carpeta"), juce::File(),
+                                                            juce::String(), true, false, dialogOwner());
+
+        using Browser = juce::FileBrowserComponent;
+        importDialog->launchAsync (Browser::openMode | Browser::canSelectDirectories,
+                                   [chosen = std::move (chosen)] (const juce::FileChooser& dialog)
+                                   {
+                                       if (const auto folder = dialog.getResult(); folder != juce::File())
+                                           chosen (folder);
+                                   });
     }
 
     void askBeforeClosing (std::function<void (CloseChoice)> respond)
@@ -135,6 +147,16 @@ public:
     }
 
 private:
+    juce::Component* dialogOwner()
+    {
+       #if JUCE_WINDOWS
+        return this;
+       #else
+        // En Mac no se usa y, en Linux sin zenity, el diálogo quedaría dentro de la ventana, tapado por la página.
+        return nullptr;
+       #endif
+    }
+
     /** Por si el diálogo no la ha puesto. Con el nombre cambiado ya no se ha avisado, así que no se pisa ningún archivo. */
     static juce::File withVideoExtension (const juce::File& chosen)
     {
@@ -154,7 +176,7 @@ private:
     }
    #endif
 
-    std::unique_ptr<juce::FileChooser> saveDialog;
+    std::unique_ptr<juce::FileChooser> saveDialog, importDialog;
     juce::ScopedMessageBox closeQuestion;
 };
 
@@ -223,14 +245,30 @@ struct Trastazo
                               [] { juce::JUCEApplicationBase::quit(); },
                               secondsNow } };
 
+    /** Las búsquedas de carpetas. Al destruirse espera a que acaben: antes `library` las ha cancelado. */
+    std::vector<std::future<void>> scans;
     /** Al destruirse escribe lo practicado que falte: la ventana ya no está. */
-    LibraryController library { libraryFolder() };
+    LibraryController library { libraryFolder(), &juce::Time::currentTimeMillis,
+                                [this] (auto chosen) { window.chooseImportFolder (std::move (chosen)); },
+                                [this] (auto work, auto then) { scanInBackground (std::move (work), std::move (then)); } };
 
     std::unique_ptr<UpdateSource> updateSource = createUpdateSource(); // antes que quien la usa
     UpdateController updates { updateSource.get() };
 
     Menu menu { controller, updates, updateSource != nullptr };
     MainWindow window { controller, video, library, updates, menu };
+
+    void scanInBackground (std::function<void()> work, std::function<void()> then)
+    {
+        // Se guardan las que sigan: soltar una sin terminar pararía el hilo de mensajes hasta que acabe.
+        std::erase_if (scans, [] (const std::future<void>& scan)
+                       { return scan.wait_for (std::chrono::seconds (0)) == std::future_status::ready; });
+        scans.push_back (std::async (std::launch::async, [work = std::move (work), then = std::move (then)]
+        {
+            work();
+            juce::MessageManager::callAsync (then);
+        }));
+    }
 };
 
 class Application final : public juce::JUCEApplication

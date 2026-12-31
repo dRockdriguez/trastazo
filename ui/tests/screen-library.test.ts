@@ -576,7 +576,7 @@ function search(text: string): void {
 describe('Buscar', () => {
   const TREE = { ...SONG, id: 'arbol', title: 'Canción del Árbol', folderId: 'rock' };
   const RIVER = { ...SONG, id: 'rio', title: 'El río', artist: 'Peña Índigo' };
-  const FOLDERS = [{ id: 'rock', name: 'Rock' }];
+  const FOLDERS = [{ id: 'rock', name: 'Rock', parentId: null }];
 
   function startWithFolder(): FakeLibraryApp {
     const app = startDesktopApp();
@@ -720,8 +720,8 @@ const folderCommands = (app: FakeLibraryApp) =>
 const shownSongs = () => songRows().map((row) => row.match(/Uno|Dos|Tres/)?.[0]);
 
 describe('Carpetas', () => {
-  const ROCK = { id: 'rock', name: 'Rock' };
-  const LIVE = { id: 'directo', name: 'En vivo' };
+  const ROCK = { id: 'rock', name: 'Rock', parentId: null };
+  const LIVE = { id: 'directo', name: 'En vivo', parentId: null };
   const ONE = { ...SONG, id: 'uno', title: 'Uno' };
   const TWO = { ...SONG, id: 'dos', title: 'Dos' };
   const THREE = { ...SONG, id: 'tres', title: 'Tres', folderId: 'rock' };
@@ -773,9 +773,9 @@ describe('Carpetas', () => {
 
     createFolder('  Ensayo  ');
 
-    expect(folderCommands(app)).toEqual([{ type: 'createFolder', name: 'Ensayo' }]);
+    expect(folderCommands(app)).toEqual([{ type: 'createFolder', name: 'Ensayo', parentId: null }]);
     expect(visible<HTMLInputElement>('input[type="text"]', 'Nueva carpeta').value).toBe('');
-    app.send({ type: 'library', folders: [ROCK, LIVE, { id: 'ensayo', name: 'Ensayo' }], songs: [ONE] });
+    app.send({ type: 'library', folders: [ROCK, LIVE, { id: 'ensayo', name: 'Ensayo', parentId: null }], songs: [ONE] });
     expect(folderNames()).toContain('Ensayo');
   });
 
@@ -800,7 +800,7 @@ describe('Carpetas', () => {
 
     renameShownFolder(' Directo ');
     expect(folderCommands(app)).toEqual([{ type: 'renameFolder', id: 'rock', name: 'Directo' }]);
-    app.send({ type: 'library', folders: [{ id: 'rock', name: 'Directo' }, LIVE], songs: [ONE, THREE] });
+    app.send({ type: 'library', folders: [{ id: 'rock', name: 'Directo', parentId: null }, LIVE], songs: [ONE, THREE] });
     expect(shownFolder()).toEqual(['Directo']);
     expect(shownSongs()).toEqual(['Tres']);
 
@@ -953,7 +953,7 @@ describe('Biblioteca rápida', () => {
     const app = startDesktopApp();
 
     const start = performance.now();
-    app.send({ type: 'library', folders: [{ id: 'rock', name: 'Rock' }], songs });
+    app.send({ type: 'library', folders: [{ id: 'rock', name: 'Rock', parentId: null }], songs });
     const milliseconds = performance.now() - start;
 
     expect(root.querySelectorAll('[aria-label="Canciones"] li')).toHaveLength(500);
