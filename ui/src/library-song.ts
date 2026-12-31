@@ -3,10 +3,23 @@ import type { LibraryInstrument, LibrarySong } from './library-bridge';
 import { createConfirmDialog } from './library-dialog';
 import { songName } from './library-list';
 import { UNKNOWN_ARTIST } from './preparation';
+import type { Score } from './score-reader';
 
 const INSTRUMENT_NAMES: Record<LibraryInstrument, string> = { guitar: 'Guitarra', bass: 'Bajo', drums: 'Batería' };
 
 const shortDate = new Intl.DateTimeFormat('es', { dateStyle: 'short' });
+
+export interface SongDetails {
+  title: string;
+  artist: string;
+  instruments: LibraryInstrument[];
+}
+
+/** Lo que la biblioteca guarda de una partitura para enseñarla en la lista. */
+export function songDetails(score: Score): SongDetails {
+  const instruments = score.tracks.map(({ kind }) => kind).filter((kind) => kind !== 'other');
+  return { title: score.title.trim(), artist: score.artist.trim(), instruments: [...new Set(instruments)] };
+}
 
 /** La confirmación antes de quitar una canción. */
 export function createRemovalDialog(onConfirm: (id: string) => void): {

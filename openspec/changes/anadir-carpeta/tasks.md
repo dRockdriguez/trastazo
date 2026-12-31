@@ -17,9 +17,9 @@
 
 ## 4. Añadir carpeta en la interfaz
 
-- [ ] 4.1 Botón y `library-import.ts`: pide las partituras de una en una, la dañada se nombra y sigue, avance «lleva / faltan» (criterios 4 y 12)
-- [ ] 4.2 «Cancelar» (también mientras busca), resumen y aviso de que no hay partituras (criterios 6, 8 y 9)
-- [ ] 4.3 Estilo del árbol y del diálogo, con sus escenas en `ui/scripts/check-visual.mjs` (retoque de aspecto, sin test previo)
+- [x] 4.1 Botón y `library-import.ts`: pide las partituras de una en una, la dañada se nombra y sigue, avance «lleva / faltan» (criterios 4 y 12)
+- [x] 4.2 «Cancelar» (también mientras busca), resumen y aviso de que no hay partituras (criterios 6, 8 y 9)
+- [x] 4.3 Estilo del árbol y del diálogo, con sus escenas en `ui/scripts/check-visual.mjs` (retoque de aspecto, sin test previo)
 
 ## 5. Comprobación
 
