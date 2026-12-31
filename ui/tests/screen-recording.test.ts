@@ -1626,6 +1626,21 @@ describe('Con la barra espaciadora', () => {
     expect(isVisible(preparation())).toBe(false);
   });
 
+  it('«Afinar» mientras se graba: «Tu vídeo» espera a que se cierre el afinador', async () => {
+    const context = await startReadyToRecord();
+    press('Reproducir');
+    context.run(1);
+    press('Afinar');
+    context.run(0.1);
+    await settle();
+    expect(shownVideo()).toBeNull();
+
+    click('Cerrar');
+    context.run(0.1);
+    await settle();
+    expect(shownVideo()).toBe(lastUrl(context));
+  });
+
   it('con «Tu vídeo» abierta, no pone en marcha la canción', async () => {
     const { run } = await startReadyToRecord();
     pressSpace();

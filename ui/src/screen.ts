@@ -77,7 +77,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
   const marks = createMarks();
   bridge?.onNoteMarks(marks.receive);
   const sound = bridge && createSound(bridge, tracksPanel, noteSpacing, marks.setListening);
-  const recording = sound && video && createRecording({ ...environment, video }, sound.system);
+  const recording = sound && video && createRecording({ ...environment, video }, sound.system, () => sound.tuner.element.open);
   const playback = createPlaybackPanel(
     environment,
     tracksPanel.element,
