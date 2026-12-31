@@ -183,14 +183,15 @@ private:
 class Menu final : public juce::MenuBarModel
 {
 public:
-    /** `canUpdate` añade «Buscar actualizaciones…» al menú «Trastazo» de Mac. */
-    Menu (SoundController& controllerToUse, [[maybe_unused]] UpdateController& updates, [[maybe_unused]] bool canUpdate)
-        : controller (controllerToUse)
+    /** `canUpdate` añade «Buscar actualizaciones…» al menú «Trastazo»: el del sistema en Mac y, en Windows,
+        uno de la ventana. */
+    Menu (SoundController& controllerToUse, UpdateController& updatesToUse, bool canUpdateToUse)
+        : controller (controllerToUse), updates (updatesToUse), canUpdate (canUpdateToUse)
     {
        #if JUCE_MAC
         juce::PopupMenu appItems;
         if (canUpdate)
-            appItems.addItem (juce::String::fromUTF8 ("Buscar actualizaciones…"), [&updates] { updates.handle (ShowUpdate {}); });
+            addUpdateItem (appItems);
         setMacMainMenu (this, &appItems);
        #endif
     }
@@ -203,18 +204,35 @@ public:
     }
 
 private:
-    juce::StringArray getMenuBarNames() override { return { "Medidas" }; }
+    juce::StringArray getMenuBarNames() override
+    {
+       #if ! JUCE_MAC
+        if (canUpdate)
+            return { "Trastazo", "Medidas" };
+       #endif
+        return { "Medidas" };
+    }
 
-    juce::PopupMenu getMenuForIndex (int, const juce::String&) override
+    juce::PopupMenu getMenuForIndex (int, const juce::String& name) override
     {
         juce::PopupMenu menu;
-        menu.addItem ("Copiar medidas", [this] { juce::SystemClipboard::copyTextToClipboard (controller.takeMeasurements()); });
+        if (name == "Trastazo")
+            addUpdateItem (menu);
+        else
+            menu.addItem ("Copiar medidas", [this] { juce::SystemClipboard::copyTextToClipboard (controller.takeMeasurements()); });
         return menu;
+    }
+
+    void addUpdateItem (juce::PopupMenu& menu)
+    {
+        menu.addItem (juce::String::fromUTF8 ("Buscar actualizaciones…"), [this] { updates.handle (ShowUpdate {}); });
     }
 
     void menuItemSelected (int, int) override {}
 
     SoundController& controller;
+    UpdateController& updates;
+    const bool canUpdate;
 };
 
 double secondsNow() { return juce::Time::getMillisecondCounterHiRes() / 1000.0; }
@@ -284,7 +302,11 @@ public:
         app = std::make_unique<Trastazo>();
     }
 
-    void shutdown() override { app.reset(); }
+    void shutdown() override
+    {
+        app.reset();
+        finishUpdates(); // el instalador, con la app ya cerrada
+    }
 
     /** Llega al cerrar la ventana, con Cmd+Q y al cerrar la sesión. Si hay un vídeo sin guardar, la app no se cierra aún. */
     void systemRequestedQuit() override

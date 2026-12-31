@@ -116,28 +116,47 @@ juce_add_binary_data(Sound HEADER_NAME SoundData.h NAMESPACE SoundData SOURCES $
 # La página ve el vídeo grabado por HTTP, desde este mismo Mac.
 set(plist_keys "<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>")
 
-# Las actualizaciones, solo en Mac, con Sparkle.
+# Las actualizaciones: en Mac con Sparkle y en Windows con WinSparkle, que no va con ASIO.
+if(APPLE)
+    set(feed_file appcast.xml)
+else()
+    set(feed_file appcast-windows.xml)
+endif()
+# Se pueden cambiar para probar en local.
+set(TRASTAZO_FEED_URL "https://github.com/dRockdriguez/trastazo/releases/download/appcast/${feed_file}"
+    CACHE STRING "Dónde se anuncia la última versión.")
+set(TRASTAZO_SPARKLE_PUBLIC_KEY "" CACHE STRING "Clave pública de las actualizaciones. Vacía, la de sparkle-public-key.txt.")
+set(public_key "${TRASTAZO_SPARKLE_PUBLIC_KEY}")
+# Con el comodín, se vuelve a configurar al añadir el archivo.
+file(GLOB public_key_file CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sparkle-public-key.txt")
+if(public_key_file)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${public_key_file}")
+    if(public_key STREQUAL "")
+        file(READ "${public_key_file}" public_key)
+        string(STRIP "${public_key}" public_key)
+    endif()
+endif()
+
+if(WIN32 AND NOT TRASTAZO_ASIO)
+    # Trae winsparkle-tool.exe, con el que app-windows.yml firma el instalador.
+    FetchContent_Declare(WinSparkle
+        URL https://github.com/vslavik/winsparkle/releases/download/v0.9.4/WinSparkle-0.9.4.zip
+        URL_HASH SHA256=6037df37fc263bd1650a1c4949681a9d40ffe991d01f35892a406cb5d103c976
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(WinSparkle)
+    # Según la versión de CMake, la carpeta del zip se conserva o no.
+    set(winsparkle_dir "${winsparkle_SOURCE_DIR}")
+    if(NOT EXISTS "${winsparkle_dir}/include/winsparkle.h")
+        set(winsparkle_dir "${winsparkle_SOURCE_DIR}/WinSparkle-0.9.4")
+    endif()
+endif()
+
 if(APPLE)
     FetchContent_Declare(Sparkle
         URL https://github.com/sparkle-project/Sparkle/releases/download/2.11.2/Sparkle-2.11.2.tar.xz
         URL_HASH SHA256=5bf1bedbee125ed4de7fa2499969976ba5bd8e2a5bd0c2e3a6ad8757178ac528
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
     FetchContent_MakeAvailable(Sparkle)
-
-    # Se pueden cambiar para probar en local.
-    set(TRASTAZO_FEED_URL "https://github.com/dRockdriguez/trastazo/releases/download/appcast/appcast.xml"
-        CACHE STRING "Dónde se anuncia la última versión.")
-    set(TRASTAZO_SPARKLE_PUBLIC_KEY "" CACHE STRING "Clave pública de las actualizaciones. Vacía, la de sparkle-public-key.txt.")
-    set(public_key "${TRASTAZO_SPARKLE_PUBLIC_KEY}")
-    # Con el comodín, se vuelve a configurar al añadir el archivo.
-    file(GLOB public_key_file CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sparkle-public-key.txt")
-    if(public_key_file)
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${public_key_file}")
-        if(public_key STREQUAL "")
-            file(READ "${public_key_file}" public_key)
-            string(STRIP "${public_key}" public_key)
-        endif()
-    endif()
 
     string(APPEND plist_keys
         "<key>SUFeedURL</key><string>${TRASTAZO_FEED_URL}</string>"
@@ -183,7 +202,26 @@ if(APPLE)
         VERBATIM)
     target_link_libraries(Trastazo PRIVATE "-framework AVFoundation" "-framework CoreAudio" "-framework WebKit")
 elseif(WIN32)
-    target_sources(Trastazo PRIVATE src/Platform_windows.cpp src/Updater_none.cpp)
+    target_sources(Trastazo PRIVATE src/Platform_windows.cpp)
+    if(TRASTAZO_ASIO)
+        target_sources(Trastazo PRIVATE src/Updater_none.cpp)
+    else()
+        target_sources(Trastazo PRIVATE src/Updater_windows.cpp)
+        target_include_directories(Trastazo PRIVATE "${winsparkle_dir}/include")
+        target_link_libraries(Trastazo PRIVATE "${winsparkle_dir}/x64/Release/WinSparkle.lib")
+        target_compile_definitions(Trastazo PRIVATE
+            TRASTAZO_FEED_URL="${TRASTAZO_FEED_URL}"
+            TRASTAZO_SPARKLE_PUBLIC_KEY="${public_key}")
+        # La DLL y sus licencias van junto al ejecutable, de donde las coge Trastazo.iss.
+        add_custom_command(TARGET Trastazo POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${winsparkle_dir}/x64/Release/WinSparkle.dll"
+                    "$<TARGET_FILE_DIR:Trastazo>/WinSparkle.dll"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${winsparkle_dir}/COPYING"
+                    "$<TARGET_FILE_DIR:Trastazo>/WinSparkle-COPYING.txt"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${winsparkle_dir}/COPYING.expat"
+                    "$<TARGET_FILE_DIR:Trastazo>/WinSparkle-COPYING.expat.txt"
+            VERBATIM)
+    endif()
     target_compile_definitions(Trastazo PRIVATE
         JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
         JUCE_ASIO=$<BOOL:${TRASTAZO_ASIO}>)

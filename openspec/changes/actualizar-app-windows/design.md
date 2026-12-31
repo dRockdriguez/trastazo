@@ -50,9 +50,9 @@ WinSparkle no puede mirar sin abrir su ventana, así que:
 
 ### Cerrar e instalar
 
-Con `user_run_installer_callback`, la app solo apunta el instalador descargado y devuelve 1. `shutdown_request_callback` llama, en el hilo de mensajes, a `systemRequestedQuit`, así que el vídeo sin guardar se pregunta como al cerrar la ventana. Al final de `shutdown()`, ya cerrado todo, se llama a `win_sparkle_cleanup` y se ejecuta el instalador con `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH`. Si se cancela el cierre, se instalará al cerrar la app, como en Mac.
+Con `user_run_installer_callback`, la app solo apunta el instalador descargado y devuelve 1. `shutdown_request_callback` llama, en el hilo de mensajes, a `systemRequestedQuit`, así que el vídeo sin guardar se pregunta como al cerrar la ventana. Al final de `shutdown()`, ya cerrado todo, se llama a `win_sparkle_cleanup` y se ejecuta el instalador con `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH`. Si se cancela el cierre, se instalará al cerrar la app, como en Mac. Ese último paso es `finishUpdates`, de `Updater.h`, que en Mac y Linux no hace nada.
 
-`Trastazo.iss` añade una entrada `[Run]` que vuelve a abrir la app solo en silencio y con `/RELAUNCH`: la prueba del instalador y una instalación silenciosa a mano no la abren. Instala además `WinSparkle.dll` y su `COPYING`, y al desinstalar borra la clave del registro de WinSparkle.
+`Trastazo.iss` añade una entrada `[Run]` que vuelve a abrir la app solo en silencio y con `/RELAUNCH`: la prueba del instalador y una instalación silenciosa a mano no la abren. Instala además `WinSparkle.dll`, su `COPYING` y el `COPYING.expat` del mismo paquete (solo si la DLL está junto al ejecutable: así el instalador con ASIO no lleva nada), y al desinstalar borra la clave del registro de WinSparkle.
 
 ### Compilación
 
