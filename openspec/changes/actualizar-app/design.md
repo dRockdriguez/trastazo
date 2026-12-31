@@ -28,6 +28,14 @@ Leído en el código de Sparkle (rama 2.x, diciembre de 2026) y en su documentac
 
 La tarea 1.1 comprueba en un Mac que Sparkle actualiza una app ad hoc con clave EdDSA, antes de escribir nada más. Usa una clave desechable generada al vuelo (nunca la de David) y un anuncio servido en el propio Mac. Si falla, se para y se pregunta a David.
 
+**Resultado (31 de diciembre de 2026, macOS 27.2.1):** funciona. Con una app mínima firmada ad hoc con `package-mac.sh` (`--deep` basta) y Sparkle 2.11.2 instalando sin preguntar:
+
+- La versión 1 se sustituyó por la 2 en Aplicaciones y se volvió a abrir; la firma quedó íntegra y sin cuarentena.
+- El `.dmg` cambiado en un byte y el firmado con otra clave se rechazaron (error 4005) y siguió la 1.
+- No se informó de ningún permiso de macOS.
+
+No se probó la primera aprobación de Gatekeeper (la marca de cuarentena se puso ya aprobada) ni la ventana estándar de Sparkle: quedan para la 3.4 y la 5.3.
+
 ### Sparkle
 
 - Paquete oficial `Sparkle-2.11.2.tar.xz` con FetchContent, `SHA256=5bf1bedbee125ed4de7fa2499969976ba5bd8e2a5bd0c2e3a6ad8757178ac528`, solo `if(APPLE)`. No hace falta Xcode.

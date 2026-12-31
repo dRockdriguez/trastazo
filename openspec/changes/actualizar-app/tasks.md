@@ -6,7 +6,7 @@ Ninguna tarea pide tocar el instrumento; la 5.1 y la 5.3 las hace David.
 
 ## 1. Comprobar Sparkle en un Mac
 
-- [ ] 1.1 **Lo primero, antes de cualquier otra.** Prueba desechable, fuera del repositorio: dos versiones de una app firmada ad hoc con `package-mac.sh`, con Sparkle 2.11.2 y una clave EdDSA generada para la prueba, instaladas en Aplicaciones desde un `.dmg` con cuarentena y un anuncio servido en local. Se comprueba que la vieja se sustituye y se vuelve a abrir; que un `.dmg` cambiado o firmado con otra clave se rechaza; si basta `codesign --deep`; y si macOS pide «Gestión de apps» u otro permiso. Se anota el resultado en `design.md`. Si no funciona, se para y se pregunta a David.
+- [x] 1.1 **Lo primero, antes de cualquier otra.** Prueba desechable, fuera del repositorio: dos versiones de una app firmada ad hoc con `package-mac.sh`, con Sparkle 2.11.2 y una clave EdDSA generada para la prueba, instaladas en Aplicaciones desde un `.dmg` con cuarentena y un anuncio servido en local. Se comprueba que la vieja se sustituye y se vuelve a abrir; que un `.dmg` cambiado o firmado con otra clave se rechaza; si basta `codesign --deep`; y si macOS pide «Gestión de apps» u otro permiso. Se anota el resultado en `design.md`. Si no funciona, se para y se pregunta a David.
 
 ## 2. Clave
 
