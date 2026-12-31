@@ -19,11 +19,11 @@
 ### Selector y recorrido en C++
 `<input webkitdirectory>` no sirve: no entrega las carpetas vacías (criterio 1). Se usa `juce::FileChooser` (`canSelectDirectories`), inyectado en el controlador para los tests. El recorrido es una función aparte (`FolderScan`) que solo lee, usa `std::filesystem` con `std::error_code` para saber qué no se ha podido leer (JUCE se lo calla) y rutas anchas en Windows. Va en un hilo, con cancelación, porque una carpeta grande o en red tardaría; el resultado vuelve al hilo de mensajes (ejecutor inyectable en tests).
 
-- Orden: por nombre, los archivos de una carpeta antes que sus subcarpetas. Decide dónde queda un archivo repetido: en la primera.
+- Orden: por nombre, sin distinguir mayúsculas; los archivos de una carpeta antes que sus subcarpetas. Decide dónde queda un archivo repetido: en la primera.
 - Partitura: extensión `.gp3 .gp4 .gp5 .gpx .gp`, sin distinguir mayúsculas.
 - Ocultos, carpetas y archivos: nombre que empieza por «.» en los dos sistemas, o marca de oculto del sistema (`juce::File::isHidden`). Así tampoco aparecen como dañadas las `._*.gp` que deja Mac en discos externos. La carpeta elegida se recorre aunque sea oculta.
-- Enlaces simbólicos y uniones de Windows a carpetas: se siguen. Se salta el que apunta a una carpeta que ya contiene el camino recorrido (ella misma o una de arriba, según `std::filesystem::canonical`), para cortar ciclos y no recorrer el disco entero. Los enlaces rotos se ignoran. Los accesos directos `.lnk` y los alias de Mac no se siguen: no son carpetas.
-- Carpeta o subcarpeta que no se puede listar: se crea vacía y el resumen la nombra entre las que no se han podido leer.
+- Enlaces simbólicos y uniones de Windows a carpetas: se siguen. Se salta el que apunta a una carpeta que ya contiene el camino recorrido (ella misma o una de arriba, según `std::filesystem::canonical`), para cortar ciclos y no recorrer el disco entero. Un enlace a un archivo válido cuenta como archivo. Los enlaces rotos se ignoran. Los accesos directos `.lnk` y los alias de Mac no se siguen: no son carpetas.
+- Carpeta o subcarpeta que no se puede listar: se crea vacía y el resumen la nombra entre las que no se han podido leer. Si es la elegida, `unreadable` lleva solo su nombre y lo demás queda vacío.
 
 ### Quién lleva el ritmo: la interfaz, de una en una
 Mensajes nuevos:
