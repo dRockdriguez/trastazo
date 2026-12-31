@@ -18,8 +18,28 @@
   margin: 0;
 }
 
-/* Con Sonido, la preparación es una rejilla: va en la fila de «Volver», al otro lado. */
-.preparation:has(.sound-corner) > .update-notice {
-  grid-row: 1;
-  justify-self: end;
+/* Con Sonido, la preparación es una rejilla: mientras se ve, el aviso tiene su fila, bajo «Volver». */
+.preparation:has(.sound-corner):has(> .update-notice:not([hidden])) {
+  grid-template-rows: auto auto auto minmax(12rem, 1fr) auto;
+
+  > .update-notice {
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  > [role='alert'] {
+    grid-row: 3;
+  }
+
+  > .score {
+    grid-row: 4;
+  }
+
+  > .sound-corner {
+    grid-area: 1 / 2 / 5 / 3;
+  }
+
+  > .start {
+    grid-area: 5 / 1 / 6 / -1;
+  }
 }

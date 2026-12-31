@@ -79,6 +79,10 @@ jobs:
     needs: app-mac
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Dos versiones seguidas no pueden escribir el anuncio a la vez.
+    concurrency:
+      group: publish-appcast
+      cancel-in-progress: false
     permissions:
       contents: write
     env:
