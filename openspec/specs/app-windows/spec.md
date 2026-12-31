@@ -7,7 +7,7 @@ Lleva a Windows la app de escritorio, con su instalador y con los aparatos de au
 ## Requirements
 
 ### Requirement: La misma app en Windows
-En Windows 10 y 11 de 64 bits, la app SHALL hacer lo mismo que la de Mac: preparación, juego, guitarra con plugin, avisos, ajustes recordados y «Copiar medidas». Los textos SHALL hablar de Windows donde en Mac hablan del Mac.
+En Windows 10 y 11 de 64 bits, la app SHALL hacer lo mismo que la de Mac, salvo actualizarse sola: preparación, juego, guitarra con plugin, avisos, ajustes recordados y «Copiar medidas». Los textos SHALL hablar de Windows donde en Mac hablan del Mac.
 
 #### Scenario: Tests en Windows
 - **WHEN** se compila la app en Windows
@@ -25,6 +25,11 @@ En Windows 10 y 11 de 64 bits, la app SHALL hacer lo mismo que la de Mac: prepar
 #### Scenario: Textos según el sistema
 - **WHEN** se muestran los avisos del permiso y del acople en Windows, y después en Mac
 - **THEN** en Windows ninguno nombra macOS ni el Mac, y en Mac no cambian
+
+#### Scenario: Sin actualizaciones
+- **GIVEN** una versión más nueva publicada
+- **WHEN** el usuario abre la app de Windows y entra en una canción
+- **THEN** no ve ningún aviso de versión ni «Buscar actualizaciones…»
 
 ### Requirement: Instalar y desinstalar
 `Trastazo-Setup.exe` SHALL instalar la app con un acceso en el menú Inicio y permitir desinstalarla. Si falta WebView2, SHALL descargarlo e instalarlo. La app SHALL abrirse sin instalar nada más a mano.
