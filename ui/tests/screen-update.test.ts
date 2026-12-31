@@ -111,4 +111,14 @@ describe('Aviso de versión nueva', () => {
     click('Actualizar');
     expect(commands().at(-1)).toEqual({ type: 'showUpdate' });
   });
+
+  it('Abierta desde el instalador: la biblioteca también dice que la arrastre a Aplicaciones', () => {
+    startApp(createFakeHighway, null, null, createFakeLibraryApp().environment);
+    receive({ needsMove: true });
+
+    expect(statusMessage()).toContain(
+      'Para poder actualizar Trastazo, arrástralo a Aplicaciones y ábrelo desde allí.',
+    );
+    expect(findButton('Actualizar')).toBeUndefined();
+  });
 });
