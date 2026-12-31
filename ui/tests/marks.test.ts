@@ -90,6 +90,31 @@ describe('Acordes', () => {
   });
 });
 
+describe('Notas que no se comprueban: las que llevan bending', () => {
+  const bent = (start: number, fret = 5): NoteEvent => ({
+    ...note(start, 0.5, fret),
+    techniques: { bend: [{ at: 0, value: 0 }, { at: 0.25, value: 4 }] },
+  });
+  const frets = (events: NoteEvent[]) => checkedGroups(events).map(({ start, notes }) => [start, notes.map(({ fret }) => fret)]);
+
+  it('Bending: la nota suelta no se comprueba; en un acorde cuentan las demás, y uno entero con bending no cuenta', () => {
+    expect(frets([bent(1), note(2, 0.1, 3), bent(2, 7), note(2, 0.1, 9), bent(3, 3), bent(3, 7), note(4)])).toEqual([
+      [2, [3, 9]],
+      [4, [5]],
+    ]);
+  });
+
+  it('con otras técnicas se comprueban como hasta ahora', () => {
+    const events: NoteEvent[] = [
+      { ...note(1), techniques: { vibrato: [{ from: 0, to: 0.1, wide: false }] } },
+      { ...note(2), techniques: { palmMute: true, harmonic: true } },
+      { ...note(3), techniques: { slideTo: { fret: 8, from: 0, at: 0.1 } } },
+    ];
+
+    expect(frets(events)).toEqual([[1, [5]], [2, [5]], [3, [5]]]);
+  });
+});
+
 describe('Cuándo se comprueba', () => {
   it('Apagar la guitarra: los porcentajes desaparecen y al encenderla se ven los que había', () => {
     const { marks, play } = createCounted();

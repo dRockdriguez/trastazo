@@ -7,6 +7,8 @@ Solo hace falta para volver a crearlas; la app no usa PyGuitarPro:
 Son ejercicios inventados: no contienen canciones.
 """
 
+from __future__ import annotations
+
 from pathlib import Path
 
 import guitarpro as gp
@@ -125,9 +127,180 @@ def create_sound_changes() -> gp.Song:
     return song
 
 
+def fx(**effects):
+    """Las técnicas de una nota."""
+    return gp.NoteEffect(**effects)
+
+
+def bend(*points: tuple[int, int]) -> gp.NoteEffect:
+    """Puntos (posición de 0 a 12, cuartos de tono)."""
+    kind = gp.BendType.prebendRelease if points[0][1] else gp.BendType.bend
+    value = max(value for _, value in points)
+    return fx(bend=gp.BendEffect(type=kind, value=value, points=[gp.BendPoint(p, v) for p, v in points]))
+
+
+def note(fret: int, string: int = 3, effect: gp.NoteEffect | None = None, tie: bool = False):
+    return (fret, string, effect or fx(), tie)
+
+
+def tie(fret: int, string: int = 3, effect: gp.NoteEffect | None = None):
+    return note(fret, string, effect, tie=True)
+
+
+def beat(*notes, value: int = 4, **effects):
+    return (value, list(notes), effects)
+
+
+REST = beat()
+WHOLE_REST = [beat(value=1)]
+
+
+def slide(kind: str) -> gp.NoteEffect:
+    return fx(slides=[getattr(gp.SlideType, kind)])
+
+
+BEND_AND_RELEASE = ((0, 0), (6, 4), (12, 0))
+HOLD_UP = ((0, 0), (12, 4))
+UP = fx(vibrato=True)
+TAPPING = {"slapEffect": gp.SlapEffect.tapping}
+
+# Las mismas pistas, en el mismo orden, que ARTICULATIONS de generate.mjs. Lo que estos formatos no pueden guardar
+# (vibrato amplio, ligado con la mano izquierda y pick slides) queda como vibrato normal o sin nada.
+ARTICULATIONS = [
+    ("Bending", [WHOLE_REST, [beat(note(5, effect=bend(*BEND_AND_RELEASE))), beat(note(7))]]),
+    ("Previo", [[beat(note(5, effect=bend((0, 4), (12, 0))))]]),
+    (
+        "Bending ligado",
+        [
+            [],
+            [beat(note(5, effect=bend(*HOLD_UP))), beat(tie(5))],
+            [beat(note(5, effect=bend(*HOLD_UP))), beat(tie(5, effect=bend((0, 4), (12, 0))))],
+        ],
+    ),
+    ("Bending al final", [[beat(note(5)), beat(tie(5, effect=bend(*HOLD_UP)))]]),
+    (
+        "Vibrato",
+        [
+            [beat(note(5, effect=UP)), beat(note(7, effect=UP))],
+            [beat(note(5)), beat(tie(5, effect=UP))],
+            [beat(note(5, effect=UP)), beat(tie(5))],
+            [beat(note(5, effect=UP)), beat(tie(5, effect=UP))],
+            [beat(note(5, effect=UP))],
+            [beat(note(7), vibrato=True)],
+        ],
+    ),
+    (
+        "Slide",
+        [
+            [
+                beat(note(5, effect=slide("legatoSlideTo"))),
+                beat(note(8)),
+                beat(note(5, effect=slide("shiftSlideTo"))),
+                beat(note(8)),
+            ],
+            [beat(note(5)), beat(tie(5, effect=slide("legatoSlideTo"))), beat(note(9))],
+        ],
+    ),
+    (
+        "Slide suelto",
+        [
+            [beat(note(5, effect=slide(kind))) for kind in ["intoFromBelow", "intoFromAbove", "outUpwards", "outDownwards"]],
+            [beat(note(5)), beat(note(5))],
+            [REST, REST, REST, beat(note(5, effect=slide("legatoSlideTo")))],
+        ],
+    ),
+    (
+        "Letras",
+        [
+            [beat(note(5, effect=fx(hammer=True))), beat(note(7, effect=fx(hammer=True))), beat(note(5))],
+            [beat(note(12), **TAPPING), beat(note(7)), beat(note(5, effect=slide("legatoSlideTo"))), beat(note(8))],
+        ],
+    ),
+    (
+        "Palm mute y armónicos",
+        [
+            [
+                beat(note(5, 6, fx(palmMute=True))),
+                beat(note(12, 1, fx(harmonic=gp.NaturalHarmonic()))),
+                beat(note(5, 6, fx(harmonic=gp.ArtificialHarmonic(gp.PitchClass(9), gp.Octave.ottava)))),
+                beat(note(5, 6)),
+            ]
+        ],
+    ),
+    (
+        "Combinadas",
+        [
+            [
+                beat(note(5, effect=gp.NoteEffect(bend=bend(*HOLD_UP).bend, vibrato=True, palmMute=True))),
+                beat(note(7, 3, bend(*HOLD_UP)), note(7, 4, UP), note(5, 5)),
+                beat(note(12, 2), note(12, 3), **TAPPING),
+            ]
+        ],
+    ),
+    (
+        "Tiempos",
+        [
+            [],
+            [beat(note(5, effect=bend(*BEND_AND_RELEASE)))],
+            [beat(note(5)), beat(tie(5, effect=UP))],
+            [beat(note(5)), beat(tie(5, effect=slide("legatoSlideTo"))), beat(note(8))],
+        ],
+    ),
+    (
+        "Comprobación",
+        [
+            [
+                beat(note(5, effect=bend(*HOLD_UP))),
+                beat(note(5, 4)),
+                beat(note(3, 6, bend(*HOLD_UP)), note(5, 5), note(7, 4)),
+            ]
+        ],
+    ),
+]
+
+
+def create_articulations() -> gp.Song:
+    """Las técnicas que dibuja la autopista, una pista por cosa."""
+    bars = max(len(content) for _, content in ARTICULATIONS)
+    song = gp.Song(title="Articulaciones", artist="Trastazo", tempo=120)
+    song.measureHeaders = [gp.MeasureHeader(number=n + 1, start=960 * (1 + 4 * n)) for n in range(bars)]
+    song.tracks = []
+    for number, (name, content) in enumerate(ARTICULATIONS, start=1):
+        track = gp.Track(song, number=number, name=name)
+        track.strings = [gp.GuitarString(i, v) for i, v in enumerate([64, 59, 55, 50, 45, 40], start=1)]
+        channel = number - 1 if number < 10 else number  # El canal 9 es de percusión.
+        track.channel = gp.MidiChannel(channel=channel, effectChannel=channel, instrument=29)
+        track.measures = [gp.Measure(track, header) for header in song.measureHeaders]
+        for index, bar in enumerate(track.measures):
+            beats = list(content[index]) if index < len(content) else []
+            if not beats:
+                beats = list(WHOLE_REST)
+            else:
+                beats += [REST] * (4 - sum(4 // value for value, _, _ in beats))
+            voice = bar.voices[0]
+            for value, notes, effects in beats:
+                current = gp.Beat(voice, status=gp.BeatStatus.normal if notes else gp.BeatStatus.rest)
+                current.duration = gp.Duration(value=value)
+                current.effect = gp.BeatEffect(**effects)
+                current.notes = [
+                    gp.Note(
+                        current,
+                        value=fret,
+                        string=string,
+                        effect=effect,
+                        type=gp.NoteType.tie if tied else gp.NoteType.normal,
+                    )
+                    for fret, string, effect, tied in notes
+                ]
+                voice.beats.append(current)
+        song.tracks.append(track)
+    return song
+
+
 for extension, version in {"gp3": (3, 0, 0), "gp4": (4, 0, 6), "gp5": (5, 1, 0)}.items():
     gp.write(create(CHANGES), str(FOLDER / f"quintet.{extension}"), version=version)
     gp.write(create(TRICKY_CHANGES), str(FOLDER / f"tricky-tempos.{extension}"), version=version)
     gp.write(create_drum_kit(), str(FOLDER / f"drum-kit.{extension}"), version=version)
     gp.write(create_orphan_ties(), str(FOLDER / f"orphan-ties.{extension}"), version=version)
     gp.write(create_sound_changes(), str(FOLDER / f"sound-changes.{extension}"), version=version)
+    gp.write(create_articulations(), str(FOLDER / f"articulations.{extension}"), version=version)

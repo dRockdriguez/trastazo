@@ -16,6 +16,27 @@ export function createNoteBorder(width: number, height: number): BufferGeometry 
   return new ShapeGeometry(rectangularFrame(width, height, THICKNESS));
 }
 
+/** El cuerpo de un armónico: un rombo de ancho, alto y fondo 1, para escalarlo como una caja. */
+export function createDiamondBody(): BufferGeometry {
+  return new ExtrudeGeometry(diamond(new Shape(), 1, 1), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5);
+}
+
+/** Como `createNoteBorder`, alrededor de un rombo de ese tamaño. */
+export function createDiamondBorder(width: number, height: number): BufferGeometry {
+  // Para que el marco tenga el mismo grosor en sus lados inclinados, el rombo de fuera crece en proporción.
+  const growth = 1 + (2 * THICKNESS * Math.hypot(width, height)) / (width * height);
+  const frame = diamond(new Shape(), width * growth, height * growth);
+  frame.holes.push(diamond(new Path(), width, height));
+  return new ShapeGeometry(frame);
+}
+
+function diamond<P extends Path>(path: P, width: number, height: number): P {
+  const x = width / 2;
+  const y = height / 2;
+  path.moveTo(-x, 0).lineTo(0, -y).lineTo(x, 0).lineTo(0, y).closePath();
+  return path;
+}
+
 /** Un aro tumbado que rodea un golpe rectangular. Su cara de arriba queda en y = 0. */
 export function createRectangularRim(width: number, depth: number): BufferGeometry {
   return createRim(rectangularFrame(width, depth, RIM_THICKNESS));

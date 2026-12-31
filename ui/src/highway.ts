@@ -1,6 +1,7 @@
 import {
   AmbientLight,
   BoxGeometry,
+  type BufferGeometry,
   type CanvasTexture,
   Color,
   DirectionalLight,
@@ -17,11 +18,12 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
-import { createBorderMaterial, createNoteBorder } from './border';
+import { createBorderMaterial, createDiamondBody, createDiamondBorder, createNoteBorder } from './border';
 import type { VisibleHit } from './drum-scene';
 import { createDrumStage } from './drum-stage';
 import { FLASH_SECONDS } from './marks';
 import { createPool } from './pool';
+import { createCurtainMaterial, createRibbon, createRibbonMaterial, shapeCurtain, shapeRibbon } from './ribbon';
 import {
   stringLevel,
   stringColor,
@@ -39,12 +41,14 @@ import {
   createGlow,
   createFretboard,
   createPlate,
+  createDiamondPlate,
   createLabel,
   fitBackdrop,
   drawStringGlow,
   drawNoteGlow,
   drawSlot,
 } from './stage';
+import { headShape, labelSize, slideStrokes, tailLabels, tailPoints } from './technique-shapes';
 
 export type View = StringsView | DrumsView;
 
@@ -91,6 +95,16 @@ const OPEN_STRING_WIDTH = 40;
 const OPEN_STRING_HEIGHT = 0.16;
 const NOTE_WIDTH = 0.86;
 const NOTE_HEIGHT = 0.46;
+/** El rombo de un armónico, sobre el tamaño de una nota. */
+const DIAMOND_WIDTH = NOTE_WIDTH * 1.3;
+const DIAMOND_HEIGHT = NOTE_HEIGHT * 1.6;
+const TAIL_WIDTH = 0.3;
+/** La cuerda sin estirar bajo un bending: algo asoma por los lados de la estela, que mide 0,3. */
+const GUIDE_WIDTH = 0.42;
+const GUIDE_OPACITY = 0.7;
+/** Cuánto se aclara, para que se distinga de la estela, que es de su mismo color. */
+const GUIDE_WHITENESS = 0.65;
+const MARK_SIZE = 0.46;
 const WHITE = new Color(0xffffff);
 const STRING_SPACING = 0.62;
 const FIRST_STRING_Y = 0.55;
@@ -135,6 +149,7 @@ export function createHighway(container: HTMLElement): Highway {
   const edges = new EdgesGeometry(box);
   const plane = new PlaneGeometry(1, 1);
   const materials = new Map<string, MeshLambertMaterial>();
+  const ribbonMaterials = new Map<string, MeshBasicMaterial>();
   const labels = new Map<string, MeshBasicMaterial>();
   const groupMaterials = new Map<number, LineBasicMaterial>();
   const plates = new Map<string, MeshBasicMaterial>();
@@ -144,6 +159,10 @@ export function createHighway(container: HTMLElement): Highway {
   const borderMaterial = createBorderMaterial();
   const noteBorder = createNoteBorder(NOTE_WIDTH, NOTE_HEIGHT);
   const openStringBorder = createNoteBorder(OPEN_STRING_WIDTH, OPEN_STRING_HEIGHT);
+  const diamondBody = createDiamondBody();
+  const diamondBorder = createDiamondBorder(DIAMOND_WIDTH, DIAMOND_HEIGHT);
+  const diamondPlates = new Map<string, MeshBasicMaterial>();
+  const guideColors = new Map<string, string>();
 
   const strings = createPool(() => new Mesh(box, new MeshBasicMaterial({ transparent: true, fog: false })), stringStage);
   const stringGlows = createPool(() => new Mesh(plane, createGlow(stringGlow)), stringStage);
@@ -153,8 +172,10 @@ export function createHighway(container: HTMLElement): Highway {
   const borders = createPool(() => new Mesh(noteBorder, borderMaterial), stringStage);
   const barMaterial = new MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.85 });
   const barLines = createPool(() => new Mesh(box, barMaterial), stringStage);
-  const heads = createPool(() => new Mesh(box), stringStage);
+  const heads = createPool(() => new Mesh<BufferGeometry>(box), stringStage);
   const tails = createPool(() => new Mesh(box), stringStage);
+  const ribbons = createPool(createRibbon, stringStage);
+  const strokes = createPool(() => new Mesh(box), stringStage);
   const feet = createPool(() => new Mesh(box), stringStage);
   const texts = createPool(() => new Mesh(plane), stringStage);
   const groups = createPool(() => new LineSegments(edges), stringStage);
@@ -168,7 +189,7 @@ export function createHighway(container: HTMLElement): Highway {
   const flashHalos = createPool(() => createFlash(noteGlow), stringStage);
   const flashOutlines = createPool(() => createFlash(slot), stringStage);
 
-  const notePools = [heads, faces, borders, noteGlows, slots, tails, feet, texts, groups];
+  const notePools = [heads, faces, borders, noteGlows, slots, tails, ribbons, strokes, feet, texts, groups];
 
   const drumStage = createDrumStage(noteGlow);
   scene.add(drumStage.object);
@@ -197,6 +218,25 @@ export function createHighway(container: HTMLElement): Highway {
     return material;
   }
 
+  function ribbonMaterialFor(color: string, opacity: number, create = createRibbonMaterial): MeshBasicMaterial {
+    const cacheKey = `${color} ${opacity} ${create.name}`;
+    let material = ribbonMaterials.get(cacheKey);
+    if (!material) {
+      material = create(color, opacity);
+      ribbonMaterials.set(cacheKey, material);
+    }
+    return material;
+  }
+
+  function guideColorOf(color: string): string {
+    let guide = guideColors.get(color);
+    if (!guide) {
+      guide = `#${new Color(color).lerp(WHITE, GUIDE_WHITENESS).getHexString()}`;
+      guideColors.set(color, guide);
+    }
+    return guide;
+  }
+
   function faintMaterial(color: string, opacity: number): MeshLambertMaterial {
     const cacheKey = `${color} ${opacity} faint`;
     let material = materials.get(cacheKey);
@@ -208,6 +248,8 @@ export function createHighway(container: HTMLElement): Highway {
   }
 
   const plateFor = (color: string, opacity: number) => fadedMaterial(plates, color, opacity, () => createPlate(color));
+  const diamondPlateFor = (color: string, opacity: number) =>
+    fadedMaterial(diamondPlates, color, opacity, () => createDiamondPlate(color));
   const labelFor = (text: string, opacity: number) =>
     fadedMaterial(labels, text, opacity, () => createLabel(text, '#ffffff', '#0b0e17'));
 
@@ -319,6 +361,73 @@ export function createHighway(container: HTMLElement): Highway {
     flashOutlines.finish();
   }
 
+  /** `order` es la distancia con la que se ordena al pintar: la suya, o la de la nota a la que acompaña. */
+  function writeLabel(text: string, x: number, y: number, z: number, size: number, opacity: number, order = z - 0.1): void {
+    const label = texts.nextItem();
+    label.material = labelFor(text, opacity);
+    label.position.set(x, y, z);
+    label.scale.set(size, size, 1);
+    // Las notas cercanas se pintan encima de las lejanas; sin esto el número de detrás asoma.
+    label.renderOrder = order + TEXT_ORDER;
+  }
+
+  /** La estela, con su forma si la nota se estira, ondula o desliza, y los trazos de los slides sin destino. */
+  function drawTail(note: VisibleNote, y: number, opacity: number, tailOpacity: number, separation: number): void {
+    if (note.tail <= 0) return;
+    const visible = visibleSeconds(separation);
+    const zOf = (time: number) => -distanceTo(time, separation);
+    const x = note.open ? center : note.fret - 0.5;
+    const z = zOf(Math.max(note.timeLeft, 0));
+    const length = distanceTo(note.tail, separation);
+    const { bend, vibrato, slideTo } = note.techniques ?? {};
+    const strength = opacity * tailOpacity;
+
+    if (bend || vibrato || slideTo) {
+      const ribbon = ribbons.nextItem();
+      ribbon.material = ribbonMaterialFor(note.color, strength);
+      ribbon.renderOrder = z;
+      const points = tailPoints(note, center, visible);
+      shapeRibbon(ribbon, points, y, TAIL_WIDTH, zOf);
+      if (bend) {
+        const curtain = ribbons.nextItem();
+        curtain.material = ribbonMaterialFor(note.color, strength, createCurtainMaterial);
+        curtain.renderOrder = z;
+        shapeCurtain(curtain, points, y, zOf);
+      }
+    } else {
+      const tail = tails.nextItem();
+      // La de una cuerda al aire es tan ancha que, opaca, taparía las notas que vienen detrás.
+      tail.material = note.open ? faintMaterial(note.color, strength) : materialFor(note.color, strength);
+      tail.renderOrder = z;
+      tail.position.set(x, y, z - length / 2);
+      tail.scale.set(note.open ? OPEN_STRING_WIDTH : TAIL_WIDTH, note.open ? 0.01 : 0.06, length);
+    }
+    // La cuerda por donde iría sin estirar, para ver cuánto sube.
+    if (bend) {
+      const guide = tails.nextItem();
+      guide.material = ribbonMaterialFor(guideColorOf(note.color), GUIDE_OPACITY * opacity);
+      guide.renderOrder = z;
+      // Justo debajo de la cinta, para que no se peleen donde la cuerda aún no se ha estirado.
+      guide.position.set(x, y - 0.02, z - length / 2);
+      guide.scale.set(GUIDE_WIDTH, 0.02, length);
+    }
+    for (const label of tailLabels(note, center)) {
+      if (label.time > visible) continue;
+      const size = labelSize(distanceTo(label.time, separation));
+      // Se pinta después que la estela de su nota, que si no le pasa por encima.
+      writeLabel(label.text, label.x, y + label.rise + size * 0.6, zOf(label.time) + 0.1, size, opacity, z);
+    }
+    for (const { time, from, to } of slideStrokes(note, center)) {
+      if (time > visible) continue;
+      const stroke = strokes.nextItem();
+      stroke.material = materialFor(note.color, opacity);
+      stroke.renderOrder = zOf(time) + FACE_ORDER;
+      stroke.position.set((from.x + to.x) / 2, y + (from.y + to.y) / 2, zOf(time) + 0.09);
+      stroke.rotation.z = Math.atan2(to.y - from.y, to.x - from.x);
+      stroke.scale.set(Math.hypot(to.x - from.x, to.y - from.y), 0.08, 0.05);
+    }
+  }
+
   function drawStringView(
     { notes, upcoming, flashes, barBoundaries, separation, stringCount, lowOnTop }: StringsView,
     elapsed: number,
@@ -346,12 +455,16 @@ export function createHighway(container: HTMLElement): Highway {
       const x = note.open ? center : note.fret - 0.5;
       const y = sceneY(note.level);
       const z = -distanceTo(Math.max(note.timeLeft, 0), separation);
-      const width = note.open ? OPEN_STRING_WIDTH : NOTE_WIDTH;
-      const height = note.open ? OPEN_STRING_HEIGHT : NOTE_HEIGHT;
+      const { shape, scale, marks, tailOpacity } = headShape(note);
+      // La barra de una cuerda al aire es igual aunque sea un armónico, y solo se encoge a lo alto.
+      const diamond = shape === 'diamond' && !note.open;
+      const width = note.open ? OPEN_STRING_WIDTH : (diamond ? DIAMOND_WIDTH : NOTE_WIDTH) * scale;
+      const height = (note.open ? OPEN_STRING_HEIGHT : diamond ? DIAMOND_HEIGHT : NOTE_HEIGHT) * scale;
 
       const opacity = opacityAt(note, visible);
 
       const head = heads.nextItem();
+      head.geometry = diamond ? diamondBody : box;
       head.material = materialFor(note.color, opacity);
       head.renderOrder = z;
       head.position.set(x, y, z);
@@ -359,9 +472,10 @@ export function createHighway(container: HTMLElement): Highway {
 
       if (note.next) {
         const border = borders.nextItem();
-        border.geometry = note.open ? openStringBorder : noteBorder;
+        border.geometry = note.open ? openStringBorder : diamond ? diamondBorder : noteBorder;
         border.renderOrder = z + FACE_ORDER;
         border.position.set(x, y, z + 0.085);
+        border.scale.set(note.open ? 1 : scale, scale, 1);
       }
 
       const glowMesh = noteGlows.nextItem();
@@ -371,7 +485,7 @@ export function createHighway(container: HTMLElement): Highway {
 
       if (!note.open) {
         const face = faces.nextItem();
-        face.material = plateFor(note.color, opacity);
+        face.material = diamond ? diamondPlateFor(note.color, opacity) : plateFor(note.color, opacity);
         face.renderOrder = z + FACE_ORDER;
         face.position.set(x, y, z + 0.085);
         face.scale.set(width, height, 1);
@@ -383,22 +497,19 @@ export function createHighway(container: HTMLElement): Highway {
         }
       }
 
-      const text = texts.nextItem();
-      text.material = labelFor(note.text, opacity);
-      text.position.set(x, y, z + 0.1);
-      text.scale.set(0.5, 0.5, 1);
-      // Las notas cercanas se pintan encima de las lejanas; sin esto el número de detrás asoma.
-      text.renderOrder = z + TEXT_ORDER;
-
-      if (note.tail > 0) {
-        const length = distanceTo(note.tail, separation);
-        const tail = tails.nextItem();
-        // La de una cuerda al aire es tan ancha que, opaca, taparía las notas que vienen detrás.
-        tail.material = note.open ? faintMaterial(note.color, opacity) : materialFor(note.color, opacity);
-        tail.renderOrder = z;
-        tail.position.set(x, y, z - length / 2);
-        tail.scale.set(note.open ? OPEN_STRING_WIDTH : 0.3, note.open ? 0.01 : 0.06, length);
+      writeLabel(note.text, x, y, z + 0.1, 0.5 * scale, opacity);
+      // La flecha va al lado de la nota y las demás marcas, encima.
+      const above = marks.filter((mark) => mark !== '↑');
+      above.forEach((mark, index) => {
+        const offset = (index - (above.length - 1) / 2) * MARK_SIZE;
+        writeLabel(mark, x + offset, y + height / 2 + MARK_SIZE * 0.65, z + 0.1, MARK_SIZE, opacity);
+      });
+      if (marks.includes('↑')) {
+        const side = note.open ? 0.75 : width / 2 + 0.25;
+        writeLabel('↑', x - side, y + 0.1, z + 0.1, 0.8, opacity);
       }
+
+      drawTail(note, y, opacity, tailOpacity, separation);
       if (!note.open) {
         const foot = feet.nextItem();
         foot.material = faintMaterial(note.color, opacity);
@@ -437,10 +548,11 @@ export function createHighway(container: HTMLElement): Highway {
       }
     });
     drumStage.destroy();
-    for (const geometry of [noteBorder, openStringBorder]) geometry.dispose();
-    for (const material of [borderMaterial, ...materials.values(), ...groupMaterials.values()]) material.dispose();
+    for (const geometry of [noteBorder, openStringBorder, diamondBody, diamondBorder]) geometry.dispose();
+    const cached = [...materials.values(), ...ribbonMaterials.values(), ...groupMaterials.values()];
+    for (const material of [borderMaterial, ...cached]) material.dispose();
     for (const texture of [backdrop, noteGlow, stringGlow, slot]) texture.dispose();
-    for (const material of [...labels.values(), ...plates.values()]) {
+    for (const material of [...labels.values(), ...plates.values(), ...diamondPlates.values()]) {
       material.map?.dispose();
       material.dispose();
     }
