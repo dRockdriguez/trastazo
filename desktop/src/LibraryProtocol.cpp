@@ -51,6 +51,18 @@ std::optional<int> readIndex (const juce::var& value)
     return static_cast<int> (*number);
 }
 
+// La carpeta de ese campo, o ninguna con null; sin valor si falta o es otra cosa.
+std::optional<std::optional<juce::String>> readFolderId (const juce::var& message, const char* field)
+{
+    if (const auto id = readString (message[field]))
+        return id;
+
+    if (message.hasProperty (field) && message[field].isVoid())
+        return std::optional<juce::String>();
+
+    return std::nullopt;
+}
+
 std::optional<LibraryCommand> readAddSong (const juce::var& message)
 {
     const auto fileName = readString (message["fileName"]);
@@ -69,14 +81,12 @@ std::optional<LibraryCommand> readAddSong (const juce::var& message)
 std::optional<LibraryCommand> readMoveSongs (const juce::var& message)
 {
     const auto ids = readStrings (message["ids"]);
-    const auto folderId = readString (message["folderId"]);
+    const auto folderId = readFolderId (message, "folderId"); // null es «Sin carpeta»
 
-    // null es «Sin carpeta»; si falta el campo, la orden no vale.
-    const auto noFolder = message.hasProperty ("folderId") && message["folderId"].isVoid();
-    if (! ids.has_value() || (! folderId.has_value() && ! noFolder))
+    if (! ids.has_value() || ! folderId.has_value())
         return std::nullopt;
 
-    return MoveSongs { *ids, folderId };
+    return MoveSongs { *ids, *folderId };
 }
 
 std::optional<LibraryCommand> readRecordPractice (const juce::var& message, const juce::String& id)
@@ -158,8 +168,10 @@ std::optional<LibraryCommand> parseLibraryCommand (const juce::var& message)
 
     if (*type == "createFolder")
     {
-        if (const auto name = readString (message["name"]))
-            return CreateFolder { *name };
+        const auto name = readString (message["name"]);
+        const auto parentId = readFolderId (message, "parentId"); // null es el primer nivel
+        if (name.has_value() && parentId.has_value())
+            return CreateFolder { *name, *parentId };
 
         return std::nullopt;
     }

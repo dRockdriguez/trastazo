@@ -1,7 +1,7 @@
 ## 1. Carpetas anidadas (C++)
 
 - [x] 1.1 `parentId` en `LibraryStore` y `LibraryProtocol`: una biblioteca de la versión anterior se lee y se reescribe igual; `parentId` huérfano o en ciclo queda en el primer nivel; `library` lo manda siempre (criterio 11)
-- [ ] 1.2 `LibraryController` y ejemplos de `desktop/protocol`: crear subcarpeta, nombre único solo entre hermanas, renombrar a cualquier nivel, borrar con descendientes y canciones a «Sin carpeta» (criterios 2 y 10)
+- [x] 1.2 `LibraryController` y ejemplos de `desktop/protocol`: crear subcarpeta, nombre único solo entre hermanas, renombrar a cualquier nivel, borrar con descendientes y canciones a «Sin carpeta» (criterios 2 y 10)
 
 ## 2. Árbol en la interfaz
 

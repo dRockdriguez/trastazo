@@ -773,7 +773,7 @@ describe('Carpetas', () => {
 
     createFolder('  Ensayo  ');
 
-    expect(folderCommands(app)).toEqual([{ type: 'createFolder', name: 'Ensayo' }]);
+    expect(folderCommands(app)).toEqual([{ type: 'createFolder', name: 'Ensayo', parentId: null }]);
     expect(visible<HTMLInputElement>('input[type="text"]', 'Nueva carpeta').value).toBe('');
     app.send({ type: 'library', folders: [ROCK, LIVE, { id: 'ensayo', name: 'Ensayo', parentId: null }], songs: [ONE] });
     expect(folderNames()).toContain('Ensayo');

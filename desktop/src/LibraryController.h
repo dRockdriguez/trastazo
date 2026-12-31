@@ -44,8 +44,9 @@ private:
     bool keep (Library updated);
     /** `keep` y después manda la biblioteca, o `WriteFailed` si no se ha podido. */
     bool publish (Library updated);
-    /** Ni vacío, ni reservado, ni el de otra carpeta que no sea `id`. */
-    bool isFreeName (const juce::String& name, const juce::String& id) const;
+    /** Ni vacío, ni reservado, ni el de otra carpeta de `parentId` que no sea `id`. */
+    bool isFreeName (const juce::String& name, const std::optional<juce::String>& parentId, const juce::String& id) const;
+    bool hasFolder (const juce::String& id) const;
     /** La de ese identificador, o el final de `library.songs`. */
     std::vector<LibrarySong>::const_iterator find (const juce::String& id) const;
     juce::File copyOf (const LibrarySong&) const;

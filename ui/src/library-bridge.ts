@@ -32,7 +32,8 @@ export type LibraryCommand =
   | { type: 'addSong'; fileName: string; data: string; title: string; artist: string; instruments: LibraryInstrument[] }
   | { type: 'openSong'; id: string }
   | { type: 'removeSong'; id: string }
-  | { type: 'createFolder'; name: string }
+  /** `parentId`, la carpeta en la que se crea, o `null` en el primer nivel. */
+  | { type: 'createFolder'; name: string; parentId: string | null }
   | { type: 'renameFolder'; id: string; name: string }
   | { type: 'deleteFolder'; id: string }
   | { type: 'moveSongs'; ids: string[]; folderId: string | null }

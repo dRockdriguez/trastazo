@@ -105,6 +105,69 @@ Library playedLibrary()
     return library;
 }
 
+// «Grupo» > «Directo» > «2025», y aparte «Otra» > «Directo». Las canciones de `playedLibrary`: una en
+// «Grupo», otra en «2025» y la tercera en el «Directo» de «Otra».
+Library nestedLibrary()
+{
+    auto library = playedLibrary();
+    library.folders = { { "grupo", "Grupo", std::nullopt },
+                        { "directo", "Directo", juce::String ("grupo") },
+                        { "anio", "2025", juce::String ("directo") },
+                        { "otra", "Otra", std::nullopt },
+                        { "otro-directo", "Directo", juce::String ("otra") } };
+    library.songs[0].folderId = juce::String ("grupo");
+    library.songs[1].folderId = juce::String ("anio");
+    library.songs[2].folderId = juce::String ("otro-directo");
+    return library;
+}
+
+// La ruta de cada carpeta, ordenadas: «Grupo/Directo».
+juce::String tree (const Library& library)
+{
+    juce::StringArray paths;
+    for (const auto& folder : library.folders)
+    {
+        auto path = folder.name;
+        for (auto above = folder.parentId; above.has_value();)
+        {
+            const auto parent = std::find_if (library.folders.begin(), library.folders.end(),
+                                              [&above] (const LibraryFolder& other) { return other.id == *above; });
+            if (parent == library.folders.end())
+                return "parentId perdido en " + folder.name;
+
+            path = parent->name + "/" + path;
+            above = parent->parentId;
+        }
+
+        paths.add (path);
+    }
+
+    paths.sort (false);
+    return paths.joinIntoString (", ");
+}
+
+// La orden como la manda la página; sin `parentId`, en el primer nivel.
+void createFolder (Rig& rig, const juce::String& name, const juce::var& parentId = {})
+{
+    auto* message = new juce::DynamicObject();
+    message->setProperty ("type", "createFolder");
+    message->setProperty ("name", name);
+    message->setProperty ("parentId", parentId);
+
+    if (const auto command = parseLibraryCommand (juce::var (message)))
+        rig.controller.handle (*command);
+}
+
+// El identificador de la primera con ese nombre.
+juce::String idOf (const Rig& rig, const juce::String& name)
+{
+    for (const auto& folder : rig.saved().folders)
+        if (folder.name == name)
+            return folder.id;
+
+    return "no-esta";
+}
+
 class LibraryControllerTests final : public juce::UnitTest
 {
 public:
@@ -539,6 +602,114 @@ public:
             rig.controller.handle (CreateFolder { "Ensayo" });
             expectNames (rig.saved(), { "Rock", "Directo", "Ensayo" });
             expectFolders (rig.saved(), { "-", "-", "-" });
+        }
+
+        beginTest (utf8 ("Subcarpeta a mano: se crea dentro de la elegida, a cualquier nivel, y lo dice"));
+        {
+            Rig rig;
+            createFolder (rig, "Grupo");
+            createFolder (rig, "Directo", idOf (rig, "Grupo"));
+            rig.events.clear();
+
+            createFolder (rig, "  2025  ", idOf (rig, "Directo"));
+
+            expectEquals (tree (rig.saved()), juce::String ("Grupo, Grupo/Directo, Grupo/Directo/2025"));
+            const auto listed = rig.all<Library>();
+            expectEquals (static_cast<int> (listed.size()), 1);
+            if (listed.size() == 1)
+                expectEquals (tree (listed.back()), juce::String ("Grupo, Grupo/Directo, Grupo/Directo/2025"));
+        }
+
+        beginTest (utf8 ("Subcarpeta a mano: dentro de una carpeta que no está no crea nada"));
+        {
+            Rig rig;
+            createFolder (rig, "Rock");
+            rig.events.clear();
+
+            createFolder (rig, "Solos", "no-existe");
+
+            expectEquals (tree (rig.saved()), juce::String ("Rock"));
+            expect (rig.all<Library>().empty(), "No ha cambiado nada: no se manda la biblioteca");
+        }
+
+        beginTest (utf8 ("Subcarpeta a mano: el mismo nombre vale en sitios distintos"));
+        {
+            Rig rig;
+            createFolder (rig, "Rock");
+            createFolder (rig, "Jazz");
+
+            createFolder (rig, "Solos", idOf (rig, "Rock"));
+            createFolder (rig, "Solos", idOf (rig, "Jazz"));
+            createFolder (rig, "Solos");                         // en el primer nivel
+            createFolder (rig, "Rock", idOf (rig, "Rock"));     // como su madre
+
+            expectEquals (tree (rig.saved()), juce::String ("Jazz, Jazz/Solos, Rock, Rock/Rock, Rock/Solos, Solos"));
+        }
+
+        beginTest (utf8 ("En el mismo sitio, dos subcarpetas no pueden llamarse igual, ni con un nombre reservado"));
+        {
+            Rig rig;
+            createFolder (rig, "Rock");
+            createFolder (rig, utf8 ("Éxitos"), idOf (rig, "Rock"));
+            expectEquals (tree (rig.saved()), utf8 ("Rock, Rock/Éxitos"));
+            rig.events.clear();
+
+            for (const auto* name : { "exitos", " ÉXITOS ", "   ", "Todas", "Sin carpeta" })
+                createFolder (rig, utf8 (name), idOf (rig, "Rock"));
+
+            expectEquals (tree (rig.saved()), utf8 ("Rock, Rock/Éxitos"));
+            expect (rig.all<Library>().empty(), "No ha cambiado nada: no se manda la biblioteca");
+        }
+
+        beginTest (utf8 ("Renombrar a cualquier nivel: el nombre solo choca con el de sus hermanas"));
+        {
+            Rig rig (nestedLibrary());
+
+            // «Otra» solo está en el primer nivel, y «2025» dentro de «Grupo/Directo».
+            rig.controller.handle (RenameFolder { "anio", "Otra" });
+            rig.controller.handle (RenameFolder { "otra", "2025" });
+            rig.controller.handle (RenameFolder { "otro-directo", "Grupo" });
+
+            expectEquals (tree (rig.saved()),
+                          juce::String ("2025, 2025/Grupo, Grupo, Grupo/Directo, Grupo/Directo/Otra"));
+            expectFolders (rig.saved(), { "grupo", "anio", "otro-directo" });
+        }
+
+        beginTest (utf8 ("Renombrar una subcarpeta con el nombre de una hermana no cambia nada"));
+        {
+            auto initial = nestedLibrary();
+            initial.folders.push_back ({ "ensayo", "Ensayo", juce::String ("grupo") });
+            Rig rig (initial);
+            const auto before = tree (rig.saved());
+
+            rig.controller.handle (RenameFolder { "ensayo", utf8 (" DIRECTÓ ") });
+
+            expectEquals (tree (rig.saved()), before);
+            expect (rig.all<Library>().empty(), "No ha cambiado nada: no se manda la biblioteca");
+        }
+
+        beginTest (utf8 ("Borrar con subcarpetas: se van todas sus descendientes y las canciones quedan en «Sin carpeta» con sus datos"));
+        {
+            Rig rig (nestedLibrary());
+
+            rig.controller.handle (DeleteFolder { "grupo" });
+
+            expectEquals (tree (rig.saved()), juce::String ("Otra, Otra/Directo"));
+            expectFolders (rig.saved(), { "-", "-", "otro-directo" });
+            expectData (rig.saved());
+            expectEquals (static_cast<int> (rig.all<Library>().size()), 1);
+            expectLastListed (rig, { "-", "-", "otro-directo" });
+        }
+
+        beginTest (utf8 ("Borrar una subcarpeta no toca la de arriba ni sus canciones"));
+        {
+            Rig rig (nestedLibrary());
+
+            rig.controller.handle (DeleteFolder { "directo" });
+
+            expectEquals (tree (rig.saved()), juce::String ("Grupo, Otra, Otra/Directo"));
+            expectFolders (rig.saved(), { "grupo", "-", "otro-directo" });
+            expectData (rig.saved());
         }
 
         beginTest (utf8 ("Elegir una pista la guarda solo en esa canción, también la primera, y lo dice"));

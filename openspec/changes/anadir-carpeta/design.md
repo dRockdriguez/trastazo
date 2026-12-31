@@ -13,6 +13,9 @@
 ### Datos: `parentId` opcional
 `LibraryFolder` gana `std::optional<juce::String> parentId`. En `library.json` solo se escribe cuando existe, así que una biblioteca sin subcarpetas se guarda igual que hoy y `version` sigue en 1. Al leer: sin `parentId` es del primer nivel; uno que no existe o que forma un ciclo se trata igual, sin dar el índice por dañado. En el mensaje `library`, `parentId` va siempre (texto o `null`). Volver a una versión anterior aplanaría el árbol al guardar; las actualizaciones solo avanzan.
 
+### Crear carpetas a mano
+`createFolder {name, parentId}`: `parentId` va siempre, con `null` en el primer nivel; sin él la orden no vale. Si la carpeta madre no existe, no se crea nada.
+
 ### Selector y recorrido en C++
 `<input webkitdirectory>` no sirve: no entrega las carpetas vacías (criterio 1). Se usa `juce::FileChooser` (`canSelectDirectories`), inyectado en el controlador para los tests. El recorrido es una función aparte (`FolderScan`) que solo lee, usa `std::filesystem` con `std::error_code` para saber qué no se ha podido leer (JUCE se lo calla) y rutas anchas en Windows. Va en un hilo, con cancelación, porque una carpeta grande o en red tardaría; el resultado vuelve al hilo de mensajes (ejecutor inyectable en tests).
 

@@ -98,11 +98,11 @@ void LibraryController::apply (const RemoveSong& command)
 void LibraryController::apply (const CreateFolder& command)
 {
     const auto name = command.name.trim();
-    if (! isFreeName (name, {}))
+    if ((command.parentId.has_value() && ! hasFolder (*command.parentId)) || ! isFreeName (name, command.parentId, {}))
         return;
 
     auto updated = library;
-    updated.folders.push_back ({ juce::Uuid().toDashedString(), name });
+    updated.folders.push_back ({ juce::Uuid().toDashedString(), name, command.parentId });
     publish (std::move (updated));
 }
 
@@ -112,7 +112,7 @@ void LibraryController::apply (const RenameFolder& command)
     auto updated = library;
     const auto folder = std::find_if (updated.folders.begin(), updated.folders.end(),
                                       [&command] (const LibraryFolder& other) { return other.id == command.id; });
-    if (folder == updated.folders.end() || ! isFreeName (name, command.id))
+    if (folder == updated.folders.end() || ! isFreeName (name, folder->parentId, command.id))
         return;
 
     folder->name = name;
@@ -121,12 +121,20 @@ void LibraryController::apply (const RenameFolder& command)
 
 void LibraryController::apply (const DeleteFolder& command)
 {
-    auto updated = library;
-    if (std::erase_if (updated.folders, [&command] (const LibraryFolder& folder) { return folder.id == command.id; }) == 0)
+    if (! hasFolder (command.id))
         return;
 
+    // Ella y las que cuelgan de ella; una hija puede estar en la lista antes que su madre.
+    juce::StringArray deleted { command.id };
+    for (int i = 0; i < deleted.size(); ++i)
+        for (const auto& folder : library.folders)
+            if (folder.parentId == deleted[i])
+                deleted.add (folder.id);
+
+    auto updated = library;
+    std::erase_if (updated.folders, [&deleted] (const LibraryFolder& folder) { return deleted.contains (folder.id); });
     for (auto& song : updated.songs)
-        if (song.folderId == command.id)
+        if (song.folderId.has_value() && deleted.contains (*song.folderId))
             song.folderId.reset();
 
     publish (std::move (updated));
@@ -134,12 +142,7 @@ void LibraryController::apply (const DeleteFolder& command)
 
 void LibraryController::apply (const MoveSongs& command)
 {
-    const auto exists = [this] (const juce::String& id)
-    {
-        return std::any_of (library.folders.begin(), library.folders.end(),
-                            [&id] (const LibraryFolder& folder) { return folder.id == id; });
-    };
-    if (command.folderId.has_value() && ! exists (*command.folderId))
+    if (command.folderId.has_value() && ! hasFolder (*command.folderId))
         return;
 
     auto updated = library;
@@ -211,12 +214,19 @@ bool LibraryController::publish (Library updated)
     return true;
 }
 
-bool LibraryController::isFreeName (const juce::String& name, const juce::String& id) const
+bool LibraryController::isFreeName (const juce::String& name, const std::optional<juce::String>& parentId,
+                                    const juce::String& id) const
 {
     const auto wanted = folded (name);
     return wanted.isNotEmpty() && wanted != "sin carpeta" && wanted != "todas"
            && std::none_of (library.folders.begin(), library.folders.end(), [&] (const LibraryFolder& folder)
-                            { return folder.id != id && folded (folder.name) == wanted; });
+                            { return folder.id != id && folder.parentId == parentId && folded (folder.name) == wanted; });
+}
+
+bool LibraryController::hasFolder (const juce::String& id) const
+{
+    return std::any_of (library.folders.begin(), library.folders.end(),
+                        [&id] (const LibraryFolder& folder) { return folder.id == id; });
 }
 
 bool LibraryController::keep (Library updated)

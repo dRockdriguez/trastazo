@@ -22,7 +22,7 @@ struct AddSong
 
 struct OpenSong { juce::String id; };
 struct RemoveSong { juce::String id; };
-struct CreateFolder { juce::String name; };
+struct CreateFolder { juce::String name; std::optional<juce::String> parentId; }; // sin ella, en el primer nivel
 struct RenameFolder { juce::String id; juce::String name; };
 struct DeleteFolder { juce::String id; };
 struct MoveSongs { juce::StringArray ids; std::optional<juce::String> folderId; }; // sin carpeta, «Sin carpeta»

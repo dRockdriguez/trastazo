@@ -114,9 +114,9 @@ public:
         beginTest (utf8 ("Se leen todas las órdenes de library-commands.json"));
         {
             const auto commands = readExample ("library-commands.json");
-            expectEquals (commands.size(), 14);
+            expectEquals (commands.size(), 15);
 
-            if (commands.size() == 14)
+            if (commands.size() == 15)
             {
                 expectCommand<RequestLibrary> (commands[0], [] (const auto&) { return true; });
                 expectCommand<AddSong> (commands[1], [] (const auto& c)
@@ -133,22 +133,23 @@ public:
                 expectCommand<OpenSong> (commands[3], [] (const auto& c) { return c.id == songId; });
                 expectCommand<RemoveSong> (commands[4], [] (const auto& c) { return c.id == songId; });
                 expectCommand<CreateFolder> (commands[5], [] (const auto& c) { return c.name == "Rock"; });
-                expectCommand<RenameFolder> (commands[6], [] (const auto& c)
+                expectCommand<CreateFolder> (commands[6], [] (const auto& c) { return c.name == "Solos"; });
+                expectCommand<RenameFolder> (commands[7], [] (const auto& c)
                                              { return c.id == folderId && c.name == "Directo"; });
-                expectCommand<DeleteFolder> (commands[7], [] (const auto& c) { return c.id == folderId; });
-                expectCommand<MoveSongs> (commands[8], [] (const auto& c)
+                expectCommand<DeleteFolder> (commands[8], [] (const auto& c) { return c.id == folderId; });
+                expectCommand<MoveSongs> (commands[9], [] (const auto& c)
                 {
                     return c.ids == juce::StringArray { songId, otherSongId } && c.folderId == juce::String (folderId);
                 });
-                expectCommand<MoveSongs> (commands[9], [] (const auto& c)
+                expectCommand<MoveSongs> (commands[10], [] (const auto& c)
                                           { return c.ids == juce::StringArray { songId } && ! c.folderId.has_value(); });
-                expectCommand<SetSongTrack> (commands[10], [] (const auto& c) { return c.id == songId && c.track == 0; });
-                expectCommand<SetSongTrack> (commands[11], [] (const auto& c) { return c.id == songId && c.track == 2; });
-                expectCommand<RecordPractice> (commands[12], [] (const auto& c)
+                expectCommand<SetSongTrack> (commands[11], [] (const auto& c) { return c.id == songId && c.track == 0; });
+                expectCommand<SetSongTrack> (commands[12], [] (const auto& c) { return c.id == songId && c.track == 2; });
+                expectCommand<RecordPractice> (commands[13], [] (const auto& c)
                 {
                     return c.id == songId && juce::exactlyEqual (c.seconds, 1.0) && c.completed == 0 && ! c.flush;
                 });
-                expectCommand<RecordPractice> (commands[13], [] (const auto& c)
+                expectCommand<RecordPractice> (commands[14], [] (const auto& c)
                 {
                     return c.id == songId && juce::exactlyEqual (c.seconds, 0.25) && c.completed == 1 && c.flush;
                 });
@@ -195,7 +196,7 @@ public:
         {
             for (const auto* json : { validAdd, validMove, validTrack, validPractice,
                                       R"({"type":"openSong","id":"a"})", R"({"type":"removeSong","id":"a"})",
-                                      R"({"type":"createFolder","name":"Rock"})",
+                                      R"({"type":"createFolder","name":"Rock","parentId":"f"})",
                                       R"({"type":"renameFolder","id":"f","name":"Rock"})",
                                       R"({"type":"deleteFolder","id":"f"})" })
                 expectEveryFieldNeeded (json);

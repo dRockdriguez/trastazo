@@ -45,7 +45,7 @@ export function createFolderPanel({ send, onName, onShow, onMove }: FolderPanelO
 
   const creation = createNameForm('Nueva carpeta', 'Crear carpeta', (box) =>
     submitName(box, folders, (name) => {
-      send({ type: 'createFolder', name });
+      send({ type: 'createFolder', name, parentId: null });
       box.value = '';
     }),
   );
