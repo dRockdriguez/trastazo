@@ -208,6 +208,27 @@ private:
 
     void announced()
     {
+        beginTest (utf8 ("Notas nuevas: lo ya decidido de las anteriores no sale como de las nuevas"));
+        {
+            Run run;
+            run.judge.setNotes ({ { 0.0, Piece::snare } });
+            run.publish (0.0, 0.001);
+            run.judge.hit (songStart, Piece::snare);
+            run.judge.setNotes ({ { 3.0, Piece::kick } });
+            expectEquals (run.at (songStart + 0.01), juce::String());
+        }
+
+        beginTest (utf8 ("Golpe adelantado y cambio de velocidad: la nota que ya ha destellado no se falla"));
+        {
+            Run run;
+            run.judge.setNotes ({ { 1.0, Piece::snare } });
+            run.judge.ahead (songStart + 0.86, 0.86, 1.01, 1.0);
+            run.judge.hit (songStart + 0.86, Piece::snare);
+            expectEquals (run.at (songStart + 0.861), juce::String ("e0"));
+            run.judge.song (songStart + 0.87, 0.87, 1.05, 0.25);
+            expectEquals (run.at (songStart + 3.0), juce::String ("0+"));
+        }
+
         beginTest (utf8 ("Golpe adelantado: el que casa con una nota anunciada sale al momento y cuenta una vez al publicarse"));
         {
             Run run;

@@ -11,6 +11,9 @@ namespace
 constexpr double margin = 0.15;
 // Lo que se espera de más antes de dar una nota por fallada, por un golpe que esté por llegar.
 constexpr double grace = 0.02;
+// Lo que puede moverse una nota entre que se anuncia y se publica si cambia la velocidad: lo que se
+// anuncia por delante, a la cuarta parte.
+constexpr double samePass = margin / 0.25;
 // El redondeo de las horas.
 constexpr double slack = 1.0e-6;
 }
@@ -26,6 +29,7 @@ void DrumJudge::setNotes (std::vector<ExpectedHit> newNotes, double since)
     pending.clear();
     announced.clear();
     early.clear();
+    decided.clear();
 }
 
 void DrumJudge::discard()
@@ -93,7 +97,7 @@ std::vector<DrumJudge::Announced>::iterator DrumJudge::findAnnounced (int index,
 {
     return std::find_if (announced.begin(), announced.end(), [&] (const Announced& note)
     {
-        return note.index == index && std::abs (note.time - time) <= margin;
+        return note.index == index && std::abs (note.time - time) <= samePass;
     });
 }
 
