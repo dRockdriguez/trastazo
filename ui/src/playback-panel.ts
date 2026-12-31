@@ -91,13 +91,14 @@ type ViewAt = (seconds: number) => View;
  * `tracksPanel` se ve encima de la autopista, enfrente de la leyenda.
  * `noteSpacing` dice cuánto se separan las notas y va detrás de la velocidad.
  * `marks` guarda la cuenta de aciertos y fallos y los destellos de la guitarra, y `drumMarks`, los de la batería.
- * `metronome` y `recording` van con los demás controles, y son null en el navegador, sin la app de escritorio.
+ * `metronome`, `drumsButton` y `recording` van con los demás controles, y son null en el navegador, sin la app de escritorio.
  */
 export function createPlaybackPanel(
   environment: Environment,
   tracksPanel: HTMLElement,
   noteSpacing: PercentageSlider,
   metronome: HTMLElement | null,
+  drumsButton: HTMLElement | null,
   marks: Marks,
   drumMarks: Marks<CheckedHit>,
   recording: Recording | null,
@@ -164,6 +165,7 @@ export function createPlaybackPanel(
     speed.element,
     noteSpacing.element,
     bar,
+    ...(drumsButton ? [drumsButton] : []),
     score,
     clearLoopButton,
   );

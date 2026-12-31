@@ -798,6 +798,12 @@ ul {
   gap: 0.5rem;
 }
 
+.drum-pads label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
 .drum-controls[hidden],
 .drum-pads[hidden],
 .drum-pads p:empty {

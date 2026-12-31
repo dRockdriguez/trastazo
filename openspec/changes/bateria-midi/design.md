@@ -69,7 +69,7 @@ La entrada de guitarra sigue yendo solo con la guitarra encendida. Los trozos y 
 - `note-reader.ts` marca `grace` en un golpe si todo lo que se une en él es adorno; los adornos se siguen dibujando, pero no se mandan.
 - Cada golpe comprobado es un elemento de la lista, aunque varios coincidan en el tiempo. `marks.ts` sirve para los dos casos: el destello devuelve su elemento, y `early` destella sin contar.
 - Los porcentajes y destellos de batería se ven con la batería conectada, igual que los de guitarra con la guitarra encendida; la cuenta se conserva al desconectarla.
-- Panel Sonido: lista «Batería», último golpe, pieza a asignar con «Golpear el pad», «Cancelar» y «Volver a la asignación inicial». «Escuchar mi batería» va en el panel y en el juego, como el de la guitarra, y solo se ve con la batería conectada. El nivel de entrada sigue siendo de la guitarra.
+- Panel Sonido: lista «Batería», último golpe, pieza a asignar con «Golpear el pad», «Cancelar» y «Volver a la asignación inicial». «Escuchar mi batería» va en el panel y en el juego, como el de la guitarra, y solo se ve con la batería conectada; en el juego va en la barra de abajo, junto a los porcentajes, porque en la cabecera no cabe. El nivel de entrada sigue siendo de la guitarra.
 
 ### 11. Dudas menores resueltas
 - Aviso solo al desconectarla con la app abierta; al abrir sin ella no, porque sin batería todo sigue como ahora.

@@ -90,6 +90,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     tracksPanel.element,
     noteSpacing,
     sound?.metronome ?? null,
+    sound?.drumsButton ?? null,
     marks,
     drumMarks,
     recording,

@@ -14,6 +14,8 @@ export interface Sound {
   gameControls: HTMLElement;
   /** El botón y el volumen, para los controles del juego. */
   metronome: HTMLElement;
+  /** «Escuchar mi batería», para los controles del juego: en la cabecera no cabe. */
+  drumsButton: HTMLElement;
   gameNotices: HTMLElement;
   tuner: Tuner;
   /** «Afinar» en la preparación y en el juego. */
@@ -54,7 +56,7 @@ export function createSound(
   const tuner = createTuner(bridge.send);
   const tuneButtons = { preparation: createButton('Afinar'), game: createButton('Afinar') };
   panel.addToBar(tuneButtons.preparation);
-  gameControls.append(drums.buttons[1], tuneButtons.game);
+  gameControls.append(tuneButtons.game);
 
   let isFirstState = true;
   /** El primer estado llega al abrir la app, antes de que se pueda entrar en el juego. */
@@ -83,7 +85,7 @@ export function createSound(
     isFirstState = false;
   });
 
-  return { panel, gameControls, gameNotices, metronome, tuner, tuneButtons, system: () => system };
+  return { panel, gameControls, gameNotices, metronome, drumsButton: drums.buttons[1], tuner, tuneButtons, system: () => system };
 }
 
 function createGroup(className: string, ...children: HTMLElement[]): HTMLElement {
