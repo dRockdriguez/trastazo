@@ -45,10 +45,11 @@ juce::var levelMessage (float peak)
 }
 }
 
-Bridge::Bridge (SoundController& soundToUse, VideoController& videoToUse, LibraryController& libraryToUse)
+Bridge::Bridge (SoundController& soundToUse, VideoController& videoToUse, LibraryController& libraryToUse, UpdateController& updatesToUse)
     : sound (soundToUse),
       video (videoToUse),
       library (libraryToUse),
+      updates (updatesToUse),
       page (systemOptions()
                 .withKeepPageLoadedWhenBrowserIsHidden()
                 .withNativeIntegrationEnabled()
@@ -67,6 +68,11 @@ Bridge::Bridge (SoundController& soundToUse, VideoController& videoToUse, Librar
                 {
                     if (const auto command = parseLibraryCommand (message))
                         library.handle (*command);
+                })
+                .withEventListener ("updateCommand", [this] (const juce::var& message)
+                {
+                    if (const auto command = parseUpdateCommand (message))
+                        updates.handle (*command);
                 }))
 {
     // A pesar del nombre, solo deja de mandar si se oculta este componente: con la ventana minimizada o tapada, llega.
@@ -84,6 +90,8 @@ Bridge::Bridge (SoundController& soundToUse, VideoController& videoToUse, Librar
         page.emitEventIfBrowserIsVisible ("libraryEvent", std::visit ([] (const auto& known) { return toVar (known); }, event));
     };
 
+    updates.onState = [this] (const UpdateState& state) { page.emitEventIfBrowserIsVisible ("updateState", toVar (state)); };
+
     addAndMakeVisible (page);
     page.goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
     startTimer (tickMilliseconds);
@@ -98,6 +106,7 @@ Bridge::~Bridge()
     sound.onNoteMarks = nullptr;
     video.onEvent = nullptr;
     library.onEvent = nullptr;
+    updates.onState = nullptr;
 }
 
 void Bridge::resized() { page.setBounds (getLocalBounds()); }

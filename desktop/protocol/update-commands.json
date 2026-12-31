@@ -1,0 +1,4 @@
+[
+  { "type": "requestUpdateState" },
+  { "type": "showUpdate" }
+]
