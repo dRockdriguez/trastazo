@@ -23,6 +23,6 @@
 
 ## 5. Comprobación
 
-- [ ] 5.1 Comandos de `.github/workflows/checks.yml` en verde y «App para Windows» lanzada a mano en la rama
+- [x] 5.1 Comandos de `.github/workflows/checks.yml` en verde y «App para Windows» lanzada a mano en la rama
 - [x] 5.2 En la app en Mac, con una carpeta de 500 partituras distintas generada fuera del repositorio: el avance se actualiza, la app responde, «Cancelar» funciona y la original no cambia (criterios 9, 12 y 13)
-- [ ] 5.3 **David (criterio 14):** añade una carpeta suya con subcarpetas, en Mac y en Windows, y la ve igual que la original. No necesita instrumento
+- [x] 5.3 **David (criterio 14):** añade una carpeta suya con subcarpetas, en Mac y en Windows, y la ve igual que la original. No necesita instrumento
