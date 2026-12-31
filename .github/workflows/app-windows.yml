@@ -9,6 +9,7 @@ on:
       - desktop/**
       - ui/**
       - scripts/test-windows-installer.mjs
+      - scripts/publish-appcast.mjs
       - .github/workflows/app-windows.yml
   workflow_dispatch:
     inputs:
@@ -83,11 +84,28 @@ jobs:
           path: ${{ runner.temp }}/captures
           if-no-files-found: ignore
           retention-days: 7
+      # La app solo instala lo firmado con esta clave. No la ve ningún otro paso.
+      - name: Firmar el instalador
+        if: github.ref_type == 'tag' && env.ASIO == 'OFF'
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        # Si la firma falla, el instalador se publica igual y el anuncio falla después, sin anunciar nada.
+        continue-on-error: true
+        run: |
+          if [ -z "$SPARKLE_PRIVATE_KEY" ]; then echo '::error::Falta el secreto SPARKLE_PRIVATE_KEY'; exit 1; fi
+          # Viene en el paquete de WinSparkle que descarga CMake, con su hash comprobado.
+          tool="$(find desktop/build -type f -name winsparkle-tool.exe | head -n 1)"
+          key="$RUNNER_TEMP/sparkle.key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SPARKLE_PRIVATE_KEY" > "$key"
+          "$tool" sign --private-key-file "$key" "$RUNNER_TEMP/Trastazo-Setup.exe" > "$RUNNER_TEMP/Trastazo-Setup.exe.sig"
       - uses: actions/upload-artifact@v4
         if: env.ASIO == 'OFF'
         with:
           name: Trastazo-windows
-          path: ${{ runner.temp }}/Trastazo-Setup.exe
+          path: |
+            ${{ runner.temp }}/Trastazo-Setup.exe
+            ${{ runner.temp }}/Trastazo-Setup.exe.sig
       # El repositorio es público y lo compilado con ASIO no se puede repartir: solo lo abre quien tiene la clave.
       - name: Cifrar la versión con ASIO
         if: env.ASIO == 'ON'
@@ -107,6 +125,10 @@ jobs:
     needs: app-windows
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Dos versiones seguidas no pueden escribir el anuncio a la vez. El de Mac va por su cuenta.
+    concurrency:
+      group: publish-appcast-windows
+      cancel-in-progress: false
     permissions:
       contents: write
     env:
@@ -116,8 +138,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v4
         with:
           name: Trastazo-windows
       - name: Subir el instalador
         run: scripts/publish-installer.sh "$GITHUB_REF_NAME" Trastazo-Setup.exe
+      # Solo con el instalador ya subido: un fallo antes de aquí deja anunciada la versión anterior.
+      - name: Anunciarla a las apps instaladas
+        run: node scripts/publish-appcast.mjs "$GITHUB_REF_NAME" Trastazo-Setup.exe Trastazo-Setup.exe.sig
