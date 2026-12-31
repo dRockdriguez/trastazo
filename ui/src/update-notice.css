@@ -43,3 +43,19 @@
     grid-area: 5 / 1 / 6 / -1;
   }
 }
+
+/* En la biblioteca, mientras se ve, tiene su fila bajo la barra. */
+.library:has(> .update-notice:not([hidden])) {
+  grid-template-rows: auto auto auto minmax(14rem, 1fr) auto;
+  grid-template-areas:
+    'folders toolbar'
+    'update update'
+    'notice notice'
+    'catalog catalog'
+    'name name';
+
+  > .update-notice {
+    grid-area: update;
+    justify-self: start;
+  }
+}

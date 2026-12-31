@@ -2,7 +2,7 @@ import { createButton } from './elements';
 import type { UpdateBridge } from './update-bridge';
 import './update-notice.css';
 
-/** El aviso de la preparación: hay una versión nueva, o hay que mover la app para poder actualizarla. */
+/** El aviso de la biblioteca y de la preparación: hay una versión nueva, o hay que mover la app para poder actualizarla. */
 export function createUpdateNotice(bridge: UpdateBridge): HTMLElement {
   const message = document.createElement('p');
   const update = createButton('Actualizar');

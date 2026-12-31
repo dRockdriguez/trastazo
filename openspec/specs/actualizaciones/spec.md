@@ -7,12 +7,17 @@ Avisa en la app de Mac de que hay una versión nueva y la instala sin tener que 
 ## Requirements
 
 ### Requirement: Aviso de versión nueva
-Al abrirse, la app de Mac SHALL mirar si hay una versión más nueva publicada en GitHub. Si la hay, la preparación SHALL enseñar un aviso con su número y el botón «Actualizar». Si no la hay, no SHALL enseñar nada.
+Al abrirse, la app de Mac SHALL mirar si hay una versión más nueva publicada en GitHub. Si la hay, la biblioteca y la preparación SHALL enseñar un aviso con su número y el botón «Actualizar». Si no la hay, no SHALL enseñar nada.
 
 #### Scenario: Hay una versión más nueva
 - **GIVEN** la app 0.2.0 y la 0.3.0 publicada con su instalador
 - **WHEN** el usuario abre la app y entra en una canción
 - **THEN** la preparación dice que está la versión 0.3.0 y tiene el botón «Actualizar»
+
+#### Scenario: Aviso en la biblioteca
+- **GIVEN** la app 0.2.0 y la 0.3.0 publicada con su instalador
+- **WHEN** el usuario abre la app
+- **THEN** la biblioteca dice que está la versión 0.3.0 y tiene el botón «Actualizar»
 
 #### Scenario: Ya está la última
 - **GIVEN** la app 0.3.0 y la 0.3.0 como última publicada
@@ -24,7 +29,7 @@ Al abrirse, la app de Mac SHALL mirar si hay una versión más nueva publicada e
 - **THEN** no ve ningún aviso de versión
 
 ### Requirement: Nunca mientras se toca
-El aviso SHALL verse solo en la preparación. La app no SHALL abrir por su cuenta ninguna ventana de actualización.
+El aviso SHALL verse solo en la biblioteca y en la preparación. La app no SHALL abrir por su cuenta ninguna ventana de actualización.
 
 #### Scenario: La respuesta llega con el juego abierto
 - **GIVEN** la app en el juego antes de saber si hay versión nueva
@@ -125,7 +130,7 @@ La app no SHALL ofrecer una versión cuyo instalador de Mac firmado no esté sub
 - **THEN** la anunciada sigue siendo la 0.3.0
 
 ### Requirement: Abierta fuera de Aplicaciones
-Si la app se abre desde el instalador, sin copiarla a Aplicaciones, SHALL explicar en la preparación que hay que moverla para poder actualizarla.
+Si la app se abre desde el instalador, sin copiarla a Aplicaciones, SHALL explicar en la biblioteca y en la preparación que hay que moverla para poder actualizarla.
 
 #### Scenario: Abierta desde el instalador
 - **GIVEN** `Trastazo.dmg` abierto

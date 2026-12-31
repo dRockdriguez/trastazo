@@ -182,6 +182,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
       practiceReport!.start(id, playback.progress());
       showStage(preparation.element);
     });
+  if (library && updates) library.querySelector('.toolbar')!.after(createUpdateNotice(updates));
   if (library) preparation.element.hidden = true;
 
   const stages = [...(library ? [library] : []), preparation.element, game];
