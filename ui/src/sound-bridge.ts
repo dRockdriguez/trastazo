@@ -85,6 +85,11 @@ export interface NoteMarks {
   marks: [index: number, hit: boolean][];
 }
 
+/** Lo que oye el afinador: la frecuencia en hercios, o null si no suena ninguna nota. */
+export interface TunerReading {
+  hz: number | null;
+}
+
 export interface CountIn {
   /** Lo que falta de la cuenta: puede no ser entero. 0 si no hay. */
   beats: number;
@@ -135,6 +140,8 @@ export type SoundCommand =
   | { type: 'setTrackVolume'; track: number; volume: number }
   | { type: 'setTrackEnabled'; track: number; on: boolean }
   | { type: 'setNoteSpacing'; spacing: number }
+  /** Abierto, la app mide la entrada limpia, avisa con `tunerReading` y no deja oír el instrumento. */
+  | { type: 'setTunerOpen'; open: boolean }
   /**
    * Con `notes` vacío no se comprueba nada. `strings` son las cuerdas al aire, de grave a aguda.
    * `since` es la hora del motor desde la que se comprueba: la de la orden que empieza de nuevo, o 0.
@@ -144,14 +151,15 @@ export type SoundCommand =
 /** Mensajes con la app de escritorio. */
 export interface SoundBridge {
   /**
-   * Además, pide el estado a la app, que responde a `listener`. Antes deja la canción y el metrónomo como al
-   * abrirla, porque si la página se ha recargado la app sigue con lo de antes.
+   * Además, pide el estado a la app, que responde a `listener`. Antes deja la canción, el metrónomo y el
+   * afinador como al abrirla, porque si la página se ha recargado la app sigue con lo de antes.
    */
   onState(listener: (state: SoundState) => void): void;
   /** El nivel va de 0 a 1. */
   onInputLevel(listener: (peak: number) => void): void;
   onAudioClock(listener: (clock: AudioClock) => void): void;
   onNoteMarks(listener: (marks: NoteMarks) => void): void;
+  onTunerReading(listener: (reading: TunerReading) => void): void;
   send(command: SoundCommand): void;
 }
 
@@ -181,6 +189,7 @@ export function createSoundBridge(target: Window): SoundBridge | null {
       backend.addEventListener('soundState', (data) => listener(data as SoundState));
       send({ type: 'loadSong', duration: 0, tracks: [], clicks: [] });
       send({ type: 'setMetronomeOn', on: true });
+      send({ type: 'setTunerOpen', open: false });
       send({ type: 'ready' });
     },
     onInputLevel(listener) {
@@ -191,6 +200,9 @@ export function createSoundBridge(target: Window): SoundBridge | null {
     },
     onNoteMarks(listener) {
       backend.addEventListener('noteMarks', (data) => listener(data as NoteMarks));
+    },
+    onTunerReading(listener) {
+      backend.addEventListener('tunerReading', (data) => listener(data as TunerReading));
     },
     send,
   };

@@ -8,6 +8,8 @@ export interface SoundPanel {
   show(state: SoundState): void;
   /** El nivel de entrada, de 0 a 1, en el medidor del botón. */
   showLevel(peak: number): void;
+  /** Pone otro botón junto a «Sonido», siempre a la vista. */
+  addToBar(button: HTMLElement): void;
   /** Pone otro aviso con los de sonido, a la vista aunque el panel esté cerrado. */
   addNotice(notice: HTMLElement): void;
   /** Cierra el panel y devuelve el foco a «Sonido». Dice si estaba abierto. */
@@ -85,6 +87,7 @@ export function createSoundPanel(
   return {
     element,
     showLevel: meter.show,
+    addToBar: (button) => bar.prepend(button),
     addNotice: (notice) => void panel.before(notice),
     close() {
       const wasOpen = !panel.hidden;

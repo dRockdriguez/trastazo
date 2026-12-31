@@ -8,6 +8,7 @@ import {
   type NoticeCode,
   type SoundCommand,
   type SoundState,
+  type TunerReading,
 } from '../src/sound-bridge';
 
 /** Los mismos ejemplos que leen los tests de `desktop/`, para que los dos lados no se separen. */
@@ -19,6 +20,7 @@ const COMMANDS = readExample('sound-commands.json') as SoundCommand[];
 const AUDIO_CLOCK = readExample('audio-clock.json') as AudioClock;
 const CHECKED_NOTES = readExample('checked-notes.json') as SoundCommand[];
 const NOTE_MARKS = readExample('note-marks.json') as NoteMarks;
+const TUNER_READING = readExample('tuner-reading.json') as TunerReading;
 
 /** Las órdenes de la canción, escritas con los tipos de la página para comprobar que son los del ejemplo. */
 const SONG_COMMANDS: SoundCommand[] = [
@@ -67,6 +69,8 @@ const SONG_COMMANDS: SoundCommand[] = [
   { type: 'setTrackVolume', track: 2, volume: 30 },
   { type: 'setTrackEnabled', track: 1, on: false },
   { type: 'setNoteSpacing', spacing: 180 },
+  { type: 'setTunerOpen', open: true },
+  { type: 'setTunerOpen', open: false },
 ];
 
 /** Una ventana nueva por test, para que no queden escuchas de uno en otro. */
@@ -195,6 +199,17 @@ describe('Puente de sonido con la app de escritorio', () => {
     expect(received).toEqual([{ target: 3, marks: [[0, true], [1, false]] }]);
   });
 
+  it('Afinador: recibe cada medida como en el ejemplo, también sin ninguna nota', () => {
+    const app = openAppWindow();
+    const received: TunerReading[] = [];
+    createSoundBridge(app.target)!.onTunerReading((reading) => received.push(reading));
+
+    app.emit('tunerReading', TUNER_READING);
+    app.emit('tunerReading', { hz: null });
+
+    expect(received).toEqual([{ hz: 82.41 }, { hz: null }]);
+  });
+
   it.each([...COMMANDS, ...CHECKED_NOTES])('manda la orden como en el ejemplo: %j', (command) => {
     const app = openAppWindow();
 
@@ -203,7 +218,7 @@ describe('Puente de sonido con la app de escritorio', () => {
     expect(app.sent).toEqual([{ name: 'soundCommand', data: command }]);
   });
 
-  it('al cargar, también si es una recarga, calla la canción anterior, enciende el metrónomo y pide el estado una vez', () => {
+  it('al cargar, también si es una recarga, calla la canción anterior, enciende el metrónomo, cierra el afinador y pide el estado una vez', () => {
     const app = openAppWindow();
     const received: SoundState[] = [];
     app.onMessage = () => app.emit('soundState', STATE);
@@ -215,6 +230,7 @@ describe('Puente de sonido con la app de escritorio', () => {
     const start = [
       { type: 'loadSong', duration: 0, tracks: [], clicks: [] },
       { type: 'setMetronomeOn', on: true },
+      { type: 'setTunerOpen', open: false },
     ].map((data) => ({ name: 'soundCommand', data }));
     expect(app.sent).toEqual([...start, READY]);
     expect(received.at(-1)).toEqual(STATE);

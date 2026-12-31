@@ -10,11 +10,14 @@ export interface TrackDetails {
 
 const NOTES = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
 
+/** El nombre en español de una nota MIDI, sin la octava. */
+export const noteName = (key: number) => NOTES[key % 12]!;
+
 export function trackDetails(score: Score, trackIndex: number): TrackDetails {
   const { strings } = score.tracks[trackIndex]!;
   return {
     bars: score.bars,
     initialTempo: score.tempos[0]!.beatsPerMinute,
-    tuningNames: strings.length > 0 ? strings.map((note) => NOTES[note % 12]!) : null,
+    tuningNames: strings.length > 0 ? strings.map(noteName) : null,
   };
 }

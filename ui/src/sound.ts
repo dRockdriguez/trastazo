@@ -1,9 +1,10 @@
-import { createToggle, type PercentageSlider } from './elements';
+import { createButton, createToggle, type PercentageSlider } from './elements';
 import { createGuitarControls } from './guitar-controls';
 import type { SoundBridge, SoundState } from './sound-bridge';
 import { createSoundNotices } from './sound-notices';
 import { createSoundPanel, type SoundPanel } from './sound-panel';
 import type { TracksPanel } from './tracks-panel';
+import { createTuner, type Tuner } from './tuner';
 import { createVolume } from './volume';
 
 export interface Sound {
@@ -13,6 +14,9 @@ export interface Sound {
   /** El botón y el volumen, para los controles del juego. */
   metronome: HTMLElement;
   gameNotices: HTMLElement;
+  tuner: Tuner;
+  /** «Afinar» en la preparación y en el juego. */
+  tuneButtons: { preparation: HTMLButtonElement; game: HTMLButtonElement };
   /** El sistema en el que está abierta la app, según el último estado. */
   system(): SoundState['system'];
 }
@@ -43,6 +47,10 @@ export function createSound(
   ) as [HTMLElement, HTMLElement];
   const [preparationNotices, gameNotices] = notices.elements;
   const panel = createSoundPanel(bridge.send, preparationNotices, preparationControls);
+  const tuner = createTuner(bridge.send);
+  const tuneButtons = { preparation: createButton('Afinar'), game: createButton('Afinar') };
+  panel.addToBar(tuneButtons.preparation);
+  gameControls.append(tuneButtons.game);
 
   let isFirstState = true;
   /** El primer estado llega al abrir la app, antes de que se pueda entrar en el juego. */
@@ -51,10 +59,12 @@ export function createSound(
     guitar.showLevel(peak);
     panel.showLevel(peak);
   });
+  bridge.onTunerReading(tuner.receive);
   bridge.onState((state) => {
     system = state.system;
     panel.show(state);
     guitar.show(state);
+    tuner.show(state);
     onGuitar(state.guitarOn);
     masterVolume.show(state.masterVolume);
     metronomeVolume.show(state.metronomeVolume);
@@ -66,7 +76,7 @@ export function createSound(
     isFirstState = false;
   });
 
-  return { panel, gameControls, gameNotices, metronome, system: () => system };
+  return { panel, gameControls, gameNotices, metronome, tuner, tuneButtons, system: () => system };
 }
 
 function createGroup(className: string, ...children: HTMLElement[]): HTMLElement {
