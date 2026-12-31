@@ -40,6 +40,7 @@ set(core_sources
     src/BankSynth.cpp
     src/BankVoice.cpp
     src/DeviceSession.cpp
+    src/FeedUpdateSource.cpp
     src/FolderScan.cpp
     src/Hardware.cpp
     src/JsonValues.cpp
@@ -65,6 +66,7 @@ set(core_sources
     src/Tuner.cpp
     src/TunerPitch.cpp
     src/UpdateController.cpp
+    src/UpdateFeed.cpp
     src/UpdateProtocol.cpp
     src/VideoController.cpp
     src/VideoFile.cpp
