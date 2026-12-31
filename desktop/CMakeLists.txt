@@ -61,6 +61,8 @@ set(core_sources
     src/SoundConverter.cpp
     src/SoundProtocol.cpp
     src/Transport.cpp
+    src/Tuner.cpp
+    src/TunerPitch.cpp
     src/VideoController.cpp
     src/VideoFile.cpp
     src/VideoProtocol.cpp

@@ -141,7 +141,15 @@ std::vector<double> nonNegativeLeastSquares (const std::vector<double>& gram, co
     return x;
 }
 
-/** Diferencia normalizada de YIN hasta el periodo más largo: 0 es periódica, 1 no lo es. */
+std::vector<float> hann (int size)
+{
+    std::vector<float> window (static_cast<std::size_t> (size));
+    for (int i = 0; i < size; ++i)
+        window[static_cast<std::size_t> (i)] = static_cast<float> (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * i / (size - 1)));
+    return window;
+}
+}
+
 std::vector<double> normalisedDifference (std::span<const float> x, int maximumLag, juce::dsp::FFT& fft)
 {
     using Complex = juce::dsp::Complex<float>;
@@ -176,15 +184,6 @@ std::vector<double> normalisedDifference (std::span<const float> x, int maximumL
         result[lag] = difference * static_cast<double> (lag) / (sum + 1.0e-12);
     }
     return result;
-}
-
-std::vector<float> hann (int size)
-{
-    std::vector<float> window (static_cast<std::size_t> (size));
-    for (int i = 0; i < size; ++i)
-        window[static_cast<std::size_t> (i)] = static_cast<float> (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * i / (size - 1)));
-    return window;
-}
 }
 
 DetectorSettings settingsFor (const std::vector<int>& strings)

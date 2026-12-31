@@ -281,6 +281,11 @@ juce::var toVar (const NoteMarks& notes)
     return makeObject ({ { "target", notes.target }, { "marks", marks } });
 }
 
+juce::var toVar (const TunerReading& reading)
+{
+    return makeObject ({ { "hz", reading.hz.has_value() ? juce::var (*reading.hz) : juce::var() } });
+}
+
 std::optional<SoundCommand> parseCommand (const juce::var& message)
 {
     const auto type = readString (message["type"]);
@@ -383,6 +388,11 @@ std::optional<SoundCommand> parseCommand (const juce::var& message)
     {
         if (const auto spacing = readWithin (message["spacing"], 100, 200))
             return SetNoteSpacing { *spacing };
+    }
+    else if (*type == "setTunerOpen")
+    {
+        if (const auto open = readBool (message["open"]))
+            return SetTunerOpen { *open };
     }
 
     return std::nullopt;

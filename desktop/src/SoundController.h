@@ -37,11 +37,13 @@ public:
     std::function<void (float peak)> onInputLevel;
     std::function<void (const AudioClockState&)> onAudioClock;
     std::function<void (const NoteMarks&)> onNoteMarks;
+    /** Solo con el afinador abierto, en cada `tick`. */
+    std::function<void (const TunerReading&)> onTunerReading;
 
     /** Abre lo que se guardó la última vez. */
     void start();
     void handle (const SoundCommand&);
-    /** Se llama cada 60 ms: manda el reloj y el nivel, y hace los guardados que estaban en espera. */
+    /** Se llama cada 60 ms: manda el reloj, el nivel y la medida del afinador, y hace los guardados que estaban en espera. */
     void tick();
 
     SoundState state() const;
@@ -69,6 +71,7 @@ private:
     bool apply (const SetTrackEnabled&);
     bool apply (const SetNoteSpacing&);
     bool apply (const SetCheckedNotes&);
+    bool apply (const SetTunerOpen&);
 
     void useChosenDevices();
     void setGuitarOn (bool);

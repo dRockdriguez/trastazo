@@ -51,6 +51,10 @@ private:
     std::array<float, taps> kernel {};
 };
 
+/** Diferencia normalizada de YIN hasta el periodo más largo: 0 es periódica, 1 no lo es. La FFT
+    tiene que dar para `x.size()` más lo que queda al quitarle `maximumLag`. */
+std::vector<double> normalisedDifference (std::span<const float> x, int maximumLag, juce::dsp::FFT& fft);
+
 // Parte de las notas pedidas que tienen que sonar para darlas por tocadas.
 inline constexpr double requiredShare = 0.7;
 
