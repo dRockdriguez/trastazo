@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url'
 
 const script = fileURLToPath(new URL('publish-appcast.mjs', import.meta.url))
 const installer = Buffer.from('un instalador de mentira')
-const download = (tag) => `https://github.com/dRockdriguez/trastazo/releases/download/${tag}/Trastazo.dmg`
+const download = (tag, name = 'Trastazo.dmg') => `https://github.com/dRockdriguez/trastazo/releases/download/${tag}/${name}`
+const dmg = 'Trastazo.dmg'
+const setup = 'Trastazo-Setup.exe'
+const feeds = { [dmg]: 'appcast.xml', [setup]: 'appcast-windows.xml' }
 
 function keys() {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
@@ -33,12 +36,23 @@ const option = (name) => args[args.indexOf(name) + 1]
 const run = () => {
   github.calls.push(args)
   const [, command, tag] = args
+  if (args[0] === 'api' && args[1] === 'markdown') {
+    const { text } = JSON.parse(readFileSync(option('--input') === '-' ? 0 : option('--input'), 'utf8'))
+    return finish('', '<div>' + text + '</div>\\n')
+  }
   const release = github.releases[tag]
   if (command === 'view') {
     if (github.onView === 'fail') return finish('HTTP 502')
     return release ? finish('', JSON.stringify(release)) : finish('release not found')
   }
   if (command === 'create') {
+    if (github.onCreate === 'fail') return finish('HTTP 403')
+    if (github.onCreate?.other) {
+      // El otro sistema crea la versión y sube su anuncio entre nuestra consulta y nuestra creación.
+      github.releases[tag] = { isDraft: false, isPrerelease: true, body: '', assets: [{ name: github.onCreate.other }] }
+      github.files[tag + '/' + github.onCreate.other] = 'el del otro'
+      return finish('a release with the same tag name already exists')
+    }
     if (release) return finish('a release with the same tag name already exists')
     github.releases[tag] = { isDraft: false, isPrerelease: args.includes('--prerelease'), body: option('--notes'), assets: [] }
     return finish()
@@ -67,7 +81,7 @@ function scenario(t) {
   t.after(() => rmSync(folder, { recursive: true, force: true }))
   const state = join(folder, 'github.json')
   writeFileSync(join(folder, 'gh'), fakeGh, { mode: 0o755 })
-  writeFileSync(join(folder, 'Trastazo.dmg'), installer)
+  for (const name of [dmg, setup]) writeFileSync(join(folder, name), installer)
   mkdirSync(join(folder, 'desktop'))
   const app = keys()
   writeFileSync(join(folder, 'desktop', 'sparkle-public-key.txt'), `${app.publicKey}\n`)
@@ -79,15 +93,19 @@ function scenario(t) {
     change(github)
     writeFileSync(state, JSON.stringify(github))
   }
+  const uploaded = (tag) =>
+    [dmg, setup].map((name) => ({ name, state: 'uploaded', size: installer.length, url: download(tag, name) }))
   const release = (tag, { body = '- Algo nuevo', isDraft = false, isPrerelease = false, assets } = {}) => {
-    const dmg = { name: 'Trastazo.dmg', state: 'uploaded', size: installer.length, url: download(tag) }
-    update((github) => (github.releases[tag] = { isDraft, isPrerelease, body, assets: assets ?? [dmg] }))
+    update((github) => (github.releases[tag] = { isDraft, isPrerelease, body, assets: assets ?? uploaded(tag) }))
   }
-  const signature = (privateKey = app.privateKey, content = installer) =>
-    writeFileSync(join(folder, 'Trastazo.dmg.sig'), `${sign(null, content, privateKey).toString('base64')}\n`)
+  const signature = (privateKey = app.privateKey, content = installer) => {
+    for (const name of [dmg, setup]) {
+      writeFileSync(join(folder, `${name}.sig`), `${sign(null, content, privateKey).toString('base64')}\n`)
+    }
+  }
 
-  const publish = (tag) => {
-    const { status, stdout, stderr } = spawnSync(process.execPath, [script, tag, 'Trastazo.dmg', 'Trastazo.dmg.sig'], {
+  const publish = (tag, name = dmg) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [script, tag, name, `${name}.sig`], {
       cwd: folder,
       encoding: 'utf8',
       env: {
@@ -109,7 +127,7 @@ function scenario(t) {
     publish,
     update,
     calls: (command) => read().calls.filter((args) => args[1] === command),
-    appcast: () => read().files['appcast/appcast.xml'],
+    appcast: (name = dmg) => read().files[`appcast/${feeds[name]}`],
     github: read,
   }
 }
@@ -313,4 +331,211 @@ test('Las novedades con caracteres especiales llegan tal cual', (t) => {
 
   assert.equal(status, 0, stderr)
   assert.equal(notes(github.appcast()), body)
+})
+
+test('El anuncio de Mac es exactamente este', (t) => {
+  const github = scenario(t)
+  github.release('v0.3.0')
+  const signed = readFileSync(join(github.folder, 'Trastazo.dmg.sig'), 'utf8').trim()
+
+  const { status, stderr } = github.publish('v0.3.0')
+
+  assert.equal(status, 0, stderr)
+  assert.equal(
+    github.appcast(),
+    `<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Trastazo</title>
+    <item>
+      <title>0.3.0</title>
+      <sparkle:version>0.3.0</sparkle:version>
+      <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="markdown"><![CDATA[- Algo nuevo]]></description>
+      <enclosure url="${download('v0.3.0')}" sparkle:edSignature="${signed}" length="${installer.length}" type="application/octet-stream" />
+    </item>
+  </channel>
+</rss>
+`,
+  )
+})
+
+test('Publicar el instalador de Windows lo anuncia en appcast-windows.xml, con las novedades en HTML', (t) => {
+  const github = scenario(t)
+  github.release('v0.3.0', { body: '## Novedades\n\n- Afinador' })
+  const signed = readFileSync(join(github.folder, 'Trastazo-Setup.exe.sig'), 'utf8').trim()
+
+  const { status, stderr } = github.publish('v0.3.0', setup)
+
+  assert.equal(status, 0, stderr)
+  assert.equal(github.appcast(), undefined)
+  assert.equal(
+    github.appcast(setup),
+    `<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Trastazo</title>
+    <item>
+      <title>0.3.0</title>
+      <sparkle:version>0.3.0</sparkle:version>
+      <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+      <description><![CDATA[<div>## Novedades
+
+- Afinador</div>
+]]></description>
+      <enclosure url="${download('v0.3.0', setup)}" sparkle:os="windows-x64" sparkle:edSignature="${signed}" length="${installer.length}" type="application/octet-stream" />
+    </item>
+  </channel>
+</rss>
+`,
+  )
+})
+
+test('Un instalador con un nombre desconocido falla y no anuncia', (t) => {
+  const github = scenario(t)
+  github.release('v0.3.0')
+  writeFileSync(join(github.folder, 'Otro.exe'), installer)
+  writeFileSync(join(github.folder, 'Otro.exe.sig'), readFileSync(join(github.folder, 'Trastazo.dmg.sig')))
+
+  const { status, stderr } = github.publish('v0.3.0', 'Otro.exe')
+
+  assert.equal(status, 1)
+  assert.match(stderr, /No se anuncia: No se conoce el instalador Otro\.exe/)
+  assert.deepEqual(github.github().calls, [])
+})
+
+// Deja anunciada la 0.2.0 en los dos sistemas, para comprobar que un intento fallido no toca ninguno.
+function announcedBoth(t) {
+  const github = scenario(t)
+  github.release('v0.2.0', { body: 'La anterior' })
+  for (const name of [dmg, setup]) {
+    const { status, stderr } = github.publish('v0.2.0', name)
+    assert.equal(status, 0, stderr)
+  }
+  const before = [github.appcast(dmg), github.appcast(setup)]
+  const uploads = github.calls('upload').length
+  const unchanged = (reason) => {
+    assert.deepEqual([github.appcast(dmg), github.appcast(setup)], before, reason)
+    assert.equal(github.calls('upload').length, uploads, reason)
+  }
+  return { ...github, before, unchanged }
+}
+
+test('Sin firma, con otra clave o sin el instalador de Windows subido, falla y no anuncia', (t) => {
+  const asset = { name: setup, state: 'uploaded', size: installer.length, url: download('v0.3.0', setup) }
+  const spoiled = [
+    ['sin firma', /Falta la firma del instalador/, (github) => rmSync(join(github.folder, `${setup}.sig`))],
+    ['con otra clave', /La firma no corresponde/, (github) => github.signature(keys().privateKey)],
+    ...Object.entries({
+      'solo con el de Mac': [{ ...asset, name: dmg }],
+      'a medio subir': [{ ...asset, state: 'starter' }],
+      'con otro tamaño': [{ ...asset, size: 1 }],
+    }).map(([reason, assets]) => [
+      reason,
+      /Trastazo-Setup\.exe no está subido a la versión v0\.3\.0/,
+      (github) => github.release('v0.3.0', { assets }),
+    ]),
+  ]
+  for (const [reason, message, spoil] of spoiled) {
+    const github = announcedBoth(t)
+    github.release('v0.3.0')
+    spoil(github)
+
+    const { status, stderr } = github.publish('v0.3.0', setup)
+
+    assert.equal(status, 1, reason)
+    assert.match(stderr, message, reason)
+    github.unchanged(reason)
+  }
+})
+
+test('En Windows, un borrador, una versión de prueba o una más vieja no se anuncian', (t) => {
+  for (const [tag, mark] of [['v0.3.0', { isDraft: true }], ['v0.3.0', { isPrerelease: true }], ['v0.1.0', {}]]) {
+    const github = announcedBoth(t)
+    github.release(tag, mark)
+
+    const { status, stderr } = github.publish(tag, setup)
+
+    assert.equal(status, 0, stderr)
+    github.unchanged(tag)
+  }
+})
+
+test('Anunciar un sistema no cambia el anuncio del otro', (t) => {
+  for (const [name, other] of [[dmg, setup], [setup, dmg]]) {
+    const github = announcedBoth(t)
+    github.release('v0.3.0')
+    const before = github.appcast(other)
+
+    const { status, stderr } = github.publish('v0.3.0', name)
+
+    assert.equal(status, 0, stderr)
+    assert.equal(value(github.appcast(name), 'sparkle:version'), '0.3.0')
+    assert.equal(github.appcast(other), before)
+  }
+})
+
+test('Si GitHub no convierte las novedades, falla y no anuncia', (t) => {
+  const github = announcedBoth(t)
+  github.release('v0.3.0')
+  writeFileSync(join(github.folder, 'gh'), fakeGh.replace("args[1] === 'markdown') {", "args[1] === 'markdown') {\n    return finish('HTTP 500')"), { mode: 0o755 })
+
+  const { status } = github.publish('v0.3.0', setup)
+
+  assert.notEqual(status, 0)
+  github.unchanged()
+})
+
+test('Las novedades de Windows con caracteres de control o «]]>» no rompen el anuncio', (t) => {
+  const github = scenario(t)
+  github.release('v0.3.0', { body: 'a ]]> b\u0000\u000b' })
+
+  const { status, stderr } = github.publish('v0.3.0', setup)
+
+  assert.equal(status, 0, stderr)
+  assert.equal(notes(github.appcast(setup)), '<div>a ]]> b</div>\n')
+})
+
+test('Si los dos crean la versión «appcast» a la vez, se usa la del que se adelanta y se anuncia', (t) => {
+  for (const [name, other] of [[dmg, setup], [setup, dmg]]) {
+    const github = scenario(t)
+    github.release('v0.3.0')
+    github.update((state) => (state.onCreate = { other: feeds[other] }))
+
+    const { status, stderr } = github.publish('v0.3.0', name)
+
+    assert.equal(status, 0, stderr)
+    assert.equal(value(github.appcast(name), 'sparkle:version'), '0.3.0')
+    assert.equal(github.appcast(other), 'el del otro')
+    assert.deepEqual(Object.keys(github.github().releases).sort(), ['appcast', 'v0.3.0'])
+  }
+})
+
+test('Si no se puede crear la versión «appcast» por otra causa, falla sin anunciar', (t) => {
+  const github = scenario(t)
+  github.release('v0.3.0')
+  github.update((state) => (state.onCreate = 'fail'))
+
+  const { status, stderr } = github.publish('v0.3.0')
+
+  assert.notEqual(status, 0)
+  assert.match(stderr, /HTTP 403/)
+  assert.deepEqual(github.calls('upload'), [])
+})
+
+test('El ejemplo que lee la app de Windows tiene la forma del anuncio que se genera', (t) => {
+  const github = scenario(t)
+  github.release('v0.3.0')
+  assert.equal(github.publish('v0.3.0', setup).status, 0)
+  // Fuera quedan los valores que cambian en cada publicación.
+  const shape = (xml) =>
+    xml
+      .replace(/<!\[CDATA\[[\s\S]*?\]\]>/, 'NOTES')
+      .replace(/(url|sparkle:edSignature|length)="[^"]*"/g, '$1=""')
+      .replaceAll('\r\n', '\n')
+
+  const example = readFileSync(new URL('../desktop/protocol/appcast-windows.xml', import.meta.url), 'utf8')
+
+  assert.equal(shape(github.appcast(setup)), shape(example))
 })

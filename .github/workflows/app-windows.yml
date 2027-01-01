@@ -9,6 +9,9 @@ on:
       - desktop/**
       - ui/**
       - scripts/test-windows-installer.mjs
+      - scripts/test-windows-update.mjs
+      - scripts/windows-app.mjs
+      - scripts/publish-appcast.mjs
       - .github/workflows/app-windows.yml
   workflow_dispatch:
     inputs:
@@ -29,7 +32,7 @@ jobs:
   app-windows:
     name: App para Windows
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -76,6 +79,34 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/captures"
           node scripts/test-windows-installer.mjs "$RUNNER_TEMP/Trastazo-Setup.exe" "$VERSION" "$RUNNER_TEMP/captures"
+      # La app solo instala lo firmado con esta clave. No la ve ningún otro paso.
+      - name: Firmar el instalador
+        if: github.ref_type == 'tag' && env.ASIO == 'OFF'
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        # Si la firma falla, el instalador se publica igual y el anuncio falla después, sin anunciar nada.
+        continue-on-error: true
+        run: |
+          if [ -z "$SPARKLE_PRIVATE_KEY" ]; then echo '::error::Falta el secreto SPARKLE_PRIVATE_KEY'; exit 1; fi
+          # Viene en el paquete de WinSparkle que descarga CMake, con su hash comprobado.
+          tool="$(find desktop/build -type f -name winsparkle-tool.exe | head -n 1)"
+          key="$RUNNER_TEMP/sparkle.key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SPARKLE_PRIVATE_KEY" > "$key"
+          "$tool" sign --private-key-file "$key" "$RUNNER_TEMP/Trastazo-Setup.exe" > "$RUNNER_TEMP/Trastazo-Setup.exe.sig"
+      - uses: actions/upload-artifact@v4
+        if: env.ASIO == 'OFF'
+        with:
+          name: Trastazo-windows
+          path: |
+            ${{ runner.temp }}/Trastazo-Setup.exe
+            ${{ runner.temp }}/Trastazo-Setup.exe.sig
+      # Con el instalador bueno ya subido: recompila la app con un anuncio local y una clave de usar y tirar.
+      # Nunca en una etiqueta, para no bloquear una publicación.
+      - name: Actualizarla desde la propia app
+        if: github.ref_type != 'tag' && env.ASIO == 'OFF'
+        timeout-minutes: 40
+        run: node scripts/test-windows-update.mjs "$VERSION" "$RUNNER_TEMP/captures"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -83,11 +114,6 @@ jobs:
           path: ${{ runner.temp }}/captures
           if-no-files-found: ignore
           retention-days: 7
-      - uses: actions/upload-artifact@v4
-        if: env.ASIO == 'OFF'
-        with:
-          name: Trastazo-windows
-          path: ${{ runner.temp }}/Trastazo-Setup.exe
       # El repositorio es público y lo compilado con ASIO no se puede repartir: solo lo abre quien tiene la clave.
       - name: Cifrar la versión con ASIO
         if: env.ASIO == 'ON'
@@ -107,6 +133,10 @@ jobs:
     needs: app-windows
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Dos versiones seguidas no pueden escribir el anuncio a la vez. El de Mac va por su cuenta.
+    concurrency:
+      group: publish-appcast-windows
+      cancel-in-progress: false
     permissions:
       contents: write
     env:
@@ -116,8 +146,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v4
         with:
           name: Trastazo-windows
       - name: Subir el instalador
         run: scripts/publish-installer.sh "$GITHUB_REF_NAME" Trastazo-Setup.exe
+      # Solo con el instalador ya subido: un fallo antes de aquí deja anunciada la versión anterior.
+      - name: Anunciarla a las apps instaladas
+        run: node scripts/publish-appcast.mjs "$GITHUB_REF_NAME" Trastazo-Setup.exe Trastazo-Setup.exe.sig

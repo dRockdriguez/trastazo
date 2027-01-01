@@ -86,7 +86,11 @@ Al abrirse, la app mira si hay una versión más nueva. Si la hay, la biblioteca
 
 La primera versión que sabe actualizarse se instala a mano, como se explica arriba. Para actualizarse, la app tiene que estar en Aplicaciones, no abierta desde `Trastazo.dmg`.
 
-La app de Windows no se actualiza sola.
+## Actualizar la app de Windows
+
+Avisa igual que la de Mac, y también se puede buscar con **Trastazo**, «Buscar actualizaciones…», en el menú de la ventana. Al confirmar, descarga el instalador, se cierra, se actualiza y se vuelve a abrir.
+
+La primera versión que sabe actualizarse se instala a mano, como se explica abajo. La versión con ASIO no se actualiza sola.
 
 ## Probar la app de Windows
 
@@ -111,11 +115,11 @@ El menú **Medidas** está arriba, dentro de la ventana. La app se quita en Conf
 
 GitHub compila la app para los dos sistemas, pasa los tests y añade `Trastazo.dmg` y `Trastazo-Setup.exe` a esa versión. Tarda cerca de media hora: hasta entonces, la versión aparece sin los instaladores. También vale con subir la etiqueta: `git tag v0.1.0 && git push origin v0.1.0`.
 
-Al terminar la parte de Mac, la versión se anuncia a las apps instaladas, que comprueban que el instalador esté firmado con la clave de Trastazo. No se anuncian los borradores, las versiones de prueba ni las más viejas que la anunciada. Las novedades que enseña la app son la descripción de la versión en GitHub en ese momento: escríbela antes de publicar o mientras compila. Si la cambias después, repite el trabajo «Publicar la versión» de «App para Mac».
+Al terminar la parte de cada sistema, la versión se anuncia a sus apps instaladas, aunque la del otro falle. Las apps comprueban que el instalador esté firmado con la clave de Trastazo. No se anuncian los borradores, las versiones de prueba ni las más viejas que la anunciada. Las novedades que enseña la app son la descripción de la versión en GitHub en ese momento: escríbela antes de publicar o mientras compila. Si la cambias después, repite el trabajo «Publicar la versión» de «App para Mac» y de «App para Windows».
 
-El anuncio está en la versión [`appcast`](https://github.com/dRockdriguez/trastazo/releases/tag/appcast), que se crea sola. **No la borres:** sin ella las apps instaladas no encuentran las versiones nuevas.
+Hay un anuncio por sistema, `appcast.xml` (Mac) y `appcast-windows.xml`, en la versión [`appcast`](https://github.com/dRockdriguez/trastazo/releases/tag/appcast), que se crea sola. **No la borres:** sin ella las apps instaladas no encuentran las versiones nuevas.
 
-La firma usa el secreto `SPARKLE_PRIVATE_KEY` del repositorio, y la app lleva su clave pública, `desktop/sparkle-public-key.txt`. Guarda una copia de la clave privada fuera de GitHub. Si se pierde, las apps instaladas no aceptarán ninguna versión nueva: hay que crear otro par de claves con `generate_keys` de [Sparkle](https://sparkle-project.org), cambiar el secreto y la clave pública, publicar y volver a instalar a mano una vez.
+La firma usa el secreto `SPARKLE_PRIVATE_KEY` del repositorio, y las dos apps llevan su clave pública, `desktop/sparkle-public-key.txt`. Guarda una copia de la clave privada fuera de GitHub. Si se pierde, las apps instaladas no aceptarán ninguna versión nueva: hay que crear otro par de claves con `generate_keys` de [Sparkle](https://sparkle-project.org), cambiar el secreto y la clave pública, publicar y volver a instalar a mano una vez.
 
 El instalador de cada cambio fusionado, sin publicar, queda en [App para Mac](https://github.com/dRockdriguez/trastazo/actions/workflows/app-mac.yml) y [App para Windows](https://github.com/dRockdriguez/trastazo/actions/workflows/app-windows.yml), dentro de cada ejecución.
 

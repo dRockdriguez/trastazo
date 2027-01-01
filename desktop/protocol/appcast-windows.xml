@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Trastazo</title>
+    <item>
+      <title>0.3.0</title>
+      <sparkle:version>0.3.0</sparkle:version>
+      <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+      <description><![CDATA[<h2>What's Changed</h2>
+<ul>
+<li>Añadir una carpeta completa a la biblioteca</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/dRockdriguez/trastazo/releases/download/v0.3.0/Trastazo-Setup.exe" sparkle:os="windows-x64" sparkle:edSignature="c2lnbmF0dXJlIG9mIGFuIGV4YW1wbGU=" length="12345678" type="application/octet-stream" />
+    </item>
+  </channel>
+</rss>

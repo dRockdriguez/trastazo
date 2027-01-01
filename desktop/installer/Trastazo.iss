@@ -8,6 +8,12 @@
   #error Falta /DWebView2Setup
 #endif
 
+#define ReleaseDir "desktop\build\Trastazo_artefacts\Release"
+; La versión con ASIO no se compila con WinSparkle, y su instalador no lleva nada suyo.
+#if FileExists(AddBackslash(SourcePath) + "..\..\" + ReleaseDir + "\WinSparkle.dll")
+  #define WithUpdates
+#endif
+
 [Setup]
 ; No se cambia nunca: así una versión nueva sustituye a la anterior.
 AppId={{8C0B7E53-5D0B-4B0E-9C39-2F6C6E0B7A41}
@@ -33,7 +39,11 @@ SolidCompression=yes
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Files]
-Source: "desktop\build\Trastazo_artefacts\Release\Trastazo.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#ReleaseDir}\Trastazo.exe"; DestDir: "{app}"; Flags: ignoreversion
+#ifdef WithUpdates
+Source: "{#ReleaseDir}\WinSparkle.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#ReleaseDir}\WinSparkle-COPYING*.txt"; DestDir: "{app}"; Flags: ignoreversion
+#endif
 Source: "{#WebView2Setup}"; DestName: "WebView2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
 
 [Icons]
@@ -41,6 +51,16 @@ Name: "{autoprograms}\Trastazo"; Filename: "{app}\Trastazo.exe"
 
 [Run]
 Filename: "{app}\Trastazo.exe"; Description: "{cm:LaunchProgram,Trastazo}"; Flags: nowait postinstall skipifsilent
+; Al actualizarse, la app pide que se la vuelva a abrir.
+Filename: "{app}\Trastazo.exe"; Flags: nowait; Check: ShouldRelaunch
+
+#ifdef WithUpdates
+[Registry]
+; Lo que apunta WinSparkle. Al desinstalar se recorre de abajo arriba.
+Root: HKCU; Subkey: "Software\trastazo"; Flags: dontcreatekey uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\trastazo\Trastazo"; Flags: dontcreatekey uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\trastazo\Trastazo\WinSparkle"; Flags: dontcreatekey uninsdeletekey
+#endif
 
 [UninstallDelete]
 ; Solo los datos de la ventana web y el vídeo sin guardar. Los ajustes se conservan, como en Mac.
@@ -62,6 +82,18 @@ end;
 function NeedsWebView2: Boolean;
 begin
   Result := not (HasWebView2In(HKLM, 'SOFTWARE\WOW6432Node\' + WebView2Key) or HasWebView2In(HKCU, 'Software\' + WebView2Key));
+end;
+
+{ Solo en silencio: con las pantallas ya está la casilla de abrirla. }
+function ShouldRelaunch: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if WizardSilent then
+    for I := 1 to ParamCount do
+      if CompareText(ParamStr(I), '/RELAUNCH') = 0 then
+        Result := True;
 end;
 
 { Es un programa pequeño de Microsoft que descarga el resto. }
