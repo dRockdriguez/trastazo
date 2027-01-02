@@ -71,7 +71,7 @@ En el juego, la autopista SHALL ocupar todo el ancho de la ventana y la altura q
 - **GIVEN** una ventana de 1440 por 820 píxeles
 - **WHEN** el usuario pasa al juego
 - **THEN** ve a la vez, sin desplazar la página, el minimapa, la autopista a todo el ancho, los controles, con «Separación» junto a «Velocidad», y el botón «Volver a la preparación»
-- **AND** en la app ve también «Escuchar mi guitarra», su volumen y el nivel de entrada
+- **AND** en la app ve también «Escuchar mi instrumento», su volumen y el nivel de entrada
 
 ### Requirement: Navegador sin apartado Sonido
 En el navegador, la app SHALL tener las dos pantallas sin sonido: sin el apartado Sonido, los controles de la guitarra, los volúmenes ni el botón del metrónomo.
@@ -79,7 +79,7 @@ En el navegador, la app SHALL tener las dos pantallas sin sonido: sin el apartad
 #### Scenario: Página de prueba
 - **WHEN** el usuario abre la página en el navegador, elige una partitura y una pista y pulsa «Tocar»
 - **THEN** puede reproducir la canción en la autopista, activar y desactivar pistas y usar la cuenta atrás, sin que suene nada
-- **AND** en ninguna de las dos pantallas ve Sonido, «Escuchar mi guitarra», el nivel de entrada, ningún volumen ni el botón del metrónomo
+- **AND** en ninguna de las dos pantallas ve Sonido, «Escuchar mi instrumento», el nivel de entrada, ningún volumen ni el botón del metrónomo
 
 ### Requirement: Menú de pistas
 En la preparación, las pistas SHALL verse como un menú de letras grandes. La elegida SHALL ponerse en ámbar, con sus datos debajo. Las que no se pueden tocar SHALL verse y no poder elegirse.
@@ -101,7 +101,7 @@ En la app, la preparación SHALL tener arriba a la derecha un botón «Sonido»,
 
 #### Scenario: Abrir y cerrar
 - **WHEN** el usuario pulsa «Sonido» y después el botón de cerrar
-- **THEN** primero ve entrada, salida, plugin, el botón de su ventana, «Escuchar mi guitarra», el nivel, «Mi instrumento» y «Principal», y después nada de eso
+- **THEN** primero ve entrada, salida, plugin y el botón de su ventana (o los pads, con una batería), «Escuchar mi instrumento», el nivel, «Mi instrumento» y «Principal», y después nada de eso
 - **AND** el nivel del botón se ha movido con la señal en los dos casos
 
 ### Requirement: Avisos con el Sonido cerrado

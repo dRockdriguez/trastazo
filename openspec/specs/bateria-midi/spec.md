@@ -7,12 +7,12 @@ Permite tocar la pista de batería con una batería electrónica conectada por M
 ## Requirements
 
 ### Requirement: Elegir la batería
-En el panel Sonido de la app de escritorio SHALL poder elegirse una batería entre los aparatos MIDI de entrada conectados. La app SHALL recordar la elegida y los pads cambiados, y MUST NOT elegir ninguna por su cuenta.
+En el panel Sonido de la app de escritorio SHALL poder elegirse una batería en «Entrada», en el grupo «MIDI», entre los aparatos MIDI de entrada conectados. La app SHALL recordar la elegida y los pads cambiados, y MUST NOT elegir ninguna por su cuenta.
 
 #### Scenario: Aparece al conectarla
 - **GIVEN** la app abierta sin ningún aparato MIDI
 - **WHEN** el usuario conecta una batería
-- **THEN** aparece en la lista «Batería» sin reiniciar la app
+- **THEN** aparece en «Entrada», en «MIDI», sin reiniciar la app
 
 #### Scenario: Se recuerda
 - **GIVEN** una batería elegida, conectada y con un pad asignado a otra pieza
@@ -50,11 +50,11 @@ La app SHALL permitir elegir una pieza y asignársela al pad que se golpee a con
 - **THEN** la asignación no cambia
 
 ### Requirement: Cuándo se puntúa la batería
-La app SHALL puntuar los golpes solo en el juego, con una pista de batería y la batería elegida conectada, con «Escuchar mi batería» encendido o apagado. Sin batería conectada o en el navegador MUST NOT haber destellos ni porcentajes en esas pistas, y todo MUST seguir como sin esta función. Las pistas de guitarra y bajo MUST NOT cambiar.
+La app SHALL puntuar los golpes solo en el juego, con una pista de batería y una batería elegida como entrada y conectada, con «Escuchar mi instrumento» encendido o apagado. Sin batería conectada o en el navegador MUST NOT haber destellos ni porcentajes en esas pistas, y todo MUST seguir como sin esta función. Las pistas de guitarra y bajo MUST NOT cambiar.
 
 #### Scenario: Con y sin sonido
 - **GIVEN** una pista de batería en el juego y la batería conectada
-- **WHEN** se tocan los mismos golpes con «Escuchar mi batería» encendido y apagado
+- **WHEN** se tocan los mismos golpes con «Escuchar mi instrumento» encendido y apagado
 - **THEN** los porcentajes son los mismos
 
 #### Scenario: Sin batería o en el navegador
@@ -65,6 +65,11 @@ La app SHALL puntuar los golpes solo en el juego, con una pista de batería y la
 - **GIVEN** la batería conectada y una pista de guitarra o bajo en el juego
 - **WHEN** el usuario golpea un pad
 - **THEN** los porcentajes y destellos de la guitarra no cambian
+
+#### Scenario: Otra entrada elegida
+- **GIVEN** una pista de batería en el juego y la batería enchufada, con una entrada de audio elegida
+- **WHEN** el usuario golpea un pad
+- **THEN** no hay destellos ni porcentajes, y la canción sigue sonando
 
 ### Requirement: Qué es un golpe acertado
 Una nota de batería SHALL acertarse si se golpea un pad de su pieza a menos de 150 ms de su momento, antes o después, medidos en tiempo real a cualquier velocidad. Si no, SHALL fallarse. Se mira la hora a la que llega el golpe; la fuerza MUST NOT contar.
@@ -151,7 +156,7 @@ Con una pista de batería y la batería conectada, el juego SHALL mostrar los po
 - **THEN** se ve un guion
 
 ### Requirement: Batería que se desconecta
-Si la batería se desconecta con la app abierta, la app SHALL decirlo con su nombre en la pantalla que se vea, dejar de puntuar y seguir con la canción. Al volver a conectarla SHALL usarla sin elegirla otra vez. Si al abrir la app no está, MUST NOT avisar; la lista la muestra como no conectada.
+Si la batería elegida se desconecta con la app abierta, la app SHALL decirlo con su nombre en la pantalla que se vea, dejar de puntuar, apagar «Escuchar mi instrumento» y seguir con la canción. Al volver a conectarla SHALL usarla sin elegirla otra vez. Si al abrir la app no está, SHALL avisar igual, y la lista la muestra como no conectada.
 
 #### Scenario: Desconectar y volver a conectar
 - **GIVEN** la canción en marcha con una pista de batería
@@ -162,7 +167,7 @@ Si la batería se desconecta con la app abierta, la app SHALL decirlo con su nom
 #### Scenario: Abrir sin ella
 - **GIVEN** una batería guardada que no está conectada
 - **WHEN** el usuario abre la app
-- **THEN** no ve ningún aviso, y al conectarla funciona
+- **THEN** ve un aviso que la nombra, y al conectarla desaparece y funciona
 
 ### Requirement: La leyenda explica el destello de la batería
 En la app de escritorio, la leyenda de batería SHALL explicar que el brillo es un golpe acertado.
@@ -171,8 +176,8 @@ En la app de escritorio, la leyenda de batería SHALL explicar que el brillo es 
 - **WHEN** el usuario mira la leyenda con una pista de batería en la app de escritorio
 - **THEN** hay una entrada que explica el destello, que no aparece en el navegador
 
-### Requirement: Escuchar mi batería
-La app SHALL tener el botón «Escuchar mi batería», apagado al abrir la app, que hace sonar cada golpe con los sonidos de batería de la canción, como la pieza asignada al pad, con la canción en marcha o parada. Apagado MUST NOT sonar. Un pad sin pieza MUST NOT sonar.
+### Requirement: Escuchar la batería
+Con una batería elegida, «Escuchar mi instrumento», apagado al abrir la app, SHALL hacer sonar cada golpe con los sonidos de batería de la canción, como la pieza asignada al pad, con la canción en marcha o parada. Apagado MUST NOT sonar. Un pad sin pieza MUST NOT sonar.
 
 #### Scenario: Encendido y apagado
 - **GIVEN** la batería conectada, una salida elegida y la canción parada
@@ -208,7 +213,7 @@ Un golpe más fuerte SHALL sonar más que uno flojo. Cerrar o pisar el charles S
 La app MUST NOT añadir más de un bloque de audio de retardo (unos 1,5 ms con 64 muestras) entre la llegada de un golpe y su sonido, aparte del que tengan el módulo y la interfaz.
 
 #### Scenario: Primer bloque
-- **GIVEN** bloques de 64 muestras y «Escuchar mi batería» encendido
+- **GIVEN** bloques de 64 muestras y «Escuchar mi instrumento» encendido
 - **WHEN** llega un golpe antes de que se pida un bloque
 - **THEN** su sonido empieza en ese bloque
 
@@ -216,6 +221,6 @@ La app MUST NOT añadir más de un bloque de audio de retardo (unos 1,5 ms con 6
 El volumen «Mi instrumento» y el principal SHALL cambiar el volumen de los pads.
 
 #### Scenario: A la mitad y a cero
-- **GIVEN** «Escuchar mi batería» encendido
+- **GIVEN** «Escuchar mi instrumento» encendido
 - **WHEN** el usuario pone «Mi instrumento» o el principal al 50 % y después al 0 %
 - **THEN** el mismo golpe suena a la mitad de amplitud y después no suena
