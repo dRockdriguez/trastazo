@@ -7,7 +7,7 @@ Comprueba con la señal limpia de la guitarra o del bajo si el usuario toca cada
 ## Requirements
 
 ### Requirement: Cuándo se comprueba
-La app de escritorio SHALL comprobar lo que se toca solo en el juego, con una pista de guitarra o bajo y «Escuchar mi guitarra» encendido. En los demás casos MUST NOT mostrar destellos ni porcentajes, y todo MUST seguir como sin esta función.
+La app de escritorio SHALL comprobar lo que se toca solo en el juego, con una pista de guitarra o bajo y «Escuchar mi guitarra» encendido. En los demás casos MUST NOT mostrar destellos ni porcentajes, y todo MUST seguir como sin esta función. Las pistas de batería se puntúan aparte, como dice `bateria-midi`.
 
 #### Scenario: Guitarra encendida
 - **GIVEN** una pista de guitarra o de bajo en el juego y «Escuchar mi guitarra» encendido
@@ -15,7 +15,7 @@ La app de escritorio SHALL comprobar lo que se toca solo en el juego, con una pi
 - **THEN** la nota se comprueba y cuenta en los porcentajes
 
 #### Scenario: Sin marcas
-- **WHEN** la guitarra está apagada, la pista elegida es de batería o la app está abierta en el navegador
+- **WHEN** la guitarra está apagada en una pista de guitarra o bajo, o la app está abierta en el navegador
 - **THEN** no aparece ningún destello ni porcentaje, tampoco un guion
 - **AND** la autopista y el sonido se comportan como antes
 
