@@ -86,6 +86,7 @@ private:
     bool canListen() const;
     void useChosenDevices();
     void setGuitarOn (bool);
+    void setDrumsOn (bool);
     void stopListening();
     void forgetCheckedNotes();
     /** Entrega los golpes que hayan llegado y, si se esperaba uno, le asigna la pieza. */

@@ -305,3 +305,17 @@ describe('Abrir y cerrar el afinador', () => {
     expect(button('Afinar').disabled).toBe(false);
   });
 });
+
+describe('Lo que depende de la entrada: el plugin', () => {
+  it.each([
+    ['audio', 'Cargando el plugin…'],
+    ['midi', ''],
+  ] as const)('con la entrada «%s», la carga del plugin dice «%s»', (inputKind, message) => {
+    startInDesktopApp({ inputKind, plugin: { selected: 'tone', status: 'loading' } });
+    openSound();
+
+    const shown = [...preparation().querySelectorAll('[role="status"]')].map(textOf).join('');
+
+    expect(shown.includes('Cargando el plugin…')).toBe(message !== '');
+  });
+});

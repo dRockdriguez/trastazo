@@ -455,7 +455,7 @@ public:
 
         beginTest (utf8 ("Una orden con campos que faltan se ignora"));
         {
-            for (const auto* type : { "setInput", "setOutput", "setGuitarOn", "setVolume",
+            for (const auto* type : { "setInput", "setOutput", "setListening", "setVolume",
                                       "selectPlugin", "setTracksPanelOpen", "reportFrames" })
                 expectIgnored (juce::String (R"({"type":")") + type + R"("})");
 
@@ -470,8 +470,8 @@ public:
             expectIgnored (R"({"type":"setInput","id":null})");
             expectIgnored (R"({"type":"setOutput","id":true})");
             expectIgnored (R"({"type":"setOutput","id":null})");
-            expectIgnored (R"({"type":"setGuitarOn","on":1})");
-            expectIgnored (R"({"type":"setGuitarOn","on":"true"})");
+            expectIgnored (R"({"type":"setListening","on":1})");
+            expectIgnored (R"({"type":"setListening","on":"true"})");
             expectIgnored (R"({"type":"setVolume","volume":"80"})");
             expectIgnored (R"({"type":"setVolume","volume":true})");
             expectIgnored (R"({"type":"setVolume","volume":null})");

@@ -112,7 +112,7 @@ export function createSoundPanel(
       pluginRow.hidden = state.inputKind === 'midi';
       const { status } = state.plugin;
       windowButton.disabled = status !== 'ready';
-      loading.textContent = status === 'loading' ? 'Cargando el plugin…' : '';
+      loading.textContent = status === 'loading' && state.inputKind !== 'midi' ? 'Cargando el plugin…' : '';
     },
   };
 }

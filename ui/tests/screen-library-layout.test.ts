@@ -492,6 +492,33 @@ describe('Biblioteca sin perder funciones: el foco', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(folderButton('Sin carpeta'));
   });
+
+  it('en la biblioteca, Tab pasa de largo los diálogos cerrados, hacia delante y hacia atrás', () => {
+    show(start(), [SONG], [ROCK]);
+    focus(button('+ Nueva carpeta'));
+
+    pressKeyEvent('Tab');
+
+    expect(document.activeElement).toBe(checkbox('Uno'));
+
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+
+    expect(document.activeElement).toBe(button('+ Nueva carpeta'));
+  });
+
+  it('el menú de la carpeta se cierra al salir de él con Tab', () => {
+    show(start(), [SONG], [ROCK]);
+    folderButton('Rock').click();
+    click('Acciones de Rock');
+    focus(button('Borrar'));
+
+    folderButton('Todas').focus();
+
+    expect(document.querySelector('.folder-menu')).toBeNull();
+    expect(document.activeElement).toBe(folderButton('Todas'));
+  });
 });
 
 function pressKeyEvent(key: string): KeyboardEvent {

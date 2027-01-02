@@ -6,7 +6,7 @@ const FOCUSABLE = 'a[href], button, input, select, summary, textarea, [tabindex]
  */
 export function nextTabStop(container: HTMLElement, from: Node, backwards: boolean): HTMLElement | undefined {
   const usable = [...container.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (element) => element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[hidden]'),
+    (element) => element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[hidden], dialog:not([open])'),
   );
   const stops = usable.filter((element) => {
     if (!isRadio(element)) return true;

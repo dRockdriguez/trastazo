@@ -527,6 +527,26 @@ private:
             expect (hasNumber (text, "29"), "Se esperaban 29 cortes en: " + text);
         }
 
+        beginTest (utf8 ("Con batería, los cortes cuentan con «Escuchar mi instrumento» encendido"));
+        {
+            FakeMac mac (*this);
+            mac.saveUsb();
+            mac.midi.connected = { { "td07", "TD-07" } };
+            mac.openApp();
+            mac.send (SetDrums { "td07" });
+            mac.devices.xRuns += 100;
+            playLate (mac, 5);
+            tick (mac);
+            mac.send (SetListening { true });
+            mac.devices.xRuns += 14;
+            playLate (mac, 3);
+            mac.send (SetListening { false });
+            mac.devices.xRuns += 200;
+
+            const auto text = mac.controller->takeMeasurements();
+            expect (hasNumber (text, "17"), "Se esperaban 17 cortes en: " + text);
+        }
+
         beginTest (utf8 ("Las medidas dicen cuántos bloques de sonido ha perdido la grabación, solo si hay alguno, y vuelven a cero"));
         {
             FakeMac mac (*this);

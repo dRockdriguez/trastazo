@@ -143,7 +143,7 @@ bool SoundController::apply (const SetListening& command)
 
     if (settings.inputKind == InputKind::midi)
     {
-        engine.setDrumsOn (command.on);
+        setDrumsOn (command.on);
         return true;
     }
 
@@ -417,10 +417,22 @@ void SoundController::setGuitarOn (bool on)
         measurements.stopCountingCuts();
 }
 
+void SoundController::setDrumsOn (bool on)
+{
+    if (on == engine.areDrumsOn())
+        return;
+
+    engine.setDrumsOn (on);
+    if (on)
+        measurements.startCountingCuts();
+    else
+        measurements.stopCountingCuts();
+}
+
 void SoundController::stopListening()
 {
     setGuitarOn (false);
-    engine.setDrumsOn (false);
+    setDrumsOn (false);
 }
 
 void SoundController::changeVolume (int& setting, int newVolume)

@@ -132,6 +132,13 @@ export function createFolderPanel({ send, onName, onShow, onMove, onCancel }: Fo
     if (open !== 'menu' || menu.contains(target as Node) || target === actions) return;
     setOpen(null);
   });
+  // También al salir con Tab.
+  document.addEventListener('focusin', ({ target, relatedTarget }) => {
+    const isInMenu = (element: EventTarget | null) => element === actions || menu.contains(element as Node | null);
+    // La confirmación de borrar se lleva el foco desde el menú y no lo cierra.
+    if (open !== 'menu' || !isInMenu(relatedTarget) || isInMenu(target) || (target as Element).closest('dialog')) return;
+    setOpen(null);
+  });
 
   function setOpen(next: typeof open, focus?: () => HTMLElement): void {
     open = next;
