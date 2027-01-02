@@ -38,6 +38,6 @@ Archivos: `desktop/src/SettingsStore.*`, `DeviceSession.*`, `DrumSession.*`, `Dr
 
 ## 3. Comprobación final
 
-- [ ] 3.1 Pasan tests, linter, tipos, compilación, `ctest` y `openspec validate`; `revisor` y `revisor-audio`. Al archivar, el `## Purpose` de `sonido-instrumento` pasa a hablar del instrumento, no solo de la guitarra.
+- [x] 3.1 Pasan tests, linter, tipos, compilación, `ctest` y `openspec validate`; `revisor` y `revisor-audio`. Al archivar, el `## Purpose` de `sonido-instrumento` pasa a hablar del instrumento, no solo de la guitarra.
 - [ ] 3.2 **David:** en la app, la biblioteca se ve ordenada y se maneja con comodidad. (C16)
 - [ ] 3.3 **David:** con el instrumento, cambiar de la guitarra a la batería desde «Entrada»: cada una suena y puntúa bien. (C29)
