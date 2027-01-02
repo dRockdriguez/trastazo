@@ -27,7 +27,9 @@ Ninguna tarea pide tocar el instrumento; la 5.1 y la 5.3 las hace David. Los nú
 
 ## 5. Comprobación de David
 
-- [ ] 5.1 **David:** tras fusionar, publica una versión e instala a mano su `Trastazo-Setup.exe` (sustituye a la de ASIO si la tiene puesta).
-- [ ] 5.2 Con una segunda versión (la publica David), comprobar que mientras no tiene el instalador de Windows firmado y anunciado no se ofrece, y que después sí; y que los dos anuncios quedan en `appcast`. (6, 7)
-- [ ] 5.3 **David:** actualiza desde la app y dice si se conservan la interfaz y ToneGrid con su sonido, y si Windows ha avisado o bloqueado algo. (10)
-- [ ] 5.4 Al archivar el cambio, el `Purpose` de `openspec/specs/actualizaciones` deja de hablar solo de Mac.
+- [x] 5.1 **David:** tras fusionar, publica una versión e instala a mano su `Trastazo-Setup.exe` (sustituye a la de ASIO si la tiene puesta).
+- [x] 5.2 Con una segunda versión (la publica David), comprobar que mientras no tiene el instalador de Windows firmado y anunciado no se ofrece, y que después sí; y que los dos anuncios quedan en `appcast`. (6, 7)
+- [x] 5.3 **David:** actualiza desde la app y dice si se conservan la interfaz y ToneGrid con su sonido, y si Windows ha avisado o bloqueado algo. (10)
+- [x] 5.4 Al archivar el cambio, el `Purpose` de `openspec/specs/actualizaciones` deja de hablar solo de Mac.
+
+La 5.2 se da por comprobada con la publicación real de la 0.3.0 y la 0.3.1 (cada anuncio se escribió después de subir su instalador, y `appcast` tiene los dos) y con los tests de `publish-appcast.mjs`. Que la app no ofreciera nada mientras compilaba no se observó en directo.
