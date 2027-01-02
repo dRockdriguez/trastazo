@@ -37,7 +37,7 @@ private:
             auto state = mac.state();
             expect (! state.input.selected.has_value() && ! state.input.connected);
             expect (! state.output.selected.has_value() && ! state.output.connected);
-            expect (! state.canListen && ! state.guitarOn);
+            expect (! state.canListen && ! state.listening);
             expectEquals (state.volume, 50);
             expectEquals (mac.notices(), juce::String ("chooseDevices"));
             expect (mac.devices.attempts.empty(), "Ha abierto un aparato sin que se elija");
@@ -51,17 +51,17 @@ private:
 
             mac.chooseOutput (usb);
             state = mac.state();
-            expect (state.output.connected && state.canListen && ! state.guitarOn);
+            expect (state.output.connected && state.canListen && ! state.listening);
             expectEquals (mac.notices(), juce::String());
             mac.expectOpened ({ usb, 0, usb });
             mac.expectSounds (0.0f);
 
-            mac.send (SetGuitarOn { true });
-            expect (mac.state().guitarOn);
+            mac.send (SetListening { true });
+            expect (mac.state().listening);
             mac.expectSounds (0.4f);
 
-            mac.send (SetGuitarOn { false });
-            expect (! mac.state().guitarOn);
+            mac.send (SetListening { false });
+            expect (! mac.state().listening);
             mac.expectSounds (0.0f);
         }
 
@@ -85,7 +85,7 @@ private:
             mac.chooseOutput (usb);
             const auto selected = mac.state().input.selected;
             expect (selected.has_value() && selected->id == options[1].id && selected->name == options[1].name);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.0f, { 0.8f, 0.0f });
             mac.expectSounds (0.4f, { 0.0f, 0.8f });
         }
@@ -99,7 +99,7 @@ private:
             mac.chooseUsb();
             expectEquals (mac.plugins.instance ("half").preparedRate, 44100.0);
             expectEquals (mac.plugins.instance ("half").preparedBlock, 64);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.2f);
 
             mac.devices.supportedBlocks = { 128, 256 };
@@ -113,16 +113,16 @@ private:
             FakeMac mac (*this);
             mac.openApp();
             mac.chooseUsb();
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.chooseOutput (headphones);
-            expect (! mac.state().guitarOn && mac.state().canListen);
+            expect (! mac.state().listening && mac.state().canListen);
             mac.expectOpened ({ usb, 0, headphones });
             mac.expectSounds (0.0f);
 
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.4f);
             mac.chooseInput (mic);
-            expect (! mac.state().guitarOn && mac.state().canListen);
+            expect (! mac.state().listening && mac.state().canListen);
             mac.expectOpened ({ mic, 0, headphones });
             mac.expectSounds (0.0f);
         }
@@ -132,10 +132,10 @@ private:
             FakeMac mac (*this);
             mac.openApp();
             mac.chooseUsb();
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.send (SetInput { "no existe" });
             mac.send (SetOutput { "no existe" });
-            expect (mac.state().guitarOn);
+            expect (mac.state().listening);
             mac.expectOpened ({ usb, 0, usb });
             mac.expectSounds (0.4f);
         }
@@ -155,10 +155,10 @@ private:
             expectEquals (mac.notices(), juce::String());
             expect (mac.state().canListen);
 
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.chooseOutput (headphones);
             expectEquals (mac.notices(), "deviceFailed " + headphones);
-            expect (! mac.state().canListen && ! mac.state().guitarOn);
+            expect (! mac.state().canListen && ! mac.state().listening);
             expect (! mac.devices.current.has_value(), "Hay algo abierto sin salida");
 
             mac.chooseOutput (usb);
@@ -172,7 +172,7 @@ private:
             mac.openApp();
             mac.chooseInput (usb + ", entrada 2");
             mac.chooseOutput (headphones);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             const auto before = mac.state();
             mac.closeController();
             expect (! mac.devices.current.has_value(), "Los aparatos siguen abiertos");
@@ -182,7 +182,7 @@ private:
             mac.expectOpened ({ usb, 1, headphones });
             expect (after.input.selected.has_value() && after.input.selected->id == before.input.selected->id);
             expect (after.output.selected.has_value() && after.output.selected->id == before.output.selected->id);
-            expect (after.canListen && ! after.guitarOn);
+            expect (after.canListen && ! after.listening);
             expectEquals (mac.notices(), juce::String());
             mac.expectSounds (0.0f, { 0.8f, 0.8f });
         }
@@ -218,7 +218,7 @@ private:
             mac.openApp();
             mac.chooseInput (usb + ", entrada 2");
             mac.chooseOutput (usb);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             const auto inputs = mac.devices.connectedInputs;
             const auto outputs = mac.devices.connectedOutputs;
             const auto attempts = mac.devices.attempts.size();
@@ -227,21 +227,21 @@ private:
             mac.devices.unplugOutput (usb);
             mac.devices.changed();
             expectEquals (mac.notices(), "inputMissing " + usb + ", outputMissing " + usb);
-            expect (! mac.state().guitarOn && ! mac.state().canListen);
+            expect (! mac.state().listening && ! mac.state().canListen);
             expectEquals (static_cast<int> (mac.state().input.options.size()), 1);
             expect (! mac.devices.current.has_value(), "Sigue abierta");
             expect (mac.devices.attempts.size() == attempts, "Ha intentado abrir otro aparato");
-            mac.send (SetGuitarOn { true });
-            expect (! mac.state().guitarOn);
+            mac.send (SetListening { true });
+            expect (! mac.state().listening);
 
             mac.devices.connectedInputs = inputs;
             mac.devices.connectedOutputs = outputs;
             mac.devices.changed();
             expectEquals (mac.notices(), juce::String());
-            expect (mac.state().canListen && ! mac.state().guitarOn);
+            expect (mac.state().canListen && ! mac.state().listening);
             mac.expectOpened ({ usb, 1, usb });
             mac.expectSounds (0.0f, { 0.0f, 0.8f });
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.4f, { 0.0f, 0.8f });
         }
 
@@ -251,14 +251,14 @@ private:
             mac.openApp();
             mac.chooseInput (usb + ", entrada 1");
             mac.chooseOutput (headphones);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             const auto inputs = mac.devices.connectedInputs;
             const auto attempts = mac.devices.attempts.size();
 
             mac.devices.unplugInput (usb);
             mac.devices.changed();
             expectEquals (mac.notices(), "inputMissing " + usb);
-            expect (mac.state().output.connected && ! mac.state().guitarOn);
+            expect (mac.state().output.connected && ! mac.state().listening);
             expect (mac.devices.attempts.size() == attempts + 1, utf8 ("Se corta el sonido más de una vez"));
             mac.expectOnlyOutput (headphones);
 
@@ -266,13 +266,13 @@ private:
             mac.devices.changed();
             expectEquals (mac.notices(), juce::String());
             mac.expectOpened ({ usb, 0, headphones });
-            expect (mac.state().canListen && ! mac.state().guitarOn);
-            mac.send (SetGuitarOn { true });
+            expect (mac.state().canListen && ! mac.state().listening);
+            mac.send (SetListening { true });
             mac.expectSounds (0.4f);
             mac.devices.unplugOutput (headphones);
             mac.devices.changed();
             expectEquals (mac.notices(), "outputMissing " + headphones);
-            expect (mac.state().input.connected && ! mac.state().canListen && ! mac.state().guitarOn);
+            expect (mac.state().input.connected && ! mac.state().canListen && ! mac.state().listening);
             expect (! mac.devices.current.has_value(), "Hay algo abierto sin salida");
         }
 
@@ -281,14 +281,14 @@ private:
             FakeMac mac (*this);
             mac.openApp();
             mac.chooseUsb();
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             const auto attempts = mac.devices.attempts.size();
             mac.devices.stopped = true;
             mac.devices.changed();
             expect (mac.devices.attempts.size() == attempts + 1);
             expect (mac.devices.isRunning());
             expect (mac.state().canListen);
-            expect (! mac.state().guitarOn);
+            expect (! mac.state().listening);
             expectEquals (mac.notices(), juce::String());
         }
 
@@ -297,11 +297,11 @@ private:
             FakeMac mac (*this);
             mac.openApp();
             mac.chooseUsb();
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.devices.connectedOutputs.push_back ({ "Monitor", false });
             mac.devices.changed();
             expectEquals (mac.state().output.options.back().name, juce::String ("Monitor"));
-            expect (mac.state().guitarOn);
+            expect (mac.state().listening);
             mac.expectSounds (0.4f);
         }
     }
@@ -324,7 +324,7 @@ private:
             mac.chooseInput (usb + ", entrada 1");
             expectEquals (mac.notices(), juce::String());
             mac.expectOpened ({ usb, 0, speakers });
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.4f);
         }
 
@@ -413,7 +413,7 @@ private:
             FakeMac mac (*this);
             mac.saveUsb();
             mac.openApp();
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.devices.failingInput = usb;
             mac.devices.stopped = true;
             mac.devices.changed();
@@ -478,7 +478,7 @@ private:
             mac.permission.answerAll();
             mac.expectOpened ({ mic, 0, headphones });
             expect (mac.devices.attempts == std::vector { OpenedDevices { mic, 0, headphones } }, utf8 ("Ha abierto algo más"));
-            expect (mac.state().canListen && ! mac.state().guitarOn);
+            expect (mac.state().canListen && ! mac.state().listening);
             expectEquals (mac.notices(), juce::String());
         }
 
@@ -539,9 +539,9 @@ private:
             mac.chooseInput (mic);
             mac.chooseOutput (speakers);
             expectEquals (mac.notices(), juce::String ("feedbackRisk"));
-            expect (mac.state().canListen && ! mac.state().guitarOn);
-            mac.send (SetGuitarOn { true });
-            expect (mac.state().guitarOn);
+            expect (mac.state().canListen && ! mac.state().listening);
+            mac.send (SetListening { true });
+            expect (mac.state().listening);
             expectEquals (mac.notices(), juce::String ("feedbackRisk"));
 
             mac.chooseOutput (headphones);

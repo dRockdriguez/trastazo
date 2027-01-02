@@ -10,33 +10,34 @@ export interface GuitarControls {
   showLevel(peak: number): void;
 }
 
-/** El botón, el volumen y el nivel de la guitarra. */
+/** El botón, el volumen y el nivel del instrumento, sea cual sea la entrada. */
 export function createGuitarControls(send: (command: SoundCommand) => void): GuitarControls {
-  let guitarOn = false;
+  let listening = false;
   const volume = createVolume(
     { text: 'Mi instrumento', accessibleName: 'Volumen de mi instrumento', value: 50, places: 2 },
     (percentage) => send({ type: 'setVolume', volume: percentage }),
   );
 
-  const createSet = (volumeSlider: HTMLElement) => {
-    const button = createButton('Escuchar mi guitarra');
+  // En el panel el nivel va junto al botón; en el juego, detrás del volumen.
+  const createSet = (volumeSlider: HTMLElement, isPanel: boolean) => {
+    const button = createButton('Escuchar mi instrumento');
     button.disabled = true;
-    button.addEventListener('click', () => send({ type: 'setGuitarOn', on: !guitarOn }));
+    button.addEventListener('click', () => send({ type: 'setListening', on: !listening }));
 
     const meter = createMeter();
     const element = document.createElement('div');
     element.className = 'guitar';
-    element.append(button, volumeSlider, meter.element);
+    element.append(button, ...(isPanel ? [meter.element, volumeSlider] : [volumeSlider, meter.element]));
     return { element, button, meter };
   };
-  const sets = [createSet(volume.elements[0]!), createSet(volume.elements[1]!)] as const;
+  const sets = [createSet(volume.elements[0]!, true), createSet(volume.elements[1]!, false)] as const;
 
   return {
     elements: [sets[0].element, sets[1].element],
     show(state) {
-      guitarOn = state.guitarOn;
+      listening = state.listening;
       for (const { button } of sets) {
-        button.setAttribute('aria-pressed', String(guitarOn));
+        button.setAttribute('aria-pressed', String(listening));
         button.disabled = !state.canListen;
       }
       volume.show(state.volume);

@@ -29,22 +29,23 @@ export function createSoundPanel(
   guitarControls: HTMLElement,
   drumControls: DrumControls,
 ): SoundPanel {
-  const input = createChoiceList('Entrada', (id) => id !== null && send({ type: 'setInput', id }));
-  const output = createChoiceList('Salida', (id) => id !== null && send({ type: 'setOutput', id }));
-  const drums = createChoiceList('Batería', (id) => id !== null && send({ type: 'setDrums', id }));
-  const plugin = createChoiceList('Plugin', (id) => send({ type: 'selectPlugin', id }));
+  const input = createChoiceList('Entrada', ({ id, group }) => {
+    if (id !== null) send({ type: group === 'MIDI' ? 'setDrums' : 'setInput', id });
+  });
+  const output = createChoiceList('Salida', ({ id }) => id !== null && send({ type: 'setOutput', id }));
+  const plugin = createChoiceList('Plugin', ({ id }) => send({ type: 'selectPlugin', id }));
 
   const windowButton = createButton('Abrir la ventana del plugin');
   windowButton.disabled = true;
   windowButton.addEventListener('click', () => send({ type: 'openPluginWindow' }));
   const loading = document.createElement('p');
   loading.setAttribute('role', 'status');
-  let failedInput: string | null = null;
+  let retry: SoundCommand | null = null;
   // Elegir en la lista lo que ya está elegido no manda nada.
   const retryButton = createButton('Volver a intentarlo');
   retryButton.hidden = true;
   retryButton.addEventListener('click', () => {
-    if (failedInput !== null) send({ type: 'setInput', id: failedInput });
+    if (retry) send(retry);
   });
   const pluginRow = document.createElement('div');
   pluginRow.className = 'plugin';
@@ -70,7 +71,7 @@ export function createSoundPanel(
   panel.setAttribute('aria-label', 'Sonido');
   // Un clic en el título o en un hueco deja el foco en el panel, y no en la preparación, donde Enter tocaría.
   panel.tabIndex = -1;
-  panel.append(heading, input.element, output.element, pluginRow, guitarControls, drums.element, drumControls.element);
+  panel.append(heading, input.element, output.element, pluginRow, drumControls.element, guitarControls);
 
   const element = document.createElement('div');
   element.className = 'sound-corner';
@@ -102,23 +103,32 @@ export function createSoundPanel(
     },
     contains: (target) => target instanceof Node && panel.contains(target),
     show(state) {
-      input.show(...deviceChoices(state.input, 'Elige una entrada'));
+      input.show(...inputChoices(state));
       output.show(...deviceChoices(state.output, 'Elige una salida'));
       plugin.show(...pluginChoices(state));
-      drums.show(...deviceChoices(state.drums, 'Elige una batería'));
       const failed = state.notices.some(({ code }) => code === 'deviceFailed');
-      failedInput = failed ? (state.input.selected?.id ?? null) : null;
-      retryButton.hidden = failedInput === null;
+      retry = failed ? retryCommand(state) : null;
+      retryButton.hidden = retry === null;
+      pluginRow.hidden = state.inputKind === 'midi';
       const { status } = state.plugin;
       windowButton.disabled = status !== 'ready';
-      loading.textContent = status === 'loading' ? 'Cargando el plugin…' : '';
+      loading.textContent = status === 'loading' && state.inputKind !== 'midi' ? 'Cargando el plugin…' : '';
     },
   };
+}
+
+/** Con una batería, la entrada de audio no se usa: reenviarla cambiaría la entrada elegida. */
+function retryCommand({ inputKind, input, output }: SoundState): SoundCommand | null {
+  const isMidi = inputKind === 'midi';
+  const id = (isMidi ? output : input).selected?.id;
+  return id === undefined ? null : { type: isMidi ? 'setOutput' : 'setInput', id };
 }
 
 interface Choice {
   id: string | null;
   text: string;
+  /** El grupo de la lista en el que va, si va en alguno. */
+  group?: 'Audio' | 'MIDI';
   /** Pide elegir. No se puede elegir ella misma. */
   isPrompt?: boolean;
 }
@@ -126,12 +136,31 @@ interface Choice {
 /** Las opciones de una lista y cuál está elegida. */
 type Choices = [choices: Choice[], selected: Choice | undefined];
 
-function deviceChoices({ selected, connected, options }: DeviceChoice, prompt: string): Choices {
-  const choices: Choice[] = options.map(({ id, name }) => ({ id, text: name }));
+/** Las entradas de audio y las MIDI en una sola lista, cada clase en su grupo. */
+function inputChoices({ inputKind, input, drums }: SoundState): Choices {
+  const isMidi = inputKind === 'midi';
+  const used = isMidi ? drums : input;
+  const [own, chosen] = deviceChoices(used, 'Elige una entrada', isMidi ? 'MIDI' : 'Audio');
+  const audio = isMidi ? deviceOptions(input.options, 'Audio') : own;
+  const midi = isMidi ? own : deviceOptions(drums.options, 'MIDI');
+  const all = [...audio, ...midi];
+  // Lo que pide elegir va arriba del todo, fuera de los grupos.
+  return [[...all.filter(({ group }) => !group), ...all.filter(({ group }) => group)], chosen];
+}
+
+const deviceOptions = (options: DeviceChoice['options'], group?: Choice['group']): Choice[] =>
+  options.map(({ id, name }) => ({ id, text: name, group }));
+
+function deviceChoices(
+  { selected, connected, options }: DeviceChoice,
+  prompt: string,
+  group?: Choice['group'],
+): Choices {
+  const choices = deviceOptions(options, group);
   let chosen = choices.find(({ id }) => id === selected?.id);
   if (!chosen) {
     chosen = selected
-      ? { id: selected.id, text: connected ? selected.name : `${selected.name} (no conectada)` }
+      ? { id: selected.id, text: connected ? selected.name : `${selected.name} (no conectada)`, group }
       : { id: null, text: prompt, isPrompt: true };
     choices.unshift(chosen);
   }
@@ -153,10 +182,10 @@ interface ChoiceList {
   show(...choices: Choices): void;
 }
 
-function createChoiceList(name: string, onChoose: (id: string | null) => void): ChoiceList {
+function createChoiceList(name: string, onChoose: (choice: Choice) => void): ChoiceList {
   let shown: Choice[] = [];
   const control = document.createElement('select');
-  control.addEventListener('change', () => onChoose(shown[control.selectedIndex]!.id));
+  control.addEventListener('change', () => onChoose(shown[control.selectedIndex]!));
   const element = createElementWithText('label', name);
   element.append(control);
   return {
@@ -164,13 +193,33 @@ function createChoiceList(name: string, onChoose: (id: string | null) => void): 
     show(choices, selected) {
       // La lista puede estar abierta: solo se rehace si cambian sus opciones.
       if (JSON.stringify(choices) !== JSON.stringify(shown)) {
-        control.replaceChildren(...choices.map(createOption));
+        control.replaceChildren(...createOptions(choices));
         shown = choices;
       }
       const index = selected ? choices.indexOf(selected) : -1;
       if (control.selectedIndex !== index) control.selectedIndex = index;
     },
   };
+}
+
+/** Las opciones, con las seguidas de un mismo grupo dentro de él. */
+function createOptions(choices: Choice[]): HTMLElement[] {
+  const elements: HTMLElement[] = [];
+  let group: HTMLOptGroupElement | null = null;
+  for (const choice of choices) {
+    const option = createOption(choice);
+    if (choice.group === undefined) {
+      elements.push(option);
+      continue;
+    }
+    if (group?.label !== choice.group) {
+      group = document.createElement('optgroup');
+      group.label = choice.group;
+      elements.push(group);
+    }
+    group.append(option);
+  }
+  return elements;
 }
 
 function createOption({ text, isPrompt = false }: Choice): HTMLOptionElement {

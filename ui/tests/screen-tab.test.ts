@@ -28,15 +28,15 @@ const DEVICE = { id: 'codec', name: 'Interfaz' };
 
 const SOUND: SoundState = {
   system: 'mac',
+  inputKind: 'audio',
   input: { selected: DEVICE, connected: true, options: [DEVICE] },
   output: { selected: DEVICE, connected: true, options: [DEVICE] },
   drums: { selected: null, connected: false, options: [] },
-  drumsOn: false,
   drumLearning: null,
   plugins: [],
   plugin: { selected: null, status: 'none' },
   canListen: true,
-  guitarOn: false,
+  listening: false,
   volume: 50,
   masterVolume: 100,
   metronomeVolume: 50,
@@ -131,7 +131,7 @@ describe('Tabulador en la preparación', () => {
     openSound();
     button('Volver a la biblioteca').focus();
 
-    expect(walk(12)).toEqual([
+    expect(walk(11)).toEqual([
       'Tocar Bajo',
       'Afinar',
       'Sonido',
@@ -140,10 +140,9 @@ describe('Tabulador en la preparación', () => {
       'Entrada',
       'Salida',
       'Plugin',
-      'Volumen principal',
-      'Escuchar mi guitarra',
+      'Escuchar mi instrumento',
       'Volumen de mi instrumento',
-      'Batería',
+      'Volumen principal',
     ]);
     expect(walk(2)).toEqual(['Tocar', 'Volver a la biblioteca']);
   });
@@ -164,7 +163,7 @@ describe('Tabulador en la preparación', () => {
     expect(walk(4)).toEqual(['Abrir partitura', 'Tocar Bajo', 'Tocar', 'Abrir partitura']);
   });
 
-  it('en el juego, en la biblioteca, con un diálogo abierto o con Ctrl, Tab hace lo del navegador', async () => {
+  it('en el juego, con un diálogo abierto o con Ctrl, Tab hace lo del navegador', async () => {
     await startInPreparation();
     expect(tab({ ctrlKey: true }).defaultPrevented).toBe(false);
     const dialog = document.createElement('dialog');
@@ -176,8 +175,5 @@ describe('Tabulador en la preparación', () => {
     select('Bajo');
     expect(tab().defaultPrevented).toBe(false);
 
-    click('Volver a la preparación');
-    click('Volver a la biblioteca');
-    expect(tab().defaultPrevented).toBe(false);
   });
 });

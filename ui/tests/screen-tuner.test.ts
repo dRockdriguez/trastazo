@@ -36,15 +36,15 @@ vi.mock('../src/highway', () => ({
 
 const IN_USE: SoundState = {
   system: 'mac',
+  inputKind: 'audio',
   input: { selected: { id: 'in', name: 'Interfaz' }, connected: true, options: [] },
   output: { selected: { id: 'out', name: 'Altavoces' }, connected: true, options: [] },
   drums: { selected: null, connected: false, options: [] },
-  drumsOn: false,
   drumLearning: null,
   plugins: [],
   plugin: { selected: null, status: 'none' },
   canListen: true,
-  guitarOn: false,
+  listening: false,
   volume: 50,
   masterVolume: 100,
   metronomeVolume: 50,
@@ -326,9 +326,9 @@ describe('Sin entrada o sin permiso', () => {
   });
 
   it.each([
-    [[{ code: 'chooseInput' }], 'Para oír tu guitarra, elige la entrada en Sonido.'],
-    [[{ code: 'chooseDevices' }], 'Para oír la canción, elige la salida en Sonido. Para oír tu guitarra, elige también la entrada.'],
-    [[{ code: 'chooseOutput' }], 'Para oír la canción y tu guitarra, elige la salida en Sonido.'],
+    [[{ code: 'chooseInput' }], 'Para oír tu instrumento, elige la entrada en Sonido.'],
+    [[{ code: 'chooseDevices' }], 'Para oír la canción, elige la salida en Sonido. Para oír tu instrumento, elige también la entrada.'],
+    [[{ code: 'chooseOutput' }], 'Para oír la canción y tu instrumento, elige la salida en Sonido.'],
     [[{ code: 'inputMissing', name: 'Interfaz' }], 'La entrada "Interfaz" no está conectada. Enchúfala o elige otra en Sonido.'],
     [[{ code: 'outputMissing', name: 'Altavoces' }], 'La salida "Altavoces" no está conectada. Enchúfala o elige otra en Sonido.'],
     [[{ code: 'deviceFailed', name: 'Interfaz' }], 'No se ha podido abrir "Interfaz". Vuelve a intentarlo o elige otra en Sonido.'],

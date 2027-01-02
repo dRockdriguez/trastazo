@@ -66,12 +66,15 @@ function installFakeApp({ driftPpm, hitSeconds, sampleRate }) {
 
   const state = {
     system: 'mac',
+    inputKind: 'audio',
     input: { selected: null, connected: false, options: [] },
     output: { selected: null, connected: false, options: [] },
+    drums: { selected: null, connected: false, options: [] },
+    drumLearning: null,
     plugins: [],
     plugin: { selected: null, status: 'none' },
     canListen: false,
-    guitarOn: false,
+    listening: false,
     volume: 50,
     masterVolume: 100,
     metronomeVolume: 50,

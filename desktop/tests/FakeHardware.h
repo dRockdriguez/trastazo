@@ -549,9 +549,9 @@ public:
     void expectOnlyOutput (const juce::String& output)
     {
         expectOpened (onlyOutput (output));
-        send (SetGuitarOn { true });
+        send (SetListening { true });
         test.expect (! state().canListen, "Deja escuchar la guitarra sin entrada");
-        test.expect (! state().guitarOn, "Enciende la guitarra sin entrada");
+        test.expect (! state().listening, "Enciende la guitarra sin entrada");
         expectSounds (0.0f);
 
         clocks.clear();

@@ -42,20 +42,28 @@
   > .start {
     grid-area: 5 / 1 / 6 / -1;
   }
+
+  /* Como sin el aviso: abierto, el Sonido llega hasta abajo. */
+  &:has(.sound:not([hidden])) {
+    > .sound-corner {
+      grid-row-end: 6;
+    }
+
+    > .start {
+      grid-column-end: 2;
+    }
+  }
 }
 
-/* En la biblioteca, mientras se ve, tiene su fila bajo la barra. Las carpetas siguen en su columna. */
-.library:has(> .update-notice:not([hidden])) {
-  grid-template-rows: auto auto auto minmax(14rem, 1fr) auto;
-  grid-template-areas:
-    'folders toolbar'
-    'folders update'
-    'folders notice'
-    'folders catalog'
-    'name name';
-
-  > .update-notice {
-    grid-area: update;
-    justify-self: start;
-  }
+/* En la biblioteca es una franja fina, de lado a lado, arriba del todo. */
+.library > .update-notice {
+  grid-area: update;
+  justify-content: center;
+  align-self: stretch;
+  gap: 0.25rem 1.25rem;
+  margin: -1.5rem calc(-1 * max(2.5rem, (100vw - 84rem) / 2)) 1rem;
+  padding: 0.25rem 1rem;
+  border: 0;
+  border-bottom: 2px solid var(--amber);
+  border-radius: 0;
 }

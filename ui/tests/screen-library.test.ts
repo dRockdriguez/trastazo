@@ -70,7 +70,7 @@ function isShown(name: string): boolean {
 
 const addSongsSelector = () => findVisible<HTMLInputElement>('input[type="file"]', 'Añadir canciones');
 
-/** La explicación de cómo se añade la primera canción, si está a la vista. */
+/** La explicación de la biblioteca vacía, si está a la vista. */
 const emptyExplanations = () =>
   [...root.querySelectorAll('p')].filter((paragraph) => isVisible(paragraph) && textOf(paragraph).includes('Guitar Pro'));
 
@@ -101,13 +101,13 @@ describe('La biblioteca es la primera pantalla de la app', () => {
 });
 
 describe('Biblioteca vacía', () => {
-  it('Primera vez: explica que se añade con «Añadir canciones», eligiendo archivos de Guitar Pro', () => {
+  it('Primera vez: explica que se añaden archivos de Guitar Pro o una carpeta entera', () => {
     const app = startDesktopApp();
 
     app.send({ type: 'library', folders: [], songs: [] });
 
     expect(emptyExplanations()).toHaveLength(1);
-    expect(textOf(emptyExplanations()[0]!)).toContain('«Añadir canciones»');
+    expect(textOf(emptyExplanations()[0]!)).toContain('una carpeta entera');
     expect(addSongsSelector()).toHaveLength(1);
   });
 
@@ -673,7 +673,7 @@ const folderList = () => {
   return list;
 };
 
-const folderButtons = () => [...folderList().querySelectorAll('button')].filter(isVisible);
+const folderButtons = () => [...folderList().querySelectorAll<HTMLButtonElement>('button.folder-name')].filter(isVisible);
 
 function folderButton(name: string): HTMLButtonElement {
   const found = folderButtons().find((candidate) => textOf(candidate) === name);
@@ -692,13 +692,24 @@ function type(name: string, value: string): void {
 }
 
 function createFolder(name: string): void {
+  if (findButton('+ Nueva carpeta')) click('+ Nueva carpeta');
   type('Nueva carpeta', name);
-  click('Crear carpeta');
+  click('Crear');
 }
 
+/** El botón «⋯» de la carpeta elegida, si lo tiene. */
+const folderMenu = () => folderList().querySelector<HTMLButtonElement>('button.folder-actions');
+
+function chooseFolderAction(action: string): void {
+  folderMenu()!.click();
+  click(action);
+}
+
+/** Escribe el nombre en el campo de renombrar, que se abre desde el menú si no lo está. */
 function renameShownFolder(name: string): void {
+  if (folderMenu()) chooseFolderAction('Renombrar');
   type('Nombre de la carpeta', name);
-  click('Renombrar carpeta');
+  click('Renombrar');
 }
 
 function mark(...names: string[]): void {
@@ -774,7 +785,7 @@ describe('Carpetas', () => {
     createFolder('  Ensayo  ');
 
     expect(folderCommands(app)).toEqual([{ type: 'createFolder', name: 'Ensayo', parentId: null }]);
-    expect(visible<HTMLInputElement>('input[type="text"]', 'Nueva carpeta').value).toBe('');
+    expect(findButton('+ Nueva carpeta')).toBeDefined();
     app.send({ type: 'library', folders: [ROCK, LIVE, { id: 'ensayo', name: 'Ensayo', parentId: null }], songs: [ONE] });
     expect(folderNames()).toContain('Ensayo');
   });
@@ -784,14 +795,13 @@ describe('Carpetas', () => {
 
     for (const folder of ['Todas', 'Sin carpeta']) {
       showFolder(folder);
-      expect(findButton('Renombrar carpeta')).toBeUndefined();
-      expect(findButton('Borrar carpeta')).toBeUndefined();
+      expect(folderMenu()).toBeNull();
     }
 
     showFolder('Rock');
-    expect(visible<HTMLInputElement>('input[type="text"]', 'Nombre de la carpeta').value).toBe('Rock');
-    expect(findButton('Renombrar carpeta')).toBeDefined();
-    expect(findButton('Borrar carpeta')).toBeDefined();
+    folderMenu()!.click();
+    expect(findButton('Renombrar')).toBeDefined();
+    expect(findButton('Borrar')).toBeDefined();
   });
 
   it('Renombrar y borrar: «Rock» pasa a «Directo», se borra sin preguntar y sus canciones quedan en «Sin carpeta»', () => {
@@ -804,7 +814,7 @@ describe('Carpetas', () => {
     expect(shownFolder()).toEqual(['Directo']);
     expect(shownSongs()).toEqual(['Tres']);
 
-    click('Borrar carpeta');
+    chooseFolderAction('Borrar');
     expect(folderCommands(app).at(-1)).toEqual({ type: 'deleteFolder', id: 'rock' });
     app.send({ type: 'library', folders: [LIVE], songs: [ONE, { ...THREE, folderId: null }] });
 
@@ -818,14 +828,17 @@ describe('Carpetas', () => {
     const app = startWithFolders(ONE);
     const nameBox = () => visible<HTMLInputElement>('input[type="text"]', 'Nombre de la carpeta');
     showFolder('Rock');
+    chooseFolderAction('Renombrar');
     type('Nombre de la carpeta', 'Dire');
 
     app.send({ type: 'library', folders: [ROCK, LIVE], songs: [ONE, TWO] });
     expect(nameBox().value).toBe('Dire');
 
     showFolder('En vivo');
+    chooseFolderAction('Renombrar');
     expect(nameBox().value).toBe('En vivo');
     showFolder('Rock');
+    chooseFolderAction('Renombrar');
     expect(nameBox().value).toBe('Rock');
   });
 
@@ -860,7 +873,8 @@ describe('Carpetas', () => {
 
       expect(libraryNotice()).toMatch(/nombre/i);
       expect(folderCommands(app)).toEqual([]);
-      expect(folderNames()).toContain('Rock');
+      // El campo sigue abierto en el sitio de «Rock», con lo escrito.
+      expect(visible<HTMLInputElement>('input[type="text"]', 'Nombre de la carpeta').value).toBe(name);
     },
   );
 

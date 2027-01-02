@@ -9,13 +9,13 @@ Aplicación para practicar guitarra, bajo y batería con partituras de Guitar Pr
 El proyecto está empezando. La app tiene tres pantallas; el navegador, solo las dos últimas:
 
 - **Biblioteca:** las canciones guardadas en la app. Es lo primero que se ve.
-- **Preparación:** se elige la pista que se va a tocar. En el navegador, aquí se abre la partitura; en la app, además se eligen la entrada, la salida y el plugin de la guitarra.
+- **Preparación:** se elige la pista que se va a tocar. En el navegador, aquí se abre la partitura; en la app, además se eligen la entrada, la salida y, con guitarra o bajo, el plugin.
 - **Juego:** las notas llegan por una autopista en 3D, con botones para reproducir, pausar y volver al principio. La barra espaciadora también pausa y reanuda. Se puede elegir si la cuerda más grave va abajo o arriba.
 
 La app y la página tienen aspecto de videojuego, con un local de ensayo detrás de la biblioteca y de la preparación.
 
 - En la preparación, las pistas son un menú: la elegida se ve en ámbar, con sus datos debajo.
-- En la app, **Sonido** está arriba a la derecha, con el nivel de entrada siempre a la vista. El botón abre un panel con la entrada, la salida, el plugin y los volúmenes. Los avisos se ven también con el panel cerrado.
+- En la app, **Sonido** está arriba a la derecha, con el nivel de entrada siempre a la vista. El botón abre un panel con la entrada, la salida, el plugin (o los pads, con una batería), «Escuchar mi instrumento» y los volúmenes. Los avisos se ven también con el panel cerrado.
 - Con el teclado, las flechas arriba y abajo eligen la pista, Enter toca y Esc cierra el panel Sonido o vuelve a la pantalla anterior. La ventana «Tu vídeo» no se cierra con Esc.
 
 Para practicar un trozo:
@@ -26,24 +26,28 @@ Para practicar un trozo:
 - Con «Separación» se elige cuánto se separan las notas en la autopista, entre el 100 y el 200 %.
 - Antes de empezar hay una cuenta atrás de un compás, que se puede desactivar. Las vueltas del trozo van seguidas, sin cuenta.
 
-En la app de Mac y Windows suena la canción, con sonidos generados a partir de la partitura, y tu guitarra o tu bajo suenan por el plugin que elijas:
+En la app de Mac y Windows suena la canción, con sonidos generados a partir de la partitura, y tu instrumento:
+
+- «Entrada» reúne todo lo enchufado: las interfaces y los micrófonos, en «Audio», y las baterías, en «MIDI». Se usa una sola cada vez, y la app recuerda la elegida.
+- Con una de audio, la guitarra o el bajo suenan por el plugin que elijas. Con una batería, sus golpes suenan con los sonidos de la canción, se pueden cambiar las piezas de los pads y no hace falta permiso para el micrófono.
+- Un solo botón, «Escuchar mi instrumento», en el panel Sonido y arriba en el juego, enciende y apaga lo que suena de esa entrada. Cambiar de entrada o de salida lo apaga.
 
 - En el panel «Pistas» se enciende, se silencia y se ajusta el volumen de cada una. Para oírte solo a ti, desactiva la que tocas.
 - Cada pista cambia de sonido donde lo marca la partitura, por ejemplo de guitarra limpia a distorsión.
 - El metrónomo tiene su botón y su volumen. Apagarlo no quita los clics de la cuenta atrás, que tiene su propio botón.
-- «Principal» sube o baja todo a la vez, y «Mi instrumento», solo tu guitarra o tu bajo.
+- «Principal» sube o baja todo a la vez, y «Mi instrumento», solo lo que tocas.
 - Al bajar la velocidad, el tono no cambia.
 
-La app todavía no puntúa lo que tocas.
+En el juego, la app comprueba lo que tocas y cuenta las notas o los golpes correctos e incorrectos: la guitarra y el bajo, con una entrada de audio y «Escuchar mi instrumento» encendido; la batería, con ella elegida en «Entrada».
 
 ## Afinador
 
-En la app de Mac y Windows, el botón **Afinar** está en la preparación, junto a «Sonido», y en el juego, donde además pausa la canción. Se cierra con «Cerrar» o con Esc.
+En la app de Mac y Windows, el botón **Afinar** está en la preparación, junto a «Sonido», y en el juego, donde además pausa la canción. Se cierra con «Cerrar» o con Esc. Con una batería elegida está desactivado.
 
 - Pide las cuerdas de la afinación de la pista elegida, también las de bajo de 5 cuerdas o Drop D. Sin pista o con una de batería, eliges guitarra o bajo, con afinación estándar. La cejilla no se tiene en cuenta.
 - Reconoce solo la cuerda que suena y dice «Tensa» o «Afloja», con una aguja y la diferencia en centésimas de semitono respecto a La = 440 Hz. A 3 centésimas o menos sale «Afinada» y la cuerda queda señalada, para ver cuáles faltan. La marca se quita si vuelve a sonar desafinada, y todas se borran al cerrar.
 - Al pulsar una cuerda se fija, y se compara siempre con ella. Al pulsarla otra vez se suelta.
-- Escucha la señal limpia, aunque «Escuchar mi guitarra» esté apagado, y mientras está abierto tu instrumento no suena por la app. El monitor directo de la interfaz no pasa por la app y no se puede silenciar desde ella.
+- Escucha la señal limpia, aunque «Escuchar mi instrumento» esté apagado, y mientras está abierto tu instrumento no suena por la app. El monitor directo de la interfaz no pasa por la app y no se puede silenciar desde ella.
 - Si falta la entrada o el permiso del micrófono, dice cómo arreglarlo.
 
 ## Biblioteca
@@ -73,8 +77,8 @@ Hace falta macOS 12 o posterior, y macOS 13.3 o posterior para grabar vídeo. Si
 
 1. Descarga `Trastazo.dmg` de la [última versión](https://github.com/dRockdriguez/trastazo/releases/latest), ábrelo y arrastra Trastazo a Aplicaciones.
 2. Abre la app. No está firmada con una cuenta de Apple: la primera vez, ve a Ajustes del Sistema, Privacidad y seguridad, y pulsa «Abrir igualmente».
-3. Al abrir una canción, pulsa **Sonido** y elige la entrada, la salida y el plugin. Para oír solo la canción basta con la salida. macOS pedirá permiso para usar el micrófono: es la entrada de la guitarra. Con cada versión nueva puede volver a pedirlo.
-4. Pulsa «Escuchar mi guitarra». Empieza apagada cada vez que abres la app.
+3. Al abrir una canción, pulsa **Sonido** y elige la entrada, la salida y el plugin. Para oír solo la canción basta con la salida. Con una entrada de audio, macOS pedirá permiso para usar el micrófono: así llega la guitarra. Con cada versión nueva puede volver a pedirlo.
+4. Pulsa «Escuchar mi instrumento». Empieza apagado cada vez que abres la app.
 
 La primera vez que enciendas «Grabar vídeo», macOS pedirá permiso para usar la cámara. Si dijiste que no, se cambia en Ajustes del Sistema, Privacidad y seguridad, Cámara.
 
@@ -99,7 +103,7 @@ Hace falta Windows 10 o 11, de 64 bits.
 1. Descarga `Trastazo-Setup.exe` de la [última versión](https://github.com/dRockdriguez/trastazo/releases/latest) y ábrelo. No está firmado: si Windows avisa de que ha protegido tu PC, pulsa «Más información» y «Ejecutar de todas formas».
 2. Abre Trastazo desde el menú Inicio.
 3. Al abrir una canción, pulsa **Sonido** y elige la entrada, la salida y el plugin, que tiene que ser VST3. Para oír solo la canción basta con la salida.
-4. Pulsa «Escuchar mi guitarra». Empieza apagada cada vez que abres la app.
+4. Pulsa «Escuchar mi instrumento». Empieza apagado cada vez que abres la app.
 
 La app usa el modo de Windows con menos retardo en tu interfaz. Si es el exclusivo, mientras Trastazo está abierto los demás programas no suenan por ella.
 

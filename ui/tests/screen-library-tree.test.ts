@@ -59,7 +59,7 @@ const folderList = () => root.querySelector<HTMLElement>('section[aria-label="Bi
 
 /** Los botones que eligen qué se ve. Los de plegar son los que llevan `aria-expanded`. */
 const folderButtons = () =>
-  [...folderList().querySelectorAll<HTMLButtonElement>('button:not([aria-expanded])')].filter(isVisible);
+  [...folderList().querySelectorAll<HTMLButtonElement>('button.folder-name')].filter(isVisible);
 
 const folderNames = () => folderButtons().map(textOf);
 
@@ -71,7 +71,7 @@ function folderButton(name: string): HTMLButtonElement {
 
 /** El botón de plegar de una carpeta, que la nombra en su texto o en su `aria-label`. */
 function toggle(name: string): HTMLButtonElement {
-  const found = [...folderList().querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]
+  const found = [...folderList().querySelectorAll<HTMLButtonElement>('button.folder-toggle')]
     .filter(isVisible)
     .find((candidate) => (candidate.getAttribute('aria-label') ?? textOf(candidate)).includes(name));
   if (!found) throw new Error(`La carpeta "${name}" no se puede plegar`);
@@ -102,7 +102,7 @@ describe('Carpetas en árbol', () => {
   it('solo las carpetas con subcarpetas se pueden plegar, y empiezan desplegadas', () => {
     startWithTree();
 
-    const toggles = [...folderList().querySelectorAll('button[aria-expanded]')].filter(isVisible);
+    const toggles = [...folderList().querySelectorAll('button.folder-toggle')].filter(isVisible);
 
     expect(toggles).toHaveLength(2);
     expect(toggle('Grupo').getAttribute('aria-expanded')).toBe('true');
@@ -154,6 +154,8 @@ describe('«Mover a» con la ruta completa', () => {
 
   it('cada carpeta se ofrece con su ruta, y las que se llaman igual se distinguen', () => {
     startWithTree(SAME_NAMES);
+    // La barra, con el destino, solo sale con canciones marcadas.
+    visible<HTMLInputElement>('input[type="checkbox"]', 'Marcar Uno').click();
 
     expect([...target().options].map(textOf).sort()).toEqual(
       ['Sin carpeta', 'Jazz', 'Jazz / Solos', 'Rock', 'Rock / Solos', 'Rock / Solos / Rápidos'].sort(),
@@ -180,6 +182,32 @@ function type(box: string, value: string): void {
   visible<HTMLInputElement>('input[type="text"]', box).value = value;
 }
 
+const menu = () => folderList().querySelector<HTMLButtonElement>('button.folder-actions');
+
+function chooseAction(action: string): void {
+  menu()!.click();
+  click(action);
+}
+
+/** Abre el campo de nombre que toque, escribe y confirma. */
+function createFolder(name: string): void {
+  click('+ Nueva carpeta');
+  type('Nueva carpeta', name);
+  click('Crear');
+}
+
+function createSubfolder(name: string): void {
+  chooseAction('Crear subcarpeta');
+  type('Nombre de la subcarpeta', name);
+  click('Crear');
+}
+
+function rename(name: string): void {
+  chooseAction('Renombrar');
+  type('Nombre de la carpeta', name);
+  click('Renombrar');
+}
+
 const notice = () => textOf(root.querySelector('section[aria-label="Biblioteca"] [role="alert"]')!);
 
 /** «Rock» y «Jazz», y dentro de «Rock», «Solos» y «Directo». */
@@ -191,40 +219,37 @@ const HAND_MADE = [
 ];
 
 describe('Crear subcarpeta', () => {
-  it('solo se ofrece con una carpeta elegida, además de «Crear carpeta»', () => {
+  it('solo se ofrece con una carpeta elegida, además de «+ Nueva carpeta»', () => {
     startWithTree(HAND_MADE);
 
     for (const view of ['Todas', 'Sin carpeta']) {
       folderButton(view).click();
-      expect(findButton('Crear subcarpeta')).toBeUndefined();
-      expect(findButton('Crear carpeta')).toBeDefined();
+      expect(menu()).toBeNull();
+      expect(findButton('+ Nueva carpeta')).toBeDefined();
     }
 
     for (const view of ['Rock', 'Solos']) {
       folderButton(view).click();
+      menu()!.click();
       expect(findButton('Crear subcarpeta')).toBeDefined();
-      expect(findButton('Crear carpeta')).toBeDefined();
+      expect(findButton('+ Nueva carpeta')).toBeDefined();
     }
   });
 
   it('Subcarpeta a mano: «Solos» se crea dentro de «Jazz» aunque «Rock» ya tenga otra', () => {
     const app = startWithTree(HAND_MADE);
     folderButton('Jazz').click();
-    type('Nueva carpeta', '  Solos  ');
-
-    click('Crear subcarpeta');
+    createSubfolder('  Solos  ');
 
     expect(folderCommands(app)).toEqual([{ type: 'createFolder', name: 'Solos', parentId: 'jazz' }]);
-    expect(visible<HTMLInputElement>('input[type="text"]', 'Nueva carpeta').value).toBe('');
+    expect(findButton('Crear')).toBeUndefined();
     expect(notice()).toBe('');
   });
 
-  it('con una carpeta elegida, «Crear carpeta» sigue creando en el primer nivel', () => {
+  it('con una carpeta elegida, «+ Nueva carpeta» sigue creando en el primer nivel', () => {
     const app = startWithTree(HAND_MADE);
     folderButton('Rock').click();
-    type('Nueva carpeta', 'Blues');
-
-    click('Crear carpeta');
+    createFolder('Blues');
 
     expect(folderCommands(app)).toEqual([{ type: 'createFolder', name: 'Blues', parentId: null }]);
   });
@@ -236,9 +261,7 @@ describe('Nombres repetidos solo entre hermanas', () => {
     (name) => {
       const app = startWithTree(HAND_MADE);
       folderButton('Rock').click();
-      type('Nueva carpeta', name);
-
-      click('Crear subcarpeta');
+      createSubfolder(name);
 
       expect(notice()).toMatch(/nombre/i);
       expect(folderCommands(app)).toEqual([]);
@@ -248,18 +271,14 @@ describe('Nombres repetidos solo entre hermanas', () => {
   it.each(['Rock', 'Jazz'])('dentro de «Rock» vale «%s», que solo está en el primer nivel', (name) => {
     const app = startWithTree(HAND_MADE);
     folderButton('Rock').click();
-    type('Nueva carpeta', name);
-
-    click('Crear subcarpeta');
+    createSubfolder(name);
 
     expect(folderCommands(app)).toEqual([{ type: 'createFolder', name, parentId: 'rock' }]);
   });
 
   it('en el primer nivel vale el nombre de una subcarpeta', () => {
     const app = startWithTree(HAND_MADE);
-    type('Nueva carpeta', 'Solos');
-
-    click('Crear carpeta');
+    createFolder('Solos');
 
     expect(folderCommands(app)).toEqual([{ type: 'createFolder', name: 'Solos', parentId: null }]);
   });
@@ -270,9 +289,7 @@ describe('Nombres repetidos solo entre hermanas', () => {
   ])('renombrar «%s» con un nombre que está en otro sitio vale', (view, id, name) => {
     const app = startWithTree(HAND_MADE);
     folderButton(view).click();
-    type('Nombre de la carpeta', name);
-
-    click('Renombrar carpeta');
+    rename(name);
 
     expect(folderCommands(app)).toEqual([{ type: 'renameFolder', id, name }]);
   });
@@ -280,9 +297,7 @@ describe('Nombres repetidos solo entre hermanas', () => {
   it('renombrar una subcarpeta como su hermana no vale', () => {
     const app = startWithTree(HAND_MADE);
     folderButton('Solos').click();
-    type('Nombre de la carpeta', 'dirécto');
-
-    click('Renombrar carpeta');
+    rename('dirécto');
 
     expect(notice()).toMatch(/nombre/i);
     expect(folderCommands(app)).toEqual([]);
@@ -298,7 +313,7 @@ describe('Borrar con subcarpetas', () => {
     const app = startWithTree();
     folderButton(name).click();
 
-    click('Borrar carpeta');
+    chooseAction('Borrar');
 
     expect(openDialog()).not.toBeNull();
     expect(textOf(openDialog()!)).toContain(name);
@@ -311,7 +326,7 @@ describe('Borrar con subcarpetas', () => {
   it('cancelar no manda nada; pedirlo otra vez y confirmar manda borrar «Grupo» una sola vez', () => {
     const app = startWithTree();
     folderButton('Grupo').click();
-    click('Borrar carpeta');
+    chooseAction('Borrar');
 
     click('Cancelar');
 
@@ -320,7 +335,7 @@ describe('Borrar con subcarpetas', () => {
     expect(folderNames()).toEqual(ALL_FOLDERS);
     expect(shownSongs()).toEqual(['Dos', 'Tres', 'Uno']);
 
-    click('Borrar carpeta');
+    chooseAction('Borrar');
     click('Borrar');
 
     expect(openDialog()).toBeNull();
@@ -331,7 +346,7 @@ describe('Borrar con subcarpetas', () => {
     const app = startWithTree();
     folderButton('Ideas').click();
 
-    click('Borrar carpeta');
+    chooseAction('Borrar');
 
     expect(openDialog()).toBeNull();
     expect(folderCommands(app)).toEqual([{ type: 'deleteFolder', id: 'ideas' }]);

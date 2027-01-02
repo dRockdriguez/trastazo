@@ -14,8 +14,6 @@ export interface Sound {
   gameControls: HTMLElement;
   /** El botón y el volumen, para los controles del juego. */
   metronome: HTMLElement;
-  /** «Escuchar mi batería», para los controles del juego: en la cabecera no cabe. */
-  drumsButton: HTMLElement;
   gameNotices: HTMLElement;
   tuner: Tuner;
   /** «Afinar» en la preparación y en el juego. */
@@ -29,7 +27,7 @@ export function createSound(
   bridge: SoundBridge,
   tracksPanel: TracksPanel,
   noteSpacing: PercentageSlider,
-  /** Con cada estado, dice si la guitarra está encendida. */
+  /** Con cada estado, dice si se está escuchando la entrada de audio. */
   onGuitar: (on: boolean) => void,
   /** Con cada estado, dice si la batería está conectada. */
   onDrums: (connected: boolean) => void,
@@ -48,9 +46,9 @@ export function createSound(
   const metronome = createGroup('metronome', metronomeButton, ...metronomeVolume.elements);
 
   const notices = createSoundNotices();
-  const [preparationControls, gameControls] = guitar.elements.map((element, place) =>
-    createGroup('sound-controls', masterVolume.elements[place]!, element),
-  ) as [HTMLElement, HTMLElement];
+  // En el panel, «Principal» va al final; en el juego, al principio.
+  const preparationControls = createGroup('sound-controls', guitar.elements[0], masterVolume.elements[0]!);
+  const gameControls = createGroup('sound-controls', masterVolume.elements[1]!, guitar.elements[1]);
   const [preparationNotices, gameNotices] = notices.elements;
   const panel = createSoundPanel(bridge.send, preparationNotices, preparationControls, drums);
   const tuner = createTuner(bridge.send);
@@ -73,7 +71,10 @@ export function createSound(
     guitar.show(state);
     drums.show(state);
     tuner.show(state);
-    onGuitar(state.guitarOn);
+    // Una batería no se afina.
+    for (const tune of Object.values(tuneButtons)) tune.disabled = state.inputKind === 'midi';
+    // Con una batería, las pistas de guitarra y bajo no se comprueban.
+    onGuitar(state.listening && state.inputKind === 'audio');
     onDrums(state.drums.connected);
     masterVolume.show(state.masterVolume);
     metronomeVolume.show(state.metronomeVolume);
@@ -85,7 +86,7 @@ export function createSound(
     isFirstState = false;
   });
 
-  return { panel, gameControls, gameNotices, metronome, drumsButton: drums.buttons[1], tuner, tuneButtons, system: () => system };
+  return { panel, gameControls, gameNotices, metronome, tuner, tuneButtons, system: () => system };
 }
 
 function createGroup(className: string, ...children: HTMLElement[]): HTMLElement {

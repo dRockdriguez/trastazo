@@ -90,7 +90,6 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     tracksPanel.element,
     noteSpacing,
     sound?.metronome ?? null,
-    sound?.drumsButton ?? null,
     marks,
     drumMarks,
     recording,
@@ -189,7 +188,7 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
       practiceReport!.start(id, playback.progress());
       showStage(preparation.element);
     });
-  if (library && updates) library.querySelector('.toolbar')!.after(createUpdateNotice(updates));
+  if (library && updates) library.prepend(createUpdateNotice(updates));
   if (library) preparation.element.hidden = true;
 
   const stages = [...(library ? [library] : []), preparation.element, game];
@@ -234,7 +233,8 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
       if (!game.isConnected || document.querySelector('dialog[open]')) return;
       // Antes que las repeticiones: con Tab mantenida se sigue avanzando.
       if (event.key === 'Tab') {
-        if (!preparation.element.hidden) moveFocus(event);
+        if (!preparation.element.hidden) moveFocus(preparation.element, event);
+        else if (library && !library.hidden) moveFocus(library, event);
         return;
       }
       if (event.repeat) return;
@@ -244,9 +244,9 @@ export function createScreen(root: HTMLElement, environment: Environment = brows
     true,
   );
 
-  /** macOS, por defecto, hace que Tab se salte los botones: en la preparación, el foco lo mueve la página. */
-  function moveFocus(event: KeyboardEvent): void {
-    const stop = nextTabStop(preparation.element, event.target as Node, event.shiftKey);
+  /** macOS, por defecto, hace que Tab se salte los botones: en la biblioteca y la preparación mueve el foco la página. */
+  function moveFocus(stage: HTMLElement, event: KeyboardEvent): void {
+    const stop = nextTabStop(stage, event.target as Node, event.shiftKey);
     if (!stop) return;
     event.preventDefault();
     stop.focus();

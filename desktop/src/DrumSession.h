@@ -6,8 +6,8 @@
 
 namespace trastazo
 {
-/** Mantiene abierta la batería de los ajustes mientras esté conectada. No elige ninguna por su
-    cuenta. Todo se usa desde el hilo de mensajes. */
+/** Mantiene abierta la batería de los ajustes mientras sea la entrada en uso y esté conectada. No
+    elige ninguna por su cuenta. Todo se usa desde el hilo de mensajes. */
 class DrumSession
 {
 public:
@@ -48,7 +48,6 @@ private:
     std::vector<MidiDevice> listed;
     std::optional<juce::String> openId;
     bool failed = false;  // no se ha dejado abrir: no se reintenta hasta elegirla o enchufarla otra vez
-    bool missing = false; // se ha desconectado mientras se usaba
     bool updating = false;
 
     JUCE_DECLARE_NON_COPYABLE (DrumSession)

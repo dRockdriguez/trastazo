@@ -74,7 +74,6 @@ const SONG_COMMANDS: SoundCommand[] = [
   { type: 'setTunerOpen', open: true },
   { type: 'setTunerOpen', open: false },
   { type: 'setDrums', id: 'TD-07' },
-  { type: 'setDrumsOn', on: true },
   { type: 'learnDrumPad', pad: 'midTom' },
   { type: 'learnDrumPad', pad: null },
   { type: 'resetDrumPads' },
@@ -145,9 +144,17 @@ describe('Puente de sonido con la app de escritorio', () => {
     createSoundBridge(app.target)!.onState((state) => received.push(state));
 
     app.emit('soundState', STATE);
-    app.emit('soundState', { ...STATE, guitarOn: true });
+    app.emit('soundState', { ...STATE, listening: true });
 
-    expect(received).toEqual([STATE, { ...STATE, guitarOn: true }]);
+    expect(received).toEqual([STATE, { ...STATE, listening: true }]);
+  });
+
+  it('Una sola entrada: el estado dice su clase y si se escucha, y «Escuchar mi instrumento» es una sola orden', () => {
+    const state: Pick<SoundState, 'inputKind' | 'listening'> = { inputKind: 'audio', listening: false };
+    const command: SoundCommand = { type: 'setListening', on: true };
+
+    expect(STATE).toMatchObject(state);
+    expect(COMMANDS).toContainEqual(command);
   });
 
   it('Nivel de entrada: recibe cada valor, de 0 a 1', () => {

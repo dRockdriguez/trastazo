@@ -73,21 +73,14 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
     else report(`No se puede abrir "${songName(song)}". Su copia falta o está dañada.`);
   }
 
-  const emptyExplanation = createElementWithText(
-    'p',
-    'Todavía no hay canciones. Añade la primera con «Añadir canciones», eligiendo archivos de Guitar Pro.',
-  );
-  // Hasta que la app contesta, no se sabe si está vacía.
-  emptyExplanation.hidden = true;
-
   const songList = document.createElement('ul');
   songList.className = 'songs';
   songList.setAttribute('aria-label', 'Canciones');
 
   const searchBox = document.createElement('input');
   searchBox.type = 'search';
-  const searchLabel = createElementWithText('label', 'Buscar');
-  searchLabel.append(searchBox);
+  searchBox.placeholder = 'Buscar por título o artista';
+  searchBox.setAttribute('aria-label', 'Buscar');
   searchBox.addEventListener('input', showSongs);
 
   const orderSelector = document.createElement('select');
@@ -109,17 +102,53 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
     return sortSongs(searchSongs(inView, text), orderSelector.value as SongOrder);
   }
 
+  /** Las marcadas que están a la vista: las demás no se cuentan ni se mueven. */
+  const markedShown = () => shownSongs().map(({ id }) => id).filter((id) => marked.has(id));
+
+  function showMarked(): void {
+    folders.showMarked(markedShown().length);
+  }
+
+  const songRows = () => [...songList.querySelectorAll('li')];
+  const rowControls = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>('input, button')];
+
+  /** Desmarca las canciones y, como la barra desaparece, lleva el foco a la primera. */
+  function unmark(ids: string[]): void {
+    for (const id of ids) marked.delete(id);
+    showSongs();
+    songRows().find((row) => row.dataset.id === ids[0])?.querySelector('input')?.focus();
+  }
+
+  /**
+   * Si el foco está en una canción, al rehacer la lista sigue en el mismo control de esa canción o, si ya no está, de
+   * la que ocupa su sitio. Sin ninguna, pasa a «Añadir canciones».
+   */
   function showSongs(): void {
+    const rows = songRows();
+    const at = rows.findIndex((row) => row.contains(document.activeElement));
+    const focused = rows[at] && {
+      id: rows[at].dataset.id,
+      control: rowControls(rows[at]).indexOf(document.activeElement as HTMLElement),
+    };
     songList.replaceChildren(
       ...shownSongs().map((song) =>
         createSongRow(song, {
           marked: marked.has(song.id),
-          onMark: (on) => void (on ? marked.add(song.id) : marked.delete(song.id)),
+          onMark(on) {
+            if (on) marked.add(song.id);
+            else marked.delete(song.id);
+            showMarked();
+          },
           onChoose: () => request(song),
           onRemove: () => removal.ask(song),
         }),
       ),
     );
+    showMarked();
+    if (!focused) return;
+    const newRows = songRows();
+    const row = newRows.find(({ dataset }) => dataset.id === focused.id) ?? newRows[Math.min(at, newRows.length - 1)];
+    (row ? rowControls(row)[focused.control]! : selector).focus();
   }
 
   const folders = createFolderPanel({
@@ -130,14 +159,40 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
     },
     onShow: showSongs,
     onMove(folderId) {
-      // Solo las que están a la vista: las demás no se ven marcadas.
-      const ids = shownSongs().map(({ id }) => id).filter((id) => marked.has(id));
+      const ids = markedShown();
       if (ids.length === 0) return;
       bridge.send({ type: 'moveSongs', ids, folderId });
-      for (const id of ids) marked.delete(id);
-      showSongs();
+      unmark(ids);
     },
+    onCancel: () => unmark(markedShown()),
   });
+
+  const toolbar = document.createElement('div');
+  toolbar.className = 'toolbar';
+  toolbar.append(searchBox, orderLabel);
+
+  /** Lo que se ve en lugar de la lista cuando no hay ninguna canción. */
+  const emptyActions = document.createElement('div');
+  const empty = document.createElement('div');
+  empty.className = 'empty-library';
+  empty.append(
+    createElementWithText('h2', 'Todavía no hay canciones'),
+    createElementWithText('p', 'Añade archivos de Guitar Pro sueltos o una carpeta entera.'),
+    emptyActions,
+  );
+  // Hasta que la app contesta, no se sabe si está vacía.
+  empty.hidden = true;
+
+  /** Los dos controles de añadir son los mismos en la cabecera y en el centro: se mueven. */
+  function showEmpty(isEmpty: boolean): void {
+    const focused = document.activeElement;
+    empty.hidden = !isEmpty;
+    searchBox.hidden = isEmpty;
+    orderLabel.hidden = isEmpty;
+    (isEmpty ? emptyActions : toolbar).append(label, importing.button);
+    // Al cambiarlos de sitio pierden el foco.
+    if (focused === selector || focused === importing.button) (focused as HTMLElement).focus();
+  }
 
   const removal = createRemovalDialog((id) => bridge.send({ type: 'removeSong', id }));
 
@@ -149,21 +204,21 @@ export function createLibrary(bridge: LibraryBridge, open: (score: Score, song: 
   const element = document.createElement('section');
   element.className = 'library';
   element.setAttribute('aria-label', 'Biblioteca');
-  const toolbar = document.createElement('div');
-  toolbar.className = 'toolbar';
-  toolbar.append(label, importing.button, searchLabel, orderLabel);
   /** Lo que va al lado de la lista de carpetas. */
   const catalog = document.createElement('div');
   catalog.className = 'catalog';
-  catalog.append(folders.mover, emptyExplanation, songList);
+  catalog.append(empty, songList);
+  toolbar.append(label, importing.button);
   const heading = createElementWithText('p', 'Canciones');
   heading.className = 'screen-name';
-  element.append(toolbar, notice, folders.element, catalog, heading, removal.element, importing.element);
+  const header = document.createElement('header');
+  header.append(heading, toolbar);
+  element.append(header, notice, folders.element, catalog, folders.mover, removal.element, importing.element);
 
   bridge.onEvent((event) => {
     importing.receive(event);
     if (event.type === 'library') {
-      emptyExplanation.hidden = event.songs.length > 0;
+      showEmpty(event.songs.length === 0);
       songs = event.songs;
       folders.update(event.folders);
       showSongs();

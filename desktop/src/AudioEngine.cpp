@@ -219,7 +219,7 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* inputs, 
     writeOutput (outputs, numOutputs, numSamples);
     copyOutput (outputs, numOutputs, numSamples, blockTime);
 
-    if (listening && clock() - start > numSamples / mixRate)
+    if ((listening || drumsOn) && clock() - start > numSamples / mixRate)
         ++lateBlockCount;
 }
 

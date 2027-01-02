@@ -17,17 +17,15 @@ const PAD_NAMES: Record<DrumPad, string> = {
 };
 
 export interface DrumControls {
-  /** Lo que va en el panel Sonido debajo de la lista «Batería». */
+  /** Lo que va en el panel Sonido con una batería, donde iría el plugin. */
   element: HTMLElement;
-  /** «Escuchar mi batería» en el panel Sonido y en el juego. */
-  buttons: [HTMLButtonElement, HTMLButtonElement];
   show(state: SoundState): void;
   /** Si se está esperando un golpe para asignar, deja de esperarlo. */
   cancelLearning(): void;
   showHit(hit: DrumHitReading): void;
 }
 
-/** «Escuchar mi batería», el último golpe y la asignación de los pads. Solo se ven con la batería conectada. */
+/** La asignación de los pads y el último golpe. Solo se ven con la batería en uso y conectada. */
 export function createDrumControls(send: (command: SoundCommand) => void): DrumControls {
   const lastHit = document.createElement('p');
   lastHit.setAttribute('role', 'status');
@@ -35,7 +33,7 @@ export function createDrumControls(send: (command: SoundCommand) => void): DrumC
   const pads = Object.keys(PAD_NAMES) as DrumPad[];
   const piece = document.createElement('select');
   piece.append(...pads.map((pad) => createElementWithText('option', PAD_NAMES[pad])));
-  const pieceLabel = createElementWithText('label', 'Pieza a asignar');
+  const pieceLabel = createElementWithText('label', 'Pads');
   pieceLabel.append(piece);
   const learnButton = createButton('Golpear el pad');
   learnButton.addEventListener('click', () => send({ type: 'learnDrumPad', pad: pads[piece.selectedIndex]! }));
@@ -50,35 +48,17 @@ export function createDrumControls(send: (command: SoundCommand) => void): DrumC
   const resetButton = createButton('Volver a la asignación inicial');
   resetButton.addEventListener('click', () => send({ type: 'resetDrumPads' }));
 
-  let drumsOn = false;
-  const createListenButton = () => {
-    const listenButton = createButton('Escuchar mi batería');
-    listenButton.hidden = true;
-    listenButton.addEventListener('click', () => send({ type: 'setDrumsOn', on: !drumsOn }));
-    return listenButton;
-  };
-  const buttons: DrumControls['buttons'] = [createListenButton(), createListenButton()];
-
-  const assignment = document.createElement('div');
-  assignment.className = 'drum-pads';
   const element = document.createElement('div');
-  element.className = 'drum-controls';
-  assignment.append(lastHit, pieceLabel, learnButton, prompt, cancelButton, resetButton);
-  assignment.hidden = true;
-  element.append(buttons[0], assignment);
+  element.className = 'drum-pads';
+  element.append(pieceLabel, learnButton, prompt, cancelButton, resetButton, lastHit);
+  element.hidden = true;
 
   return {
     element,
-    buttons,
     cancelLearning,
-    show({ drums, drumLearning, drumsOn: isOn }) {
-      drumsOn = isOn;
-      for (const listenButton of buttons) {
-        listenButton.setAttribute('aria-pressed', String(drumsOn));
-        listenButton.hidden = !drums.connected;
-      }
-      assignment.hidden = !drums.connected;
-      if (assignment.hidden) lastHit.textContent = '';
+    show({ inputKind, drums, drumLearning }) {
+      element.hidden = inputKind !== 'midi' || !drums.connected;
+      if (element.hidden) lastHit.textContent = '';
       isLearning = drumLearning !== null;
       learnButton.hidden = isLearning;
       cancelButton.hidden = !isLearning;

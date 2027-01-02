@@ -50,12 +50,19 @@ juce::String toString (NoticeCode code)
         case NoticeCode::pluginFailed:     return "pluginFailed";
         case NoticeCode::pluginCrashed:    return "pluginCrashed";
         case NoticeCode::pluginNotEffect:  return "pluginNotEffect";
-        case NoticeCode::drumsMissing:     return "drumsMissing";
         case NoticeCode::drumsFailed:      return "drumsFailed";
     }
 
     jassertfalse;
     return {};
+}
+
+juce::var toVar (const std::optional<InputKind>& kind)
+{
+    if (! kind.has_value())
+        return {};
+
+    return juce::String (*kind == InputKind::midi ? "midi" : "audio");
 }
 
 juce::var toVar (const Option& option)
@@ -296,14 +303,14 @@ std::optional<SoundCommand> readLearnDrumPad (const juce::var& message)
 juce::var toVar (const SoundState& state)
 {
     return makeObject ({ { "system", toString (state.system) },
+                         { "inputKind", toVar (state.inputKind) },
                          { "input", toVar (state.input) },
                          { "output", toVar (state.output) },
                          { "plugins", toVar (state.plugins) },
                          { "plugin", toVar (state.plugin) },
                          { "canListen", state.canListen },
-                         { "guitarOn", state.guitarOn },
+                         { "listening", state.listening },
                          { "drums", toVar (state.drums) },
-                         { "drumsOn", state.drumsOn },
                          { "drumLearning", toVar (state.drumLearning) },
                          { "volume", state.volume },
                          { "masterVolume", state.masterVolume },
@@ -365,11 +372,6 @@ std::optional<SoundCommand> parseCommand (const juce::var& message)
         if (const auto id = readString (message["id"]))
             return SetDrums { *id };
     }
-    else if (*type == "setDrumsOn")
-    {
-        if (const auto on = readBool (message["on"]))
-            return SetDrumsOn { *on };
-    }
     else if (*type == "learnDrumPad")
     {
         return readLearnDrumPad (message);
@@ -388,10 +390,10 @@ std::optional<SoundCommand> parseCommand (const juce::var& message)
         if (const auto id = readString (message["id"]))
             return SetOutput { *id };
     }
-    else if (*type == "setGuitarOn")
+    else if (*type == "setListening")
     {
         if (const auto on = readBool (message["on"]))
-            return SetGuitarOn { *on };
+            return SetListening { *on };
     }
     else if (*type == "setVolume")
     {

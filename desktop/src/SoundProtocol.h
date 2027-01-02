@@ -2,6 +2,7 @@
 
 #include "DrumJudge.h"
 #include "NoteJudge.h"
+#include "SettingsStore.h"
 
 #include <juce_core/juce_core.h>
 
@@ -52,7 +53,6 @@ enum class NoticeCode
     pluginFailed,
     pluginCrashed,
     pluginNotEffect,
-    drumsMissing,
     drumsFailed
 };
 
@@ -71,14 +71,14 @@ struct SoundState
    #else
     System system = System::mac;
    #endif
-    DeviceChoice input;
+    std::optional<InputKind> inputKind; // la clase de la entrada en uso
+    DeviceChoice input;                 // la de audio
     DeviceChoice output;
     std::vector<PluginOption> plugins;
     PluginChoice plugin;
     bool canListen = false;
-    bool guitarOn = false;
-    DeviceChoice drums;
-    bool drumsOn = false;
+    bool listening = false; // «Escuchar mi instrumento»
+    DeviceChoice drums;     // la MIDI
     std::optional<Pad> drumLearning; // la pieza que espera un golpe
     int volume = 50;
     int masterVolume = 100;
@@ -133,7 +133,7 @@ struct Loop
 struct Ready {};
 struct SetInput { juce::String id; };
 struct SetOutput { juce::String id; };
-struct SetGuitarOn { bool on; };
+struct SetListening { bool on; };
 struct SetVolume { int volume; };
 struct SelectPlugin { std::optional<juce::String> id; };
 struct OpenPluginWindow {};
@@ -161,17 +161,16 @@ struct SetTunerOpen { bool open; };
 struct SetCheckedNotes { int target; std::vector<int> strings; std::vector<ExpectedNote> notes; double since; };
 
 struct SetDrums { juce::String id; };
-struct SetDrumsOn { bool on; };
 /** El siguiente pad que se golpee pasa a ser de `pad`. Sin valor, se cancela. */
 struct LearnDrumPad { std::optional<Pad> pad; };
 struct ResetDrumPads {};
 /** Como SetCheckedNotes, con los golpes de una pista de batería. */
 struct SetCheckedDrums { int target; std::vector<ExpectedHit> notes; double since; };
 
-using SoundCommand = std::variant<Ready, SetInput, SetOutput, SetGuitarOn, SetVolume, SelectPlugin,
+using SoundCommand = std::variant<Ready, SetInput, SetOutput, SetListening, SetVolume, SelectPlugin,
                                   OpenPluginWindow, SetTracksPanelOpen, ReportFrames, LoadSong, SetTransport,
                                   SetMasterVolume, SetMetronomeVolume, SetMetronomeOn, SetTrackVolume,
-                                  SetTrackEnabled, SetNoteSpacing, SetCheckedNotes, SetTunerOpen, SetDrums, SetDrumsOn,
+                                  SetTrackEnabled, SetNoteSpacing, SetCheckedNotes, SetTunerOpen, SetDrums,
                                   LearnDrumPad, ResetDrumPads, SetCheckedDrums>;
 
 /** Los resultados de las notas que se pidieron con ese `target`. */

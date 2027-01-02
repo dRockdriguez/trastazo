@@ -37,6 +37,8 @@ public:
     std::optional<Pad> padFor (int note) const;
     /** El número de los golpes que han llegado, uno cada vez, para el panel y para asignar. */
     std::optional<int> takeNote();
+    /** La fuerza del golpe más fuerte desde la última vez, de 0 a 127, con pieza o sin ella. */
+    int takeStrongestHit() { return strongest.exchange (0); }
     /** Los que no han cabido en la cola del panel desde el principio. */
     int droppedHits() const { return dropped; }
 
@@ -49,6 +51,7 @@ private:
     juce::AbstractFifo queue { capacity };
     std::array<int, capacity> notes {};
     std::atomic<int> dropped { 0 };
+    std::atomic<int> strongest { 0 };
 
     JUCE_DECLARE_NON_COPYABLE (DrumInput)
 };

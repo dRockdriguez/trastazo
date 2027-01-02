@@ -7,6 +7,9 @@ namespace trastazo
 namespace
 {
 constexpr double sliderSaveDelaySeconds = 0.5;
+// Lo que baja en cada `tick` el nivel de una batería. Solo se ve: no limita el audio.
+constexpr float drumLevelFall = 0.7f;
+constexpr float silentLevel = 0.001f; // el mínimo del medidor
 
 float toGain (int percentage) { return static_cast<float> (juce::jlimit (0, 100, percentage)) / 100.0f; }
 
@@ -21,7 +24,7 @@ SoundController::SoundController (Dependencies dependencies)
       settings (store.load()),
       measurements (dependencies.devices, engine),
       devices (dependencies.devices, dependencies.permission, settings,
-               { [this] { setGuitarOn (false); }, [this] { publish(); } }),
+               { [this] { stopListening(); }, [this] { publish(); } }),
       plugins (dependencies.plugins, engine, settings,
                { [this] { save(); }, [this] { publish(); }, [this] { measurements.reset(); } }),
       drumInput ({ [this] { return engine.heardNow(); },
@@ -33,7 +36,10 @@ SoundController::SoundController (Dependencies dependencies)
                {
                    notes.setDrumsConnected (connected);
                    if (! connected)
+                   {
+                       setDrumsOn (false);
                        drumLearning.reset();
+                   }
                },
                [this] (int note, int velocity) { drumInput.hit (note, velocity); } })
 {
@@ -63,8 +69,7 @@ SoundController::~SoundController()
     forgetCheckedNotes();
     // Desde aquí el hilo de MIDI no vuelve a llamar.
     drums.shutDown();
-    engine.setDrumsOn (false);
-    setGuitarOn (false);
+    stopListening();
     plugins.shutDown();
     devices.shutDown();
 }
@@ -97,6 +102,7 @@ bool SoundController::apply (const SetInput& command)
 {
     if (const auto input = devices.findInput (command.id))
     {
+        settings.inputKind = InputKind::audio;
         settings.input = input;
         if (devices.sharesBothSides (input->device))
             settings.output = input->device;
@@ -113,26 +119,37 @@ bool SoundController::apply (const SetOutput& command)
     {
         const auto isInputDevice = settings.input.has_value() && settings.input->device == *output;
         settings.output = output;
-        if (devices.sharesBothSides (*output))
+        // Con una batería, la entrada de audio guardada no se toca: se ajusta la salida al volver a elegirla.
+        if (settings.inputKind != InputKind::midi)
         {
-            if (! isInputDevice)
-                settings.input = SavedInput { *output, 0 };
+            if (devices.sharesBothSides (*output))
+            {
+                if (! isInputDevice)
+                    settings.input = SavedInput { *output, 0 };
+                settings.inputKind = InputKind::audio;
+            }
+            else if (settings.input.has_value() && devices.sharesBothSides (settings.input->device))
+                settings.input.reset();
         }
-        else if (settings.input.has_value() && devices.sharesBothSides (settings.input->device))
-            settings.input.reset();
         useChosenDevices();
     }
     return true;
 }
 
-bool SoundController::apply (const SetGuitarOn& command)
+bool SoundController::apply (const SetListening& command)
 {
-    if (devices.canListen())
+    if (! canListen())
+        return true;
+
+    if (settings.inputKind == InputKind::midi)
     {
-        setGuitarOn (command.on);
-        if (command.on)
-            plugins.forgetNotices();
+        setDrumsOn (command.on);
+        return true;
     }
+
+    setGuitarOn (command.on);
+    if (command.on)
+        plugins.forgetNotices();
     return true;
 }
 
@@ -237,16 +254,10 @@ bool SoundController::apply (const SetDrums& command)
 {
     if (const auto chosen = drums.find (command.id))
     {
+        settings.inputKind = InputKind::midi;
         settings.drums = chosen;
-        save();
-        drums.reopen();
+        useChosenDevices();
     }
-    return true;
-}
-
-bool SoundController::apply (const SetDrumsOn& command)
-{
-    engine.setDrumsOn (command.on);
     return true;
 }
 
@@ -269,6 +280,15 @@ bool SoundController::apply (const SetCheckedDrums& command)
 {
     notes.setDrumNotes (command.target, command.notes, command.since);
     return false;
+}
+
+float SoundController::takeDrumLevel()
+{
+    const auto hit = static_cast<float> (drumInput.takeStrongestHit()) / 127.0f;
+    drumLevel = juce::jmax (hit, drumLevel * drumLevelFall);
+    if (drumLevel < silentLevel)
+        drumLevel = 0.0f;
+    return drumLevel;
 }
 
 void SoundController::takeDrumHits()
@@ -313,14 +333,23 @@ void SoundController::tick()
     if (onAudioClock)
         onAudioClock (engine.clockState());
 
-    // Al cerrarse la entrada se manda un último 0.
-    const auto hasInput = devices.canListen();
+    // Al dejar de usarse la entrada se manda un último 0.
+    const auto hasAudio = devices.canListen();
+    const auto hasDrums = settings.inputKind == InputKind::midi && drums.isConnected();
     const auto peak = engine.takeInputPeak();
+    const auto level = hasDrums ? takeDrumLevel() : peak;
+    if (! hasDrums)
+    {
+        drumInput.takeStrongestHit(); // lo golpeado sin usarla no cuenta al volver
+        drumLevel = 0.0f;
+    }
+
+    const auto hasInput = hasAudio || hasDrums;
     if ((std::exchange (isSendingLevel, hasInput) || hasInput) && onInputLevel)
-        onInputLevel (hasInput ? peak : 0.0f);
+        onInputLevel (hasInput ? level : 0.0f);
 
     if (engine.tuner().isOpen() && onTunerReading)
-        onTunerReading ({ hasInput ? engine.tuner().read() : std::nullopt });
+        onTunerReading ({ hasAudio ? engine.tuner().read() : std::nullopt });
 
     takeDrumHits();
 
@@ -331,37 +360,48 @@ void SoundController::tick()
 SoundState SoundController::state() const
 {
     SoundState current;
+    current.inputKind = settings.inputKind;
     current.input = devices.inputChoice();
     current.output = devices.outputChoice();
     current.plugins = plugins.options();
     current.plugin = plugins.choice();
-    current.canListen = devices.canListen();
-    current.guitarOn = engine.isListening();
+    current.canListen = canListen();
+    current.listening = engine.isListening() || engine.areDrumsOn();
     current.volume = settings.volume;
     current.masterVolume = settings.masterVolume;
     current.metronomeVolume = settings.metronomeVolume;
     current.noteSpacing = settings.noteSpacing;
     current.tracksPanelOpen = settings.tracksPanelOpen;
     current.drums = drums.choice();
-    current.drumsOn = engine.areDrumsOn();
     current.drumLearning = drumLearning;
     devices.addNotices (current.notices);
-    plugins.addNotices (current.notices);
+    // Con una batería, el plugin no está a la vista.
+    if (settings.inputKind != InputKind::midi)
+        plugins.addNotices (current.notices);
     drums.addNotices (current.notices);
     return current;
 }
 
 juce::String SoundController::takeMeasurements()
 {
-    const auto text = measurements.toText (nameOf (devices.inputChoice()), nameOf (devices.outputChoice()), plugins.currentName());
+    const auto input = settings.inputKind == InputKind::midi ? drums.choice() : devices.inputChoice();
+    const auto text = measurements.toText (nameOf (input), nameOf (devices.outputChoice()), plugins.currentName());
     measurements.reset();
     return text;
+}
+
+bool SoundController::canListen() const
+{
+    // Con una batería, la salida está abierta sola.
+    return settings.inputKind == InputKind::midi ? devices.isOpen() && drums.isConnected() : devices.canListen();
 }
 
 void SoundController::useChosenDevices()
 {
     save();
+    stopListening();
     devices.reopen();
+    drums.reopen();
     measurements.reset();
 }
 
@@ -375,6 +415,24 @@ void SoundController::setGuitarOn (bool on)
         measurements.startCountingCuts();
     else
         measurements.stopCountingCuts();
+}
+
+void SoundController::setDrumsOn (bool on)
+{
+    if (on == engine.areDrumsOn())
+        return;
+
+    engine.setDrumsOn (on);
+    if (on)
+        measurements.startCountingCuts();
+    else
+        measurements.stopCountingCuts();
+}
+
+void SoundController::stopListening()
+{
+    setGuitarOn (false);
+    setDrumsOn (false);
 }
 
 void SoundController::changeVolume (int& setting, int newVolume)

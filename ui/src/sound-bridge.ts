@@ -34,8 +34,6 @@ export type NoticeCode =
   /** El plugin cerró la app al cargarse. */
   | 'pluginCrashed'
   | 'pluginNotEffect'
-  /** La batería en uso se ha desconectado. */
-  | 'drumsMissing'
   /** La batería no se ha podido abrir. */
   | 'drumsFailed';
 
@@ -48,12 +46,13 @@ export interface Notice {
 export interface SoundState {
   /** Donde está abierta la app. */
   system: 'mac' | 'windows';
+  /** La clase de la entrada en uso, de las dos que se recuerdan; null si no se ha elegido ninguna. */
+  inputKind: 'audio' | 'midi' | null;
+  /** La de audio. */
   input: DeviceChoice;
   output: DeviceChoice;
   /** La batería MIDI. */
   drums: DeviceChoice;
-  /** «Escuchar mi batería». */
-  drumsOn: boolean;
   /** La pieza que se asignará al próximo golpe; null si no se espera ninguno. */
   drumLearning: DrumPad | null;
   plugins: PluginOption[];
@@ -64,7 +63,8 @@ export interface SoundState {
   };
   /** Hay entrada y salida en uso, y permiso. */
   canListen: boolean;
-  guitarOn: boolean;
+  /** «Escuchar mi instrumento». */
+  listening: boolean;
   /** Entero, de 0 a 100. */
   volume: number;
   /** Entero, de 0 a 100. */
@@ -155,10 +155,9 @@ export type SoundCommand =
   /** El próximo golpe queda asignado a `pad`; null para dejar de esperarlo. */
   | { type: 'learnDrumPad'; pad: DrumPad | null }
   | { type: 'resetDrumPads' }
-  | { type: 'setDrumsOn'; on: boolean }
   /** Como `setCheckedNotes`, con los golpes de una pista de batería. */
   | { type: 'setCheckedDrums'; target: number; since: number; notes: CheckedDrum[] }
-  | { type: 'setGuitarOn'; on: boolean }
+  | { type: 'setListening'; on: boolean }
   | { type: 'setVolume'; volume: number }
   | { type: 'selectPlugin'; id: string | null }
   | { type: 'openPluginWindow' }

@@ -6,8 +6,8 @@
 namespace trastazo
 {
 /**
-    Mantiene abierta la salida de los ajustes mientras esté conectada y, con ella, la entrada,
-    si además hay permiso y se deja abrir.
+    Mantiene abierta la salida de los ajustes mientras esté conectada y, con ella, la entrada de audio,
+    si es la que está en uso, hay permiso y se deja abrir.
 */
 class DeviceSession
 {

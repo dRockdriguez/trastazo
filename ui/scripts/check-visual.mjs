@@ -45,12 +45,19 @@ function installFakeApp() {
   const emit = (name, data) => listeners[name]?.forEach((listener) => listener(structuredClone(data)));
   const state = {
     system: 'mac',
-    input: { selected: { id: 'in', name: 'USB AUDIO CODEC, entrada 2' }, connected: true, options: [] },
+    inputKind: 'audio',
+    input: {
+      selected: { id: 'in', name: 'USB AUDIO CODEC, entrada 2' },
+      connected: true,
+      options: [{ id: 'in', name: 'USB AUDIO CODEC, entrada 2' }],
+    },
     output: { selected: { id: 'out', name: 'Altavoces del MacBook Pro' }, connected: true, options: [] },
     plugins: [{ id: 'tone', name: 'ToneGrid', format: 'VST3' }],
     plugin: { selected: 'tone', status: 'ready' },
     canListen: true,
-    guitarOn: true,
+    listening: true,
+    drums: { selected: null, connected: false, options: [{ id: 'kit', name: 'Simmons EDrum' }] },
+    drumLearning: null,
     volume: 21,
     masterVolume: 100,
     metronomeVolume: 60,
@@ -144,12 +151,15 @@ function findHidden(scroll) {
       continue;
     }
     const inset = 3;
+    const menu = document.querySelector('.folder-menu');
     const covered = [
       [box.left + box.width / 2, box.top + box.height / 2],
       [box.left + inset, box.top + box.height / 2],
       [box.right - inset, box.top + box.height / 2],
     ].some(([x, y]) => {
       const hit = document.elementFromPoint(x, y);
+      // Lo que queda detrás del menú abierto es lo normal.
+      if (menu?.contains(hit) && !menu.contains(element)) return false;
       return !hit || !(element.contains(hit) || hit.contains(element) || hit.closest('label')?.contains(element));
     });
     if (covered) problems.push(`tapado o cortado: ${name(element)}`);
@@ -186,11 +196,11 @@ function findHidden(scroll) {
 function findTexts() {
   const texts = [];
   const root = document.querySelector('dialog[open]') ?? document.body;
-  const add = (element, rects, text) => {
+  const add = (element, rects, text, pseudo) => {
     const style = getComputedStyle(element);
     const size = parseFloat(style.fontSize);
     if (size === 0 || !element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return;
-    const color = style.color.match(/[\d.]+/g).map(Number);
+    const color = getComputedStyle(element, pseudo).color.match(/[\d.]+/g).map(Number);
     const needed = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
     for (const rect of rects) {
       // La caja de la letra sobresale de su línea, donde no pinta nada: se mide lo que ocupan las letras.
@@ -230,6 +240,7 @@ function findTexts() {
     const inner = { left: box.left + 8, top: box.top + 10, right: box.right - 24, bottom: box.bottom - 10 };
     const value = element.tagName === 'SELECT' ? element.selectedOptions[0]?.text : element.value;
     if (value) add(element, [inner], value);
+    else if (element.placeholder) add(element, [inner], element.placeholder, '::placeholder');
   }
   return texts;
 }
@@ -391,10 +402,12 @@ async function waitFor(expression) {
     if (await chrome.evaluate(`Boolean(${expression})`)) return;
     await sleep(100);
   }
-  throw new Error(`No llega: ${expression}`);
+  throw new Error(`No llega: ${expression} ${chrome.errors.join(" | ")}`.trim());
 }
 
-const byText = (text) => `[...document.querySelectorAll('button')].find((each) => each.textContent === ${JSON.stringify(text)} && each.checkVisibility())`;
+// Con un diálogo abierto, solo valen sus botones: fuera de él puede haber otro con el mismo texto.
+const byText = (text) =>
+  `[...(document.querySelector('dialog[open]') ?? document).querySelectorAll('button')].find((each) => each.textContent === ${JSON.stringify(text)} && each.checkVisibility())`;
 const click = async (text) => {
   await waitFor(byText(text));
   await chrome.evaluate(`${byText(text)}.click()`);
@@ -462,6 +475,16 @@ async function tourApp(url, size, scores) {
   await chrome.evaluate("fakeApp.state.notices = []; fakeApp.emit('soundState', fakeApp.state)");
   await check('app-7-sonido', size);
 
+  // Con una batería, en el sitio del plugin van los pads. Con avisos y un golpe, es cuando más ocupa.
+  await useInput('midi', [{ code: 'deviceFailed', name: 'Altavoces del MacBook Pro' }, { code: 'drumsFailed', name: 'Simmons EDrum' }]);
+  await check('app-7b-sonido-bateria-con-avisos', size);
+  await useInput('midi', []);
+  await check('app-7c-sonido-bateria', size);
+  await chrome.evaluate("fakeApp.state.drumLearning = 'hiHatClosed'; fakeApp.emit('soundState', fakeApp.state)");
+  await check('app-7d-sonido-bateria-asignando', size);
+  await chrome.evaluate("fakeApp.state.drumLearning = null; fakeApp.emit('soundState', fakeApp.state)");
+  await useInput('audio', []);
+
   await click('Tocar');
   await click('Cuenta atrás');
   await markLoop();
@@ -474,6 +497,9 @@ async function tourApp(url, size, scores) {
   await chrome.evaluate("fakeApp.emit('noteMarks', { target: fakeApp.target, marks: [[0, true], [1, false]] })");
   await chrome.evaluate("fakeApp.state.notices = [{ code: 'feedbackRisk' }]; fakeApp.emit('soundState', fakeApp.state)");
   await check('app-9-juego-sonando', size);
+  await useInput('midi', []);
+  await check('app-9b-juego-bateria', size);
+  await useInput('audio', [{ code: 'feedbackRisk' }]);
   await click('Pausar');
   await waitFor('fakeApp.finish');
   await check('app-10-cerrando-video', size);
@@ -499,6 +525,20 @@ async function tourApp(url, size, scores) {
   await check('app-12-doce-pistas', size);
   await click('Sonido');
   await check('app-13-doce-pistas-sonido', size);
+}
+
+/** Cambia la clase de la entrada en uso, como haría la app al elegir en «Entrada». */
+async function useInput(kind, notices) {
+  const drums = kind === 'midi';
+  await chrome.evaluate(`{
+    const { state, emit } = fakeApp;
+    state.inputKind = '${kind}';
+    state.drums.selected = ${drums} ? state.drums.options[0] : null;
+    state.drums.connected = ${drums};
+    state.notices = ${JSON.stringify(notices)};
+    emit('soundState', state);
+    if (${drums}) emit('drumHit', { note: 38, pad: 'snare' });
+  }`);
 }
 
 /** Carpetas en varios niveles y «Añadir carpeta»: buscando, el avance, el resumen y sin partituras. */
@@ -539,7 +579,8 @@ async function tourFolders(url, size, scores) {
   await check('carpetas-1-arbol', size);
   await click('Directo');
   await check('carpetas-2-arbol-elegida', size);
-  await click('Borrar carpeta');
+  await chrome.evaluate("document.querySelector('.folder-actions').click()");
+  await click('Borrar');
   await check('carpetas-3-borrar', size);
   await click('Cancelar');
 
@@ -563,6 +604,84 @@ async function tourFolders(url, size, scores) {
   await click('Añadir carpeta');
   await chrome.evaluate("fakeApp.emit('libraryEvent', { type: 'importScanned', files: [], unreadable: [] })");
   await check('carpetas-8-sin-partituras', size);
+}
+
+/** La biblioteca: llena, con la franja, la barra para mover, el menú y los campos de carpeta, vacía y muy larga. */
+async function tourLibrary(url, size) {
+  await load(url, size);
+  await waitFor("document.querySelector('.songs li')");
+  const update = (state) => chrome.evaluate(`fakeApp.emit('updateState', ${JSON.stringify(state)})`);
+  const show = (folders, songs) =>
+    chrome.evaluate(`fakeApp.emit('libraryEvent', ${JSON.stringify({ type: 'library', folders, songs })})`);
+  const folder = (id, name, parentId = null) => ({ id, name, parentId });
+  const folders = [
+    folder('d', 'Directo'),
+    folder('e', 'Ensayo'),
+    folder('c', 'Calentamiento', 'e'),
+    folder('v', 'Versiones', 'e'),
+    folder('p', 'Por aprender'),
+  ];
+  const songs = Array.from({ length: 60 }, (_, index) => ({
+    id: `s${index}`,
+    fileName: `s${index}.gp`,
+    title: `Canción de ensayo ${String(index + 1).padStart(2, '0')}`,
+    artist: 'Trastazo',
+    instruments: ['guitar', 'bass', 'drums'],
+    folderId: index < 2 ? 'e' : null,
+    timesPlayed: index,
+    secondsPlayed: 754,
+    lastPlayedAt: 1790000000000,
+    lastTrack: null,
+  }));
+  const chooseMenu = "document.querySelector('.folder-actions').click()";
+
+  await show(folders, songs.slice(0, 6));
+  await check('biblioteca-1-llena', size);
+  await update({ version: '0.3.0', needsMove: false });
+  await check('biblioteca-2-franja', size);
+  await chrome.evaluate("[...document.querySelectorAll('.songs input')].slice(0, 2).forEach((box) => box.click())");
+  await check('biblioteca-3-franja-y-barra', size);
+  await click('Cancelar');
+  await click('Ensayo');
+  await chrome.evaluate(chooseMenu);
+  await check('biblioteca-4-menu', size);
+  await click('Crear subcarpeta');
+  await check('biblioteca-5-subcarpeta', size);
+  await press('Escape');
+  await chrome.evaluate(chooseMenu);
+  await click('Renombrar');
+  await check('biblioteca-6-renombrar', size);
+  await press('Escape');
+  await click('+ Nueva carpeta');
+  await chrome.send('Input.insertText', { text: 'Verano' });
+  await check('biblioteca-7-nueva-carpeta', size);
+  // Con un Intro de verdad, que envía el formulario.
+  await chrome.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+  await chrome.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  if (!(await chrome.evaluate(`Boolean(${byText('+ Nueva carpeta')})`))) {
+    failures.push(`${size.join('x')}: Intro no crea la carpeta`);
+  }
+
+  await click('Todas');
+  await show(folders, songs);
+  await chrome.evaluate("document.querySelector('.songs input').click()");
+  const end = await chrome.evaluate(`(() => {
+    const list = document.querySelector('.songs');
+    list.scrollTop = list.scrollHeight;
+    const last = list.lastElementChild.getBoundingClientRect();
+    const bar = document.querySelector('.mover').getBoundingClientRect();
+    return { covered: last.bottom > bar.top + 0.5, inside: bar.bottom <= innerHeight + 0.5 && bar.top >= 0 };
+  })()`);
+  if (end.covered) failures.push(`${size.join('x')}: la barra para mover tapa la última canción`);
+  if (!end.inside) failures.push(`${size.join('x')}: la barra para mover no se ve sin desplazarse`);
+  await check('biblioteca-8-lista-larga', size);
+
+  await show([], []);
+  await check('biblioteca-9-vacia-con-franja', size);
+  await update({ version: null, needsMove: false });
+  await check('biblioteca-10-vacia', size);
+  await update({ version: null, needsMove: true });
+  await check('biblioteca-11-vacia-mover-app', size);
 }
 
 async function tourBrowser(url, size, scores) {
@@ -592,6 +711,7 @@ try {
   await chrome.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${installFakeApp})()` });
   for (const size of SIZES) await tourApp(url, size, scores);
   for (const size of SIZES) await tourFolders(url, size, scores);
+  for (const size of SIZES) await tourLibrary(url, size);
 } finally {
   await chrome.close();
   server.close();

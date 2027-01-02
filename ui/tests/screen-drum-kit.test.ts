@@ -43,15 +43,15 @@ const KIT = { id: 'TD-07', name: 'TD-07' };
 /** Batería elegida y conectada, guitarra apagada y sin avisos. */
 const STATE: SoundState = {
   system: 'mac',
+  inputKind: 'midi',
   input: { selected: null, connected: false, options: [] },
   output: { selected: null, connected: false, options: [] },
   drums: { selected: KIT, connected: true, options: [KIT] },
-  drumsOn: false,
   drumLearning: null,
   plugins: [],
   plugin: { selected: null, status: 'none' },
   canListen: true,
-  guitarOn: false,
+  listening: false,
   volume: 50,
   masterVolume: 100,
   metronomeVolume: 50,
@@ -82,37 +82,16 @@ async function inBothStages(check: (stage: HTMLElement) => void): Promise<void> 
   goToPreparation();
 }
 
-const drumList = () => visible<HTMLSelectElement>('select', 'Batería');
-const shownChoice = () => textOf(drumList().selectedOptions[0]!);
-
 function chooseIn(control: HTMLSelectElement, text: string): void {
   control.selectedIndex = [...control.options].findIndex((option) => textOf(option) === text);
   control.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 describe('Elegir la batería', () => {
-  it('Aparece al conectarla: la lista «Batería» ofrece lo conectado y pide elegir', () => {
-    const app = startInDesktopApp({ drums: { selected: null, connected: false, options: [] } });
-    openSound();
-    expect(shownChoice()).toBe('Elige una batería');
-
-    app.sendState({ drums: { selected: null, connected: false, options: [KIT] } });
-    chooseIn(drumList(), 'TD-07');
-
-    expect(app.commands().at(-1)).toEqual({ type: 'setDrums', id: 'TD-07' });
-  });
-
-  it('La elegida que no está se ve como no conectada', () => {
-    startInDesktopApp({ drums: { selected: KIT, connected: false, options: [] } });
-    openSound();
-
-    expect(shownChoice()).toBe('TD-07 (no conectada)');
-  });
-
   it('En el navegador no hay lista', () => {
     startApp();
 
-    expect(findVisible('select', 'Batería')).toEqual([]);
+    expect(findVisible('select', 'Entrada')).toEqual([]);
   });
 });
 
@@ -131,7 +110,7 @@ describe('Asignación inicial de los pads', () => {
   });
 });
 
-const pieceList = () => visible<HTMLSelectElement>('select', 'Pieza a asignar');
+const pieceList = () => visible<HTMLSelectElement>('select', 'Pads');
 
 describe('Cambiar la pieza de un pad', () => {
   const PADS = [
@@ -208,39 +187,9 @@ describe('Cambiar la pieza de un pad', () => {
     startInDesktopApp({ drums: { selected: KIT, connected: false, options: [] } });
     openSound();
 
-    expect(findVisible('select', 'Pieza a asignar')).toEqual([]);
+    expect(findVisible('select', 'Pads')).toEqual([]);
     expect(findButton('Golpear el pad')).toBeUndefined();
     expect(findButton('Volver a la asignación inicial')).toBeUndefined();
-  });
-});
-
-const LISTEN = 'Escuchar mi batería';
-const pressed = () => button(LISTEN).getAttribute('aria-pressed');
-
-describe('Escuchar mi batería', () => {
-  it('Encendido y apagado: empieza apagado y se enciende en el panel y en el juego', async () => {
-    const app = startInDesktopApp();
-
-    await inBothStages(() => {
-      if (findButton('Sonido')) openSound();
-      expect(pressed()).toBe('false');
-      click(LISTEN);
-      expect(app.commands().at(-1)).toEqual({ type: 'setDrumsOn', on: true });
-      app.sendState({ drumsOn: true });
-      expect(pressed()).toBe('true');
-      click(LISTEN);
-      expect(app.commands().at(-1)).toEqual({ type: 'setDrumsOn', on: false });
-      app.sendState({ drumsOn: false });
-    });
-  });
-
-  it('Sin batería conectada no se ve el botón, en el panel ni en el juego', async () => {
-    startInDesktopApp({ drums: { selected: KIT, connected: false, options: [] } });
-
-    await inBothStages(() => {
-      if (findButton('Sonido')) openSound();
-      expect(findButton(LISTEN)).toBeUndefined();
-    });
   });
 });
 
@@ -320,7 +269,7 @@ describe('Porcentajes de la batería', () => {
   });
 
   it('Pista de guitarra: la batería no cambia sus porcentajes ni sus destellos', async () => {
-    const app = startInDesktopApp({ guitarOn: true });
+    const app = startInDesktopApp({ inputKind: 'audio', listening: true });
     await openQuintet();
     select('Guitarra solista');
 
@@ -450,8 +399,8 @@ describe('Destello al acertar un golpe', () => {
 describe('Batería que se desconecta', () => {
   it.each([
     {
-      code: 'drumsMissing',
-      text: 'La batería "TD-07" se ha desconectado. Vuelve a conectarla o elige otra en Sonido.',
+      code: 'inputMissing',
+      text: 'La entrada "TD-07" no está conectada. Enchúfala o elige otra en Sonido.',
     },
     {
       code: 'drumsFailed',
