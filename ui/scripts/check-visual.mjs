@@ -453,6 +453,10 @@ async function tourApp(url, size, scores) {
   await check('app-2-quitar', size);
   await click('Cancelar');
 
+  await chrome.evaluate("fakeApp.emit('updateState', { version: '0.3.0', needsMove: false })");
+  await check('app-2b-biblioteca-version-nueva', size);
+  await chrome.evaluate("fakeApp.emit('updateState', { version: null, needsMove: false })");
+
   await chrome.evaluate(`fakeApp.emit('libraryEvent', { type: 'addResult', fileName: 'ensayo.gp', result: 'duplicate' })`);
   await check('app-3-biblioteca-aviso', size);
 
