@@ -26,6 +26,8 @@ No objetivos: lo que dice «Qué queda fuera» en la propuesta. No cambian la de
 
 **Afinar.** La página lo desactiva con `inputKind: 'midi'`.
 
+**Cortes con batería.** Con una sola entrada ya no se puede encender la guitarra para medir: «Copiar medidas» cuenta los cortes también con la batería encendida.
+
 ## Decisiones de la biblioteca
 
 - La rejilla pasa a: franja, cabecera (`«Canciones»`, buscar, ordenar, añadir), carpetas y canciones, y la barra de mover en su propia fila. Una fila propia, y no flotando encima, para que no tape la última canción.
