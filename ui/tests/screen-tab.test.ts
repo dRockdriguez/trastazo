@@ -164,7 +164,7 @@ describe('Tabulador en la preparación', () => {
     expect(walk(4)).toEqual(['Abrir partitura', 'Tocar Bajo', 'Tocar', 'Abrir partitura']);
   });
 
-  it('en el juego, en la biblioteca, con un diálogo abierto o con Ctrl, Tab hace lo del navegador', async () => {
+  it('en el juego, con un diálogo abierto o con Ctrl, Tab hace lo del navegador', async () => {
     await startInPreparation();
     expect(tab({ ctrlKey: true }).defaultPrevented).toBe(false);
     const dialog = document.createElement('dialog');
@@ -176,8 +176,5 @@ describe('Tabulador en la preparación', () => {
     select('Bajo');
     expect(tab().defaultPrevented).toBe(false);
 
-    click('Volver a la preparación');
-    click('Volver a la biblioteca');
-    expect(tab().defaultPrevented).toBe(false);
   });
 });

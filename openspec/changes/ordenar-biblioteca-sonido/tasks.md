@@ -8,14 +8,14 @@ Los dos grupos comparten `ui/src/style.css`, `ui/src/screen.ts`, `ui/scripts/che
 
 Archivos: `ui/src/library.ts`, `library-folders.ts`, `style.css`, `update-notice.css`, `screen.ts`; `ui/tests/screen-library*.test.ts`, `screen-update.test.ts`, `fake-library.ts`; `ui/scripts/check-visual.mjs`. `update-notice.ts` y `desktop/` no cambian.
 
-- [ ] 1.1 La franja sale la primera de la biblioteca con versión nueva o con la app por mover, y no se ve sin nada que avisar; estilo fino y centrado, sin tocar el de la preparación. (C1, C2)
-- [ ] 1.2 Cabecera en una fila: «Canciones», buscar, ordenar, «Añadir canciones» y «Añadir carpeta». (C3)
-- [ ] 1.3 Biblioteca vacía: mensaje y los dos botones en el centro, sin buscar ni ordenar; al añadir la primera vuelven a la cabecera. (C12)
-- [ ] 1.4 Columna de carpetas con «+ Nueva carpeta» al final: abre el campo con el foco, Intro y «Crear» crean, Esc cierra, un nombre que no vale conserva lo escrito; plegar y desplegar sigue igual. (C4, C5, C8)
-- [ ] 1.5 Menú «⋯» solo en la carpeta elegida del usuario, con crear subcarpeta, renombrar y borrar; borrar con subcarpetas pide confirmación; se quitan los botones y campos de debajo. (C6, C7)
-- [ ] 1.6 Barra de mover: solo con marcadas a la vista, cuenta, «Mover» y «Cancelar» desmarcan; en su fila, sin tapar la lista. (C9, C10, C11)
-- [ ] 1.7 Teclado: todo se hace sin ratón y el foco no se pierde al repintar la lista ni al cerrar el menú o un campo. (C13)
-- [ ] 1.8 `check-visual.mjs` recorre la biblioteca llena, vacía, con franja, barra y menú a 1440×820 y 1000×700, sin nada cortado, tapado ni bajo de contraste; se ajusta el estilo hasta que pase. (C11, C14, C15)
+- [x] 1.1 La franja sale la primera de la biblioteca con versión nueva o con la app por mover, y no se ve sin nada que avisar; estilo fino y centrado, sin tocar el de la preparación. (C1, C2)
+- [x] 1.2 Cabecera en una fila: «Canciones», buscar, ordenar, «Añadir canciones» y «Añadir carpeta». (C3)
+- [x] 1.3 Biblioteca vacía: mensaje y los dos botones en el centro, sin buscar ni ordenar; al añadir la primera vuelven a la cabecera. (C12)
+- [x] 1.4 Columna de carpetas con «+ Nueva carpeta» al final: abre el campo con el foco, Intro y «Crear» crean, Esc cierra, un nombre que no vale conserva lo escrito; plegar y desplegar sigue igual. (C4, C5, C8)
+- [x] 1.5 Menú «⋯» solo en la carpeta elegida del usuario, con crear subcarpeta, renombrar y borrar; borrar con subcarpetas pide confirmación; se quitan los botones y campos de debajo. (C6, C7)
+- [x] 1.6 Barra de mover: solo con marcadas a la vista, cuenta, «Mover» y «Cancelar» desmarcan; en su fila, sin tapar la lista. (C9, C10, C11)
+- [x] 1.7 Teclado: todo se hace sin ratón y el foco no se pierde al repintar la lista ni al cerrar el menú o un campo. (C13)
+- [x] 1.8 `check-visual.mjs` recorre la biblioteca llena, vacía, con franja, barra y menú a 1440×820 y 1000×700, sin nada cortado, tapado ni bajo de contraste; se ajusta el estilo hasta que pase. (C11, C14, C15)
 
 ## 2. Sonido
 

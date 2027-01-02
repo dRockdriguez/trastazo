@@ -57,6 +57,7 @@ export function createSongRow(song: LibrarySong, { marked, onMark, onChoose, onR
   remove.setAttribute('aria-label', `Quitar ${songName(song)}`);
   remove.addEventListener('click', onRemove);
   const row = document.createElement('li');
+  row.dataset.id = song.id;
   row.append(
     mark,
     choose,
