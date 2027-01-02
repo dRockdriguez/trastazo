@@ -41,6 +41,6 @@ Archivos: `ui/src/sound-bridge.ts`, `sound-panel.ts`, `sound.ts`, `drum-controls
 
 - [x] 4.1 Con la app compilada en Mac y el controlador IAC (o un programa que mande notas MIDI): elegir, asignar, reabrir, desconectar y reconectar; medir que del golpe al destello pasan menos de 0,1 s (registrando ambas horas) y que no hay cortes ni bajan las 59 imágenes por segundo. Ejecutar todos los tests, el linter, la compilación y `npx -y @fission-ai/openspec@2.4.2 validate bateria-midi --strict`. Si no hay forma de enviar MIDI, anotarlo en el pull request. (C1, C9, C11)
   Hecho por partes: `JuceMidiDevices` con una batería virtual de CoreMIDI, y la página en Chrome con un puente simulado. No se ha manejado la app entera a mano ni se han medido las imágenes por segundo.
-- [ ] 4.2 **David:** con su batería, cada pad va a su pieza (incluidos aros, charles abierto, cerrado y pisado). (C20)
-- [ ] 4.3 **David:** tocando una canción, los destellos y los porcentajes cuadran con lo tocado. (C21)
-- [ ] 4.4 **David:** con auriculares en la salida de la app y el módulo bajado, no se nota retardo entre golpe y sonido. (C22)
+- [x] 4.2 **David:** con su batería, cada pad va a su pieza (incluidos aros, charles abierto, cerrado y pisado). (C20)
+- [x] 4.3 **David:** tocando una canción, los destellos y los porcentajes cuadran con lo tocado. (C21)
+- [x] 4.4 **David:** con auriculares en la salida de la app y el módulo bajado, no se nota retardo entre golpe y sonido. (C22)
