@@ -7,10 +7,10 @@ Comprueba con la señal limpia de la guitarra o del bajo si el usuario toca cada
 ## Requirements
 
 ### Requirement: Cuándo se comprueba
-La app de escritorio SHALL comprobar lo que se toca solo en el juego, con una pista de guitarra o bajo y «Escuchar mi guitarra» encendido. En los demás casos MUST NOT mostrar destellos ni porcentajes, y todo MUST seguir como sin esta función. Las pistas de batería se puntúan aparte, como dice `bateria-midi`.
+La app de escritorio SHALL comprobar lo que se toca solo en el juego, con una pista de guitarra o bajo, una entrada de audio elegida y «Escuchar mi instrumento» encendido. En los demás casos MUST NOT mostrar destellos ni porcentajes, y todo MUST seguir como sin esta función. Las pistas de batería se puntúan aparte, como dice `bateria-midi`.
 
 #### Scenario: Guitarra encendida
-- **GIVEN** una pista de guitarra o de bajo en el juego y «Escuchar mi guitarra» encendido
+- **GIVEN** una pista de guitarra o de bajo en el juego y «Escuchar mi instrumento» encendido
 - **WHEN** la canción avanza y una nota pasa por la línea
 - **THEN** la nota se comprueba y cuenta en los porcentajes
 
@@ -21,9 +21,14 @@ La app de escritorio SHALL comprobar lo que se toca solo en el juego, con una pi
 
 #### Scenario: Apagar la guitarra con marcas a la vista
 - **GIVEN** porcentajes a la vista
-- **WHEN** el usuario apaga «Escuchar mi guitarra»
+- **WHEN** el usuario apaga «Escuchar mi instrumento»
 - **THEN** los porcentajes y los destellos desaparecen
 - **AND** al encenderla otra vez se ven los porcentajes que había
+
+#### Scenario: Batería elegida con pista de guitarra
+- **GIVEN** una batería elegida, «Escuchar mi instrumento» encendido y una pista de guitarra en el juego
+- **WHEN** la canción avanza
+- **THEN** no hay destellos ni porcentajes, y la canción sigue sonando
 
 ### Requirement: Qué es un acierto
 Una nota SHALL acertarse si suena su altura, según la afinación de la pista, y se ataca a menos de 150 ms de su momento, antes o después, en cualquier cuerda y traste. Si no, SHALL fallarse. El margen MUST ser de 150 ms reales a cualquier velocidad.
