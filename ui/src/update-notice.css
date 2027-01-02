@@ -42,6 +42,17 @@
   > .start {
     grid-area: 5 / 1 / 6 / -1;
   }
+
+  /* Como sin el aviso: abierto, el Sonido llega hasta abajo. */
+  &:has(.sound:not([hidden])) {
+    > .sound-corner {
+      grid-row-end: 6;
+    }
+
+    > .start {
+      grid-column-end: 2;
+    }
+  }
 }
 
 /* En la biblioteca es una franja fina, de lado a lado, arriba del todo. */

@@ -28,15 +28,15 @@ const DEVICE = { id: 'codec', name: 'Interfaz' };
 
 const SOUND: SoundState = {
   system: 'mac',
+  inputKind: 'audio',
   input: { selected: DEVICE, connected: true, options: [DEVICE] },
   output: { selected: DEVICE, connected: true, options: [DEVICE] },
   drums: { selected: null, connected: false, options: [] },
-  drumsOn: false,
   drumLearning: null,
   plugins: [],
   plugin: { selected: null, status: 'none' },
   canListen: true,
-  guitarOn: false,
+  listening: false,
   volume: 50,
   masterVolume: 100,
   metronomeVolume: 50,
@@ -131,7 +131,7 @@ describe('Tabulador en la preparación', () => {
     openSound();
     button('Volver a la biblioteca').focus();
 
-    expect(walk(12)).toEqual([
+    expect(walk(11)).toEqual([
       'Tocar Bajo',
       'Afinar',
       'Sonido',
@@ -140,10 +140,9 @@ describe('Tabulador en la preparación', () => {
       'Entrada',
       'Salida',
       'Plugin',
-      'Volumen principal',
-      'Escuchar mi guitarra',
+      'Escuchar mi instrumento',
       'Volumen de mi instrumento',
-      'Batería',
+      'Volumen principal',
     ]);
     expect(walk(2)).toEqual(['Tocar', 'Volver a la biblioteca']);
   });

@@ -45,14 +45,18 @@ function installFakeApp() {
   const emit = (name, data) => listeners[name]?.forEach((listener) => listener(structuredClone(data)));
   const state = {
     system: 'mac',
-    input: { selected: { id: 'in', name: 'USB AUDIO CODEC, entrada 2' }, connected: true, options: [] },
+    inputKind: 'audio',
+    input: {
+      selected: { id: 'in', name: 'USB AUDIO CODEC, entrada 2' },
+      connected: true,
+      options: [{ id: 'in', name: 'USB AUDIO CODEC, entrada 2' }],
+    },
     output: { selected: { id: 'out', name: 'Altavoces del MacBook Pro' }, connected: true, options: [] },
     plugins: [{ id: 'tone', name: 'ToneGrid', format: 'VST3' }],
     plugin: { selected: 'tone', status: 'ready' },
     canListen: true,
-    guitarOn: true,
-    drums: { selected: null, connected: false, options: [] },
-    drumsOn: false,
+    listening: true,
+    drums: { selected: null, connected: false, options: [{ id: 'kit', name: 'Simmons EDrum' }] },
     drumLearning: null,
     volume: 21,
     masterVolume: 100,
@@ -467,6 +471,16 @@ async function tourApp(url, size, scores) {
   await chrome.evaluate("fakeApp.state.notices = []; fakeApp.emit('soundState', fakeApp.state)");
   await check('app-7-sonido', size);
 
+  // Con una batería, en el sitio del plugin van los pads. Con avisos y un golpe, es cuando más ocupa.
+  await useInput('midi', [{ code: 'deviceFailed', name: 'Altavoces del MacBook Pro' }, { code: 'drumsFailed', name: 'Simmons EDrum' }]);
+  await check('app-7b-sonido-bateria-con-avisos', size);
+  await useInput('midi', []);
+  await check('app-7c-sonido-bateria', size);
+  await chrome.evaluate("fakeApp.state.drumLearning = 'hiHatClosed'; fakeApp.emit('soundState', fakeApp.state)");
+  await check('app-7d-sonido-bateria-asignando', size);
+  await chrome.evaluate("fakeApp.state.drumLearning = null; fakeApp.emit('soundState', fakeApp.state)");
+  await useInput('audio', []);
+
   await click('Tocar');
   await click('Cuenta atrás');
   await markLoop();
@@ -479,6 +493,9 @@ async function tourApp(url, size, scores) {
   await chrome.evaluate("fakeApp.emit('noteMarks', { target: fakeApp.target, marks: [[0, true], [1, false]] })");
   await chrome.evaluate("fakeApp.state.notices = [{ code: 'feedbackRisk' }]; fakeApp.emit('soundState', fakeApp.state)");
   await check('app-9-juego-sonando', size);
+  await useInput('midi', []);
+  await check('app-9b-juego-bateria', size);
+  await useInput('audio', [{ code: 'feedbackRisk' }]);
   await click('Pausar');
   await waitFor('fakeApp.finish');
   await check('app-10-cerrando-video', size);
@@ -504,6 +521,20 @@ async function tourApp(url, size, scores) {
   await check('app-12-doce-pistas', size);
   await click('Sonido');
   await check('app-13-doce-pistas-sonido', size);
+}
+
+/** Cambia la clase de la entrada en uso, como haría la app al elegir en «Entrada». */
+async function useInput(kind, notices) {
+  const drums = kind === 'midi';
+  await chrome.evaluate(`{
+    const { state, emit } = fakeApp;
+    state.inputKind = '${kind}';
+    state.drums.selected = ${drums} ? state.drums.options[0] : null;
+    state.drums.connected = ${drums};
+    state.notices = ${JSON.stringify(notices)};
+    emit('soundState', state);
+    if (${drums}) emit('drumHit', { note: 38, pad: 'snare' });
+  }`);
 }
 
 /** Carpetas en varios niveles y «Añadir carpeta»: buscando, el avance, el resumen y sin partituras. */

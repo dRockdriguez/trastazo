@@ -43,8 +43,8 @@ private:
             };
 
             expect (answers (Ready {}), "ready");
-            expect (answers (SetGuitarOn { true }), "setGuitarOn");
-            expect (! mac.state().guitarOn, "Se enciende sin entrada ni salida");
+            expect (answers (SetListening { true }), "setListening");
+            expect (! mac.state().listening, "Se enciende sin entrada ni salida");
             expect (answers (OpenPluginWindow {}), "openPluginWindow");
             expect (answers (SelectPlugin { std::nullopt }), "selectPlugin");
             expect (! answers (SetVolume { 30 }), "setVolume");
@@ -68,7 +68,7 @@ private:
             FakeMac mac (*this);
             mac.saveUsb();
             mac.openApp();
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.4f);
 
             mac.send (SetVolume { 150 });
@@ -115,7 +115,7 @@ private:
             mac.openApp();
             expectEquals (mac.state().volume, 80);
             expect (! mac.state().tracksPanelOpen);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.64f);
         }
 
@@ -268,7 +268,7 @@ private:
             expectVolumes (mac, 50, 100, 50);
             mac.send (bassAndDrums());
             playSong (mac);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             const auto all = bass + drums + 0.4f;
             mac.expectSounds (all);
 
@@ -344,9 +344,9 @@ private:
 
             mac.openApp();
             expectVolumes (mac, 80, 70, 20);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.8f * 0.8f * 0.7f);
-            mac.send (SetGuitarOn { false });
+            mac.send (SetListening { false });
 
             mac.send (onlyClicks());
             playSong (mac);
@@ -402,7 +402,7 @@ private:
             mac.openApp();
             mac.choosePlugin (tone);
             mac.send (SetVolume { 0 });
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.0f);
             tick (mac);
             expect (! mac.levels.empty());
@@ -513,14 +513,14 @@ private:
             measuringApp (mac);
             mac.devices.xRuns += 11;
             playLate (mac, 1);
-            mac.send (SetGuitarOn { false });
+            mac.send (SetListening { false });
             mac.devices.xRuns += 100;
             playLate (mac, 5);
             tick (mac);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.devices.xRuns += 14;
             playLate (mac, 3);
-            mac.send (SetGuitarOn { false });
+            mac.send (SetListening { false });
             mac.devices.xRuns += 200;
 
             const auto text = mac.controller->takeMeasurements();
@@ -563,7 +563,7 @@ private:
                 mac.devices.xRuns += 21;
                 playLate (mac, 2);
                 change (mac);
-                mac.send (SetGuitarOn { true });
+                mac.send (SetListening { true });
                 mac.devices.xRuns += 16;
                 playLate (mac, 1);
 
@@ -643,7 +643,7 @@ private:
         mac.saveUsb();
         mac.openApp();
         mac.choosePlugin (tone);
-        mac.send (SetGuitarOn { true });
+        mac.send (SetListening { true });
     }
 
     static void tick (FakeMac& mac)

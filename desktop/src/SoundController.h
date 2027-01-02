@@ -61,7 +61,7 @@ private:
     bool apply (const Ready&);
     bool apply (const SetInput&);
     bool apply (const SetOutput&);
-    bool apply (const SetGuitarOn&);
+    bool apply (const SetListening&);
     bool apply (const SetVolume&);
     bool apply (const SelectPlugin&);
     bool apply (const OpenPluginWindow&);
@@ -78,16 +78,20 @@ private:
     bool apply (const SetCheckedNotes&);
     bool apply (const SetTunerOpen&);
     bool apply (const SetDrums&);
-    bool apply (const SetDrumsOn&);
     bool apply (const LearnDrumPad&);
     bool apply (const ResetDrumPads&);
     bool apply (const SetCheckedDrums&);
 
+    /** Hay entrada y salida en uso, y permiso si es de audio. */
+    bool canListen() const;
     void useChosenDevices();
     void setGuitarOn (bool);
+    void stopListening();
     void forgetCheckedNotes();
     /** Entrega los golpes que hayan llegado y, si se esperaba uno, le asigna la pieza. */
     void takeDrumHits();
+    /** El nivel de la batería para este `tick`. */
+    float takeDrumLevel();
     void assignPad (int note, Pad pad);
     void savePads();
     /** `setting` es uno de los volúmenes de los ajustes, de 0 a 100. */
@@ -112,6 +116,7 @@ private:
     /** Último cambio de un volumen o de la separación. Sin valor si ya están guardados. */
     std::optional<double> sliderChangedAt;
     bool isSendingLevel = false;
+    float drumLevel = 0.0f;
     /** Se está atendiendo una orden: el estado se manda una vez, al terminar. */
     bool willPublish = false;
 

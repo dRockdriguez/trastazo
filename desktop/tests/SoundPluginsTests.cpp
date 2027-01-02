@@ -86,7 +86,7 @@ private:
             mac.expectPlugin (tone, PluginStatus::ready);
             expectEquals (mac.notices(), juce::String());
             mac.expectSounds (0.0f);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.2f);
 
             mac.send (OpenPluginWindow {});
@@ -98,7 +98,7 @@ private:
             Mac mac (*this);
             mac.openApp();
             mac.choosePlugin (tone);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.send (OpenPluginWindow {});
             mac.send (SelectPlugin { std::nullopt });
             mac.expectPlugin ({}, PluginStatus::none);
@@ -116,7 +116,7 @@ private:
             Mac mac (*this);
             mac.openApp();
             mac.choosePlugin (tone);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.send (OpenPluginWindow {});
             mac.choosePlugin (echo);
             mac.expectPlugin (echo, PluginStatus::ready);
@@ -131,7 +131,7 @@ private:
             Mac mac (*this);
             mac.openApp();
             mac.choosePlugin (tone);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
 
             const std::pair<juce::String, juce::String> cases[] { { broken, "pluginFailed Roto" },
                                                                   { synth, "pluginNotEffect Sinte" },
@@ -158,7 +158,7 @@ private:
             mac.choosePlugin (broken);
             expectEquals (mac.notices(), juce::String ("pluginFailed Roto"));
             mac.expectPlugin ({}, PluginStatus::none);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.4f);
         }
 
@@ -204,7 +204,7 @@ private:
 
             mac.openApp();
             expectEquals (mac.plugins.calls.back().sound, juce::String ("crujiente"));
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.2f);
         }
 
@@ -266,7 +266,7 @@ private:
                 mac.plugins.answerAll();
                 mac.expectPlugin (echo, PluginStatus::ready);
                 expectEquals (mac.notices(), juce::String());
-                mac.send (SetGuitarOn { true });
+                mac.send (SetListening { true });
                 mac.expectSounds (0.1f);
                 expect (! mac.store.load().pendingPlugin.has_value());
                 mac.closeController();
@@ -338,7 +338,7 @@ private:
             mac.openApp();
             expectEquals (mac.notices(), juce::String ("pluginMissing ToneGrid"));
             mac.expectPlugin ({}, PluginStatus::unavailable);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.4f);
             mac.send (OpenPluginWindow {});
             expect (mac.plugins.windowPlugin() == nullptr);
@@ -350,7 +350,7 @@ private:
             mac.choosePlugin (echo);
             expectEquals (mac.notices(), juce::String());
             mac.expectPlugin (echo, PluginStatus::ready);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.1f);
         }
 
@@ -450,7 +450,7 @@ private:
 
         beginTest (utf8 ("El aviso de un plugin que falla se va al seguir usando el que había"));
         {
-            for (const auto& next : { SoundCommand (OpenPluginWindow {}), SoundCommand (SetGuitarOn { true }) })
+            for (const auto& next : { SoundCommand (OpenPluginWindow {}), SoundCommand (SetListening { true }) })
             {
                 Mac mac (*this, savedTone());
                 mac.openApp();

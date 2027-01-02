@@ -84,7 +84,7 @@ public:
             mac.send (oneNote);
             playNote (mac);
             expect (mac.messages.arrived.wait (5000));
-            mac.send (SetGuitarOn { false });
+            mac.send (SetListening { false });
             mac.messages.deliver();
             expect (mac.marks.empty());
         }
@@ -95,7 +95,7 @@ private:
     {
         mac.saveUsb();
         mac.openApp();
-        mac.send (SetGuitarOn { guitarOn });
+        mac.send (SetListening { guitarOn });
     }
 
     /** Reproduce la canción y toca un La2 en su segundo 1. Con `since`, antes pide comprobar esa nota

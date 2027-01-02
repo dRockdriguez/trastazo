@@ -41,15 +41,15 @@ const OUTPUT = { id: 'codec', name: 'Interfaz' };
 
 const STATE: SoundState = {
   system: 'mac',
+  inputKind: 'audio',
   input: { selected: INPUT_1, connected: true, options: [INPUT_1, INPUT_2] },
   output: { selected: OUTPUT, connected: true, options: [OUTPUT] },
   drums: { selected: null, connected: false, options: [] },
-  drumsOn: false,
   drumLearning: null,
   plugins: [{ id: 'tone', name: 'ToneGrid', format: 'VST3' }],
   plugin: { selected: null, status: 'none' },
   canListen: true,
-  guitarOn: false,
+  listening: false,
   volume: 50,
   masterVolume: 100,
   metronomeVolume: 50,
@@ -77,7 +77,7 @@ const soundSection = () => visible('section', 'Sonido');
 /** Todo lo que tiene que haber dentro del panel. */
 const panelContents = () => [
   ...['Entrada', 'Salida', 'Plugin'].flatMap((name) => findVisible('select', name).map(accessibleName)),
-  ...['Abrir la ventana del plugin', 'Escuchar mi guitarra'].filter((name) => findButton(name)),
+  ...['Abrir la ventana del plugin', 'Escuchar mi instrumento'].filter((name) => findButton(name)),
   ...['Volumen de mi instrumento', 'Volumen principal'].flatMap((name) =>
     findVisible('input[type="range"]', name).map(accessibleName),
   ),
@@ -87,7 +87,7 @@ const CONTENTS = [
   'Salida',
   'Plugin',
   'Abrir la ventana del plugin',
-  'Escuchar mi guitarra',
+  'Escuchar mi instrumento',
   'Volumen de mi instrumento',
   'Volumen principal',
 ];
@@ -324,7 +324,7 @@ describe('Sonido con el teclado', () => {
     expect(focused()).toBe(button('Sonido'));
   });
 
-  it.each(['Cerrar', 'Escuchar mi guitarra'])(
+  it.each(['Cerrar', 'Escuchar mi instrumento'])(
     'Dentro del panel, las flechas y Enter actúan como siempre: con el foco en «%s»',
     async (name) => {
       await startInPreparation();

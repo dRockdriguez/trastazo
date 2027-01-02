@@ -4,17 +4,17 @@ import type { Notice, NoticeCode, SoundState } from './sound-bridge';
 type System = SoundState['system'];
 
 const PERMISSION_DENIED: Record<System, string> = {
-  mac: 'macOS no deja que la app oiga tu guitarra. Dale permiso en Ajustes del Sistema, en Privacidad y seguridad, Micrófono.',
+  mac: 'macOS no deja que la app oiga tu instrumento. Dale permiso en Ajustes del Sistema, en Privacidad y seguridad, Micrófono.',
   windows:
-    'Windows no deja que la app oiga tu guitarra. Dale permiso en Configuración, en Privacidad y seguridad (en Windows 10, Privacidad), Micrófono, también para las aplicaciones de escritorio, y vuelve a abrir Trastazo.',
+    'Windows no deja que la app oiga tu instrumento. Dale permiso en Configuración, en Privacidad y seguridad (en Windows 10, Privacidad), Micrófono, también para las aplicaciones de escritorio, y vuelve a abrir Trastazo.',
 };
 
 const COMPUTER: Record<System, string> = { mac: 'Mac', windows: 'PC' };
 
 const TEXTS: Record<NoticeCode, (name: string, system: System) => string> = {
-  chooseDevices: () => 'Para oír la canción, elige la salida en Sonido. Para oír tu guitarra, elige también la entrada.',
-  chooseInput: () => 'Para oír tu guitarra, elige la entrada en Sonido.',
-  chooseOutput: () => 'Para oír la canción y tu guitarra, elige la salida en Sonido.',
+  chooseDevices: () => 'Para oír la canción, elige la salida en Sonido. Para oír tu instrumento, elige también la entrada.',
+  chooseInput: () => 'Para oír tu instrumento, elige la entrada en Sonido.',
+  chooseOutput: () => 'Para oír la canción y tu instrumento, elige la salida en Sonido.',
   permissionDenied: (_name, system) => PERMISSION_DENIED[system],
   inputMissing: (name) => `La entrada "${name}" no está conectada. Enchúfala o elige otra en Sonido.`,
   outputMissing: (name) => `La salida "${name}" no está conectada. Enchúfala o elige otra en Sonido.`,
@@ -25,8 +25,7 @@ const TEXTS: Record<NoticeCode, (name: string, system: System) => string> = {
   pluginFailed: (name) => `No se ha podido cargar el plugin "${name}".`,
   pluginCrashed: (name) =>
     `La app se cerró mientras cargaba el plugin "${name}", y esta vez no lo ha cargado. Puedes volver a elegirlo o elegir otro.`,
-  pluginNotEffect: (name) => `El plugin "${name}" no sirve para la guitarra, porque no es un efecto.`,
-  drumsMissing: (name) => `La batería "${name}" se ha desconectado. Vuelve a conectarla o elige otra en Sonido.`,
+  pluginNotEffect: (name) => `El plugin "${name}" no sirve para tu instrumento, porque no es un efecto.`,
   drumsFailed: (name) =>
     `No se ha podido abrir la batería "${name}". Comprueba que no la usa otro programa y vuelve a conectarla, o elige otra en Sonido.`,
 };

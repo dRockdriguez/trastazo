@@ -15,6 +15,9 @@ struct SavedInput
     int channel = 0;
 };
 
+/** La clase de la entrada en uso: solo se usa una cada vez. */
+enum class InputKind { audio, midi };
+
 struct SavedPlugin
 {
     juce::String id;
@@ -37,11 +40,12 @@ struct PendingPlugin
 // Los valores iniciales son los de la primera vez que se abre la app.
 struct Settings
 {
-    std::optional<SavedInput> input;
+    std::optional<InputKind> inputKind;         // sin valor si no se ha elegido ninguna
+    std::optional<SavedInput> input;            // la de audio, aunque no esté en uso
     std::optional<juce::String> output;
     std::optional<SavedPlugin> plugin;
     std::optional<PendingPlugin> pendingPlugin; // el que se estaba cargando
-    std::optional<SavedDrums> drums;            // la batería MIDI elegida
+    std::optional<SavedDrums> drums;            // la batería MIDI, aunque no esté en uso
     std::map<int, Pad> drumPads;                // solo los pads cambiados, por su número MIDI
     bool pluginBlocked = false;                 // el guardado cerró la app: no se carga solo
     int volume = 50; // el del instrumento

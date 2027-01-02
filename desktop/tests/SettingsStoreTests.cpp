@@ -92,7 +92,7 @@ public:
 
             expectKeys (json, { "version", "input", "output", "plugin", "pendingPlugin", "pluginBlocked", "volume",
                                 "masterVolume", "metronomeVolume", "noteSpacing", "tracksPanelOpen",
-                                "drums", "drumPads" });
+                                "drums", "drumPads", "inputKind" });
             expectKeys (json["input"], { "device", "channel" });
             expectKeys (json["output"], { "device" });
             expectKeys (json["plugin"], { "id", "name", "state" });
@@ -247,6 +247,36 @@ public:
             expect (mixed == std::map<int, Pad> { { 40, Pad::ride } });
         }
 
+        beginTest (utf8 ("Entrada recordada: se guarda qué clase de entrada está en uso, sin perder la otra, el plugin ni los pads"));
+        {
+            const TemporaryFolder temporary;
+            for (const auto kind : { InputKind::audio, InputKind::midi })
+            {
+                auto settings = fullSettings();
+                settings.inputKind = kind;
+                settings.drums = SavedDrums { "-1", "TD-07" };
+                settings.drumPads = { { 38, Pad::crash } };
+                expect (SettingsStore (temporary.settingsFile()).save (settings));
+                expectSame (SettingsStore (temporary.settingsFile()).load(), settings);
+            }
+        }
+
+        beginTest (utf8 ("Al actualizar: quien tenía una entrada de audio y una batería conserva la de audio, con el plugin y los pads"));
+        {
+            const auto settings = loadText (R"({"version":1,"input":{"device":"USB","channel":1},
+                "drums":{"id":"-1","name":"TD-07"},"drumPads":{"38":"crash"},"plugin":{"id":"uno","name":"ToneGrid","state":"AP9B"}})");
+            expect (settings.inputKind == InputKind::audio);
+            expect (settings.input.has_value() && settings.input->channel == 1);
+            expect (settings.drums.has_value() && settings.drumPads == std::map<int, Pad> { { 38, Pad::crash } });
+            expect (settings.plugin.has_value() && settings.plugin->name == "ToneGrid");
+        }
+
+        beginTest (utf8 ("Solo tenía batería: la elegida es la batería; sin ninguna de las dos, no hay ninguna"));
+        {
+            expect (loadText (R"({"version":1,"drums":{"id":"-1","name":"TD-07"}})").inputKind == InputKind::midi);
+            expect (! loadText (R"({"version":1,"output":{"device":"USB"}})").inputKind.has_value());
+        }
+
         beginTest (utf8 ("Si no se puede escribir, save devuelve false"));
         {
             const TemporaryFolder temporary;
@@ -295,6 +325,10 @@ private:
             expectEquals (actual.input->channel, expected.input->channel);
         }
 
+        // Sin guardarlo, se deduce de lo elegido, como en los ajustes de antes.
+        const auto deduced = expected.input.has_value() ? std::optional (InputKind::audio)
+                           : expected.drums.has_value() ? std::optional (InputKind::midi) : std::nullopt;
+        expect (actual.inputKind == (expected.inputKind.has_value() ? expected.inputKind : deduced), "inputKind");
         expect (actual.output == expected.output, "output");
         expect (actual.drums.has_value() == expected.drums.has_value(), "drums");
         if (actual.drums.has_value() && expected.drums.has_value())

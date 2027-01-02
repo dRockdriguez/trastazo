@@ -70,15 +70,15 @@ const OUTPUTS = [CODEC, SPEAKERS];
 /** Entrada y salida en uso, sin plugin y con la guitarra apagada. */
 const IN_USE: SoundState = {
   system: 'mac',
+  inputKind: 'audio',
   input: using(INPUT_1, INPUTS),
   output: using(CODEC, OUTPUTS),
   drums: { selected: null, connected: false, options: [] },
-  drumsOn: false,
   drumLearning: null,
   plugins: [TONEGRID, TONEGRID_VST3, NEURONTUBE],
   plugin: { selected: null, status: 'none' },
   canListen: true,
-  guitarOn: false,
+  listening: false,
   volume: 50,
   masterVolume: 100,
   metronomeVolume: 50,
@@ -118,7 +118,7 @@ function inBothStages(check: (stage: HTMLElement) => void): void {
   check(game());
 }
 
-const LISTEN = 'Escuchar mi guitarra';
+const LISTEN = 'Escuchar mi instrumento';
 const PLUGIN_WINDOW = 'Abrir la ventana del plugin';
 
 const findSoundSection = () => findVisible('section', 'Sonido');
@@ -255,7 +255,7 @@ describe('3.1 Entrada y salida', () => {
     const lists = [list('Entrada'), list('Salida'), list('Plugin')];
     const options = lists.map((control) => [...control.options]);
 
-    app.sendState({ input: using(INPUT_2, INPUTS), guitarOn: true, notices: [{ code: 'feedbackRisk' }] });
+    app.sendState({ input: using(INPUT_2, INPUTS), listening: true, notices: [{ code: 'feedbackRisk' }] });
 
     expect(chosen(list('Entrada'))).toBe(INPUT_2.name);
     [list('Entrada'), list('Salida'), list('Plugin')].forEach((control, index) => {
@@ -268,9 +268,9 @@ describe('3.1 Entrada y salida', () => {
 
 describe('3.2 Controles de la guitarra', () => {
   it.each([
-    { name: 'apagada', state: { guitarOn: false, canListen: true }, expected: { on: 'false', disabled: false } },
-    { name: 'encendida', state: { guitarOn: true, canListen: true }, expected: { on: 'true', disabled: false } },
-    { name: 'sin entrada y salida en uso', state: { guitarOn: false, canListen: false }, expected: { on: 'false', disabled: true } },
+    { name: 'apagada', state: { listening: false, canListen: true }, expected: { on: 'false', disabled: false } },
+    { name: 'encendida', state: { listening: true, canListen: true }, expected: { on: 'true', disabled: false } },
+    { name: 'sin entrada y salida en uso', state: { listening: false, canListen: false }, expected: { on: 'false', disabled: true } },
   ])('Encender y apagar: el botón dice lo mismo en las dos pantallas, con la guitarra $name', async ({ state, expected }) => {
     const app = startInDesktopApp();
     await chooseSong();
@@ -288,19 +288,19 @@ describe('3.2 Controles de la guitarra', () => {
     await chooseSong();
 
     click(LISTEN);
-    expect(app.commands()).toEqual([{ type: 'setGuitarOn', on: true }]);
-    app.sendState({ guitarOn: true });
+    expect(app.commands()).toEqual([{ type: 'setListening', on: true }]);
+    app.sendState({ listening: true });
     play();
     click(LISTEN);
 
     expect(app.commands()).toEqual([
-      { type: 'setGuitarOn', on: true },
-      { type: 'setGuitarOn', on: false },
+      { type: 'setListening', on: true },
+      { type: 'setListening', on: false },
     ]);
   });
 
   it('Cambiar de pantalla: la canción se pausa, la guitarra sigue encendida y no se manda ninguna orden', async () => {
-    const app = startInDesktopApp({ guitarOn: true });
+    const app = startInDesktopApp({ listening: true });
     await openRepeats();
     select('Guitarra');
     disableCountIn();
@@ -374,7 +374,7 @@ describe('3.2 Controles de la guitarra', () => {
     pointer('pointerdown');
     dragVolumeTo(80);
 
-    app.sendState({ volume: 50, guitarOn: true });
+    app.sendState({ volume: 50, listening: true });
 
     expect(volume().value).toBe('80');
     expect(guitar().on).toBe('true');
@@ -394,8 +394,8 @@ describe('3.2 Controles de la guitarra', () => {
       const control = volume();
       control.focus();
 
-      app.sendState({ guitarOn: true, notices: [{ code: 'feedbackRisk' }] });
-      app.sendState({ guitarOn: false, notices: [] });
+      app.sendState({ listening: true, notices: [{ code: 'feedbackRisk' }] });
+      app.sendState({ listening: false, notices: [] });
 
       expect(volume()).toBe(control);
       expect(document.activeElement).toBe(control);
@@ -403,7 +403,7 @@ describe('3.2 Controles de la guitarra', () => {
   });
 
   it('Tocar con la guitarra apagada: el nivel sube y baja en las dos pantallas, en decibelios de -60 a 0', async () => {
-    const app = startInDesktopApp({ guitarOn: false });
+    const app = startInDesktopApp({ listening: false });
     await chooseSong();
 
     inBothStages(() => {
@@ -511,9 +511,9 @@ describe('3.4 Avisos', () => {
     {
       scenario: 'Primera vez',
       notice: { code: 'chooseDevices' },
-      words: [/eli[gj]/i, /salida/i, /canción/i, /entrada/i, /guitarra/i],
+      words: [/eli[gj]/i, /salida/i, /canción/i, /entrada/i, /instrumento/i],
     },
-    { scenario: 'Solo la salida', notice: { code: 'chooseInput' }, words: [/eli[gj]/i, /entrada/i, /guitarra/i] },
+    { scenario: 'Solo la salida', notice: { code: 'chooseInput' }, words: [/eli[gj]/i, /entrada/i, /instrumento/i] },
     { scenario: 'Solo la entrada', notice: { code: 'chooseOutput' }, words: [/eli[gj]/i, /salida/i, /canción/i] },
     {
       scenario: 'Permiso denegado',
@@ -585,7 +585,7 @@ describe('3.4 Avisos', () => {
   it.each([
     {
       code: 'permissionDenied',
-      text: 'macOS no deja que la app oiga tu guitarra. Dale permiso en Ajustes del Sistema, en Privacidad y seguridad, Micrófono.',
+      text: 'macOS no deja que la app oiga tu instrumento. Dale permiso en Ajustes del Sistema, en Privacidad y seguridad, Micrófono.',
     },
     {
       code: 'feedbackRisk',
@@ -666,14 +666,14 @@ describe('3.4 Avisos', () => {
   });
 
   it('Desenchufar mientras se toca y volver a enchufarla: avisa, apaga la guitarra y la canción sigue', async () => {
-    const app = startInDesktopApp({ guitarOn: true });
+    const app = startInDesktopApp({ listening: true });
     await playFiveSeconds();
     expect(guitar()).toEqual({ on: 'true', disabled: false });
 
     app.sendState({
       input: unplugged(INPUT_1, [MICROPHONE]),
       canListen: false,
-      guitarOn: false,
+      listening: false,
       notices: [{ code: 'inputMissing', name: CODEC.name }],
     });
     elapse(1);
@@ -955,7 +955,7 @@ describe('Cuándo se pone a cero la cuenta', () => {
 
   /** La guitarra encendida y «Con repeticiones» en marcha, sin cuenta atrás. */
   async function playRepeats(): Promise<FakeDesktopApp> {
-    const app = startInDesktopApp({ guitarOn: true });
+    const app = startInDesktopApp({ listening: true });
     await openRepeats();
     select('Guitarra');
     disableCountIn();
@@ -1035,7 +1035,7 @@ describe('Cuándo se pone a cero la cuenta', () => {
   });
 
   it('Se borra: al cambiar de pista, con `since` 0', async () => {
-    const app = startInDesktopApp({ guitarOn: true });
+    const app = startInDesktopApp({ listening: true });
     await openQuintet();
     select('Guitarra solista');
     setLead(LEAD);
@@ -1078,7 +1078,7 @@ describe('Porcentajes junto al compás', () => {
   }
 
   /** En el juego, con «Con repeticiones» parada y sin cuenta atrás. */
-  async function startRepeats(changes: Partial<SoundState> = { guitarOn: true }): Promise<FakeDesktopApp> {
+  async function startRepeats(changes: Partial<SoundState> = { listening: true }): Promise<FakeDesktopApp> {
     const app = startInDesktopApp(changes);
     await openRepeats();
     select('Guitarra');
@@ -1137,21 +1137,21 @@ describe('Porcentajes junto al compás', () => {
     elapse(5);
     app.sendNoteMarks(RESULTS);
 
-    app.sendState({ guitarOn: false });
+    app.sendState({ listening: false });
     expect(score()).toBeNull();
 
-    app.sendState({ guitarOn: true });
+    app.sendState({ listening: true });
     expect(score()).toBe(EIGHT_OF_TEN);
   });
 
   it('Sin marcas: con la guitarra apagada desde el principio no se ve ni el guion', async () => {
-    await startRepeats({ guitarOn: false });
+    await startRepeats({ listening: false });
 
     expect(score()).toBeNull();
   });
 
   it('Sin marcas: con una pista de batería no se ve nada, y al volver a la guitarra se ve un guion', async () => {
-    const app = startInDesktopApp({ guitarOn: true });
+    const app = startInDesktopApp({ listening: true });
     await openQuintet();
     select('Guitarra solista');
     app.sendNoteMarks([[0, true]]);
@@ -1178,7 +1178,7 @@ describe('3.8 Destello al acertar', () => {
 
   /** La guitarra encendida y la canción de técnicas en marcha desde el principio, sin cuenta atrás. */
   async function playTechniques(): Promise<FakeDesktopApp> {
-    const app = startInDesktopApp({ guitarOn: true });
+    const app = startInDesktopApp({ listening: true });
     await open('techniques.gp', 'Técnicas');
     select('Técnicas');
     disableCountIn();
@@ -1254,7 +1254,7 @@ describe('3.8 Destello al acertar', () => {
   });
 
   it('Cuerda al aire: brilla como nota al aire', async () => {
-    const app = startInDesktopApp({ guitarOn: true });
+    const app = startInDesktopApp({ listening: true });
     await openQuintet();
     select('Guitarra solista');
     disableCountIn();
@@ -1300,9 +1300,9 @@ describe('3.8 Destello al acertar', () => {
   it('Apagar la guitarra: el destello desaparece y no vuelve al encenderla', async () => {
     const app = await hitFirst();
 
-    app.sendState({ guitarOn: false });
+    app.sendState({ listening: false });
     expect(view().flashes).toEqual([]);
-    app.sendState({ guitarOn: true });
+    app.sendState({ listening: true });
     expect(view().flashes).toEqual([]);
   });
 
@@ -1338,7 +1338,7 @@ describe('3.8 Destello al acertar', () => {
     select('Guitarra solista');
     expect(view().flashes).toEqual([]);
 
-    startInDesktopApp({ guitarOn: true });
+    startInDesktopApp({ listening: true });
     await openQuintet();
     select('Batería');
     expect(drumsView().flashes).toEqual([]);
@@ -1353,7 +1353,7 @@ describe('Notas que no se comprueban: bending en pantalla', () => {
       .find((text) => /^Correctas .* Incorrectas .*$/.test(text));
 
   it('Bending y acorde con bending: los porcentajes y los destellos salen solo de las demás notas', async () => {
-    const app = startInDesktopApp({ guitarOn: true });
+    const app = startInDesktopApp({ listening: true });
     await open('articulations.gp', 'Articulaciones');
     select('Comprobación');
     disableCountIn();

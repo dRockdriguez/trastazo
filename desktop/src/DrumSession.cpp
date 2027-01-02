@@ -28,7 +28,6 @@ void DrumSession::shutDown()
 void DrumSession::reopen()
 {
     failed = false;
-    missing = false;
     close();
     update();
 }
@@ -41,10 +40,10 @@ void DrumSession::update()
     const juce::ScopedValueSetter<bool> scoped (updating, true);
 
     listed = devices.devices();
-    const auto* chosen = selected();
+    // Sin estar en uso, solo se lista.
+    const auto* chosen = settings.inputKind == InputKind::midi ? selected() : nullptr;
     if (chosen == nullptr)
     {
-        missing = missing || isConnected();
         failed = false;
         close();
         return;
@@ -57,14 +56,10 @@ void DrumSession::update()
     if (devices.open (chosen->id, callbacks.receive))
     {
         openId = chosen->id;
-        missing = false;
         callbacks.connected (true);
     }
     else
-    {
         failed = true;
-        missing = false;
-    }
 }
 
 void DrumSession::close()
@@ -107,9 +102,12 @@ DeviceChoice DrumSession::choice() const
 
 void DrumSession::addNotices (std::vector<Notice>& notices) const
 {
-    if (missing)
-        notices.push_back ({ NoticeCode::drumsMissing, settings.drums->name });
-    if (failed)
+    if (settings.inputKind != InputKind::midi || ! settings.drums.has_value())
+        return;
+
+    if (selected() == nullptr)
+        notices.push_back ({ NoticeCode::inputMissing, settings.drums->name });
+    else if (failed)
         notices.push_back ({ NoticeCode::drumsFailed, settings.drums->name });
 }
 

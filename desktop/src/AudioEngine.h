@@ -40,7 +40,7 @@ public:
 
     SongPlayer& song() { return songPlayer; }
 
-    /** «Escuchar mi batería». Apagado, los golpes se descartan. */
+    /** «Escuchar mi instrumento» con una batería. Apagado, los golpes se descartan. */
     void setDrumsOn (bool on) { drumsOn = on; }
     bool areDrumsOn() const { return drumsOn; }
     /** Hace sonar ese número de percusión en el bloque siguiente. Solo lo llama un hilo, el de

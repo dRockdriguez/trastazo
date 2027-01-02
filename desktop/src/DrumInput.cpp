@@ -44,6 +44,12 @@ std::optional<Pad> DrumInput::padFor (int note) const
 
 void DrumInput::hit (int note, int velocity)
 {
+    // Sin esperar: solo se repite si justo se ha recogido entre medias.
+    auto previous = strongest.load();
+    while (velocity > previous && ! strongest.compare_exchange_weak (previous, velocity))
+    {
+    }
+
     if (const auto pad = padFor (note))
     {
         outputs.score (outputs.heardNow(), pieceOf (*pad));

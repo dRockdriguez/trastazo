@@ -45,6 +45,26 @@ juce::var toVar (const std::map<int, Pad>& pads)
     return object.release();
 }
 
+juce::var toVar (const std::optional<InputKind>& kind)
+{
+    if (! kind.has_value())
+        return {};
+
+    return juce::String (*kind == InputKind::midi ? "midi" : "audio");
+}
+
+// Los ajustes de antes no lo dicen: la de audio si la había y, si no, la batería.
+std::optional<InputKind> readInputKind (const juce::var& value, const Settings& settings)
+{
+    if (value == juce::var ("audio"))
+        return InputKind::audio;
+    if (value == juce::var ("midi"))
+        return InputKind::midi;
+    if (settings.input.has_value())
+        return InputKind::audio;
+    return settings.drums.has_value() ? std::optional (InputKind::midi) : std::nullopt;
+}
+
 std::optional<SavedDrums> readDrums (const juce::var& value)
 {
     const auto id = readString (value["id"]);
@@ -118,6 +138,7 @@ Settings SettingsStore::load() const
     settings.pendingPlugin = readPendingPlugin (json["pendingPlugin"]);
     settings.drums = readDrums (json["drums"]);
     settings.drumPads = readDrumPads (json["drumPads"]);
+    settings.inputKind = readInputKind (json["inputKind"], settings);
 
     settings.pluginBlocked = readBool (json["pluginBlocked"]).value_or (false);
 
@@ -133,6 +154,7 @@ Settings SettingsStore::load() const
 bool SettingsStore::save (const Settings& settings) const
 {
     const auto json = makeObject ({ { "version", 1 },
+                                    { "inputKind", toVar (settings.inputKind) },
                                     { "input", toVar (settings.input) },
                                     { "output", toVar (settings.output) },
                                     { "plugin", toVar (settings.plugin) },

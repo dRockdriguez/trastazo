@@ -75,9 +75,9 @@ private:
             openWithDrums (mac);
             mac.midi.unplug (td07.id);
             expect (! mac.state().drums.connected);
-            expect (mac.notices().contains ("drumsMissing TD-07"), mac.notices());
+            expect (mac.notices().contains ("inputMissing TD-07"), mac.notices());
             mac.midi.plug (td07);
-            expect (mac.state().drums.connected && ! mac.notices().contains ("drums"), mac.notices());
+            expect (mac.state().drums.connected && mac.notices().isEmpty(), mac.notices());
         }
 
         beginTest (utf8 ("No se puede abrir: la app lo dice y se puede elegir otra"));
@@ -89,7 +89,8 @@ private:
             mac.send (SetDrums { td07.id });
             expect (mac.notices().contains ("drumsFailed TD-07"), mac.notices());
             mac.send (SetDrums { "otra" });
-            expect (mac.state().drums.connected && ! mac.notices().contains ("drums"), mac.notices());
+            expect (mac.state().drums.connected);
+            expectEquals (mac.notices(), juce::String ("chooseOutput"));
         }
     }
 
@@ -153,19 +154,19 @@ private:
         {
             FakeMac mac (*this);
             openWithDrums (mac);
-            expect (! mac.state().drumsOn);
+            expect (! mac.state().listening);
             const auto notesOn = [&] { return mac.synths.count (FakeSynths::Call::Kind::noteOn); };
             mac.midi.hit (38);
             mac.playBlock ({ 0.0f });
             expectEquals (notesOn(), 0);
-            mac.send (SetDrumsOn { true });
-            expect (mac.state().drumsOn);
+            mac.send (SetListening { true });
+            expect (mac.state().listening);
             mac.midi.hit (38);
             mac.playBlock ({ 0.0f });
             expectEquals (notesOn(), 1);
             expect (mac.synths.problem.load() == nullptr);
             mac.openApp();
-            expect (! mac.state().drumsOn);
+            expect (! mac.state().listening);
         }
     }
 
@@ -274,7 +275,8 @@ private:
         {
             FakeMac mac (*this);
             openWithDrums (mac);
-            mac.send (SetGuitarOn { true });
+            mac.chooseInput (usb + ", entrada 1");
+            mac.send (SetListening { true });
             mac.send (song);
             mac.send (SetCheckedNotes { 3, { 40, 45, 50, 55, 59, 64 }, { { 0.5, { 45 } } }, 0.0 });
             const auto zero = startSong (mac);

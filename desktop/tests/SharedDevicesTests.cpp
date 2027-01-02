@@ -57,16 +57,16 @@ private:
             mac.openApp();
             mac.chooseInput (usb + ", entrada 1");
             mac.chooseOutput (headphones);
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.devices.attempts.clear();
 
             mac.chooseInput (asio + ", entrada 2");
             expectChosen (mac, asio + ", entrada 2", asio);
             expectEquals (mac.notices(), juce::String());
-            expect (mac.state().canListen && ! mac.state().guitarOn);
+            expect (mac.state().canListen && ! mac.state().listening);
             mac.expectOpened ({ asio, 1, asio });
             expect (mac.devices.attempts == std::vector { OpenedDevices { asio, 1, asio } }, "Ha intentado abrir otra cosa");
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.4f, { 0.0f, 0.8f });
 
             mac.openApp();
@@ -124,7 +124,7 @@ private:
             connectAsio (mac);
             saveAsio (mac);
             mac.openApp();
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.devices.attempts.clear();
 
             mac.chooseOutput (headphones);
@@ -143,13 +143,13 @@ private:
             connectAsio (mac);
             saveAsio (mac);
             mac.openApp();
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.devices.attempts.clear();
 
             mac.chooseInput (usb + ", entrada 2");
             expectChosen (mac, usb + ", entrada 2", {});
             expectEquals (mac.notices(), juce::String ("chooseOutput"));
-            expect (! mac.state().canListen && ! mac.state().guitarOn);
+            expect (! mac.state().canListen && ! mac.state().listening);
             expect (! mac.devices.current.has_value(), "Hay algo abierto sin salida");
             expect (mac.devices.attempts.empty(), "Ha intentado abrir un aparato");
         }
@@ -163,7 +163,7 @@ private:
             connectAsio (mac);
             mac.openApp();
             mac.chooseInput (asio + ", entrada 2");
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             const auto inputs = mac.devices.connectedInputs;
             const auto outputs = mac.devices.connectedOutputs;
             mac.devices.attempts.clear();
@@ -173,7 +173,7 @@ private:
             mac.devices.changed();
             expectChosen (mac, asio + ", entrada 2", asio);
             expectEquals (mac.notices(), "inputMissing " + asio + ", outputMissing " + asio);
-            expect (! mac.state().canListen && ! mac.state().guitarOn);
+            expect (! mac.state().canListen && ! mac.state().listening);
             expect (! mac.devices.current.has_value(), "Sigue abierta");
             expect (mac.devices.attempts.empty(), "Ha intentado abrir otro aparato");
 
@@ -181,9 +181,9 @@ private:
             mac.devices.connectedOutputs = outputs;
             mac.devices.changed();
             expectEquals (mac.notices(), juce::String());
-            expect (mac.state().canListen && ! mac.state().guitarOn);
+            expect (mac.state().canListen && ! mac.state().listening);
             mac.expectOpened ({ asio, 1, asio });
-            mac.send (SetGuitarOn { true });
+            mac.send (SetListening { true });
             mac.expectSounds (0.4f, { 0.0f, 0.8f });
         }
     }

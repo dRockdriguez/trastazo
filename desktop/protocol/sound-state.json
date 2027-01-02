@@ -1,5 +1,6 @@
 {
   "system": "mac",
+  "inputKind": "audio",
   "input": {
     "selected": { "id": "USB AUDIO  CODEC#1", "name": "USB AUDIO  CODEC, entrada 2" },
     "connected": true,
@@ -19,7 +20,6 @@
     "connected": true,
     "options": [{ "id": "TD-07", "name": "TD-07" }]
   },
-  "drumsOn": false,
   "drumLearning": "midTom",
   "plugins": [
     { "id": "AudioUnit:Effects/aufx,tone,grid", "name": "ToneGrid", "format": "AudioUnit" },
@@ -27,7 +27,7 @@
   ],
   "plugin": { "selected": "AudioUnit:Effects/aufx,tone,grid", "status": "ready" },
   "canListen": false,
-  "guitarOn": false,
+  "listening": false,
   "volume": 50,
   "masterVolume": 70,
   "metronomeVolume": 20,
@@ -46,7 +46,6 @@
     { "code": "pluginFailed", "name": "Neurontube" },
     { "code": "pluginCrashed", "name": "ToneGrid" },
     { "code": "pluginNotEffect", "name": "Sintetizador" },
-    { "code": "drumsMissing", "name": "TD-07" },
     { "code": "drumsFailed", "name": "TD-07" }
   ]
 }

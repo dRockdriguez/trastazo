@@ -99,7 +99,8 @@ void DeviceSession::openOrClose()
         return;
     }
 
-    const auto hasInput = selectedInput() != nullptr;
+    // Con una batería MIDI la salida se abre sola.
+    const auto hasInput = settings.inputKind != InputKind::midi && selectedInput() != nullptr;
     if (! hasInput && failedSide == AudioDevices::Side::input)
         failedSide.reset();
 
@@ -229,22 +230,25 @@ void DeviceSession::addNotices (std::vector<Notice>& notices) const
     const auto* input = selectedInput();
     const auto* output = selectedOutput();
 
-    if (! settings.input.has_value() && ! settings.output.has_value())
+    // Los avisos de la entrada de audio solo salen si es la que se usa.
+    const auto usesAudio = settings.inputKind != InputKind::midi;
+    const auto inputChosen = usesAudio ? settings.input.has_value() : settings.drums.has_value();
+    if (! inputChosen && ! settings.output.has_value())
         notices.push_back ({ NoticeCode::chooseDevices, {} });
-    else if (! settings.input.has_value())
+    else if (! inputChosen)
         notices.push_back ({ NoticeCode::chooseInput, {} });
     else if (! settings.output.has_value())
         notices.push_back ({ NoticeCode::chooseOutput, {} });
-    if (permissionGranted == false)
+    if (usesAudio && permissionGranted == false)
         notices.push_back ({ NoticeCode::permissionDenied, {} });
-    if (settings.input.has_value() && input == nullptr)
+    if (usesAudio && settings.input.has_value() && input == nullptr)
         notices.push_back ({ NoticeCode::inputMissing, settings.input->device });
     if (settings.output.has_value() && output == nullptr)
         notices.push_back ({ NoticeCode::outputMissing, *settings.output });
     if (failedSide.has_value())
         notices.push_back ({ NoticeCode::deviceFailed,
                              failedSide == AudioDevices::Side::input ? settings.input->device : *settings.output });
-    if (input != nullptr && output != nullptr && input->isBuiltInMicrophone && output->isBuiltInSpeakers)
+    if (usesAudio && input != nullptr && output != nullptr && input->isBuiltInMicrophone && output->isBuiltInSpeakers)
         notices.push_back ({ NoticeCode::feedbackRisk, {} });
 }
 

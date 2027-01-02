@@ -14,7 +14,7 @@ const MidiDevice other { "-2002", "Teclado" };
 struct Rig
 {
     FakeMidi midi;
-    Settings settings;
+    Settings settings { .inputKind = InputKind::midi };
     int changes = 0;
     std::vector<bool> connections;
     std::vector<std::pair<int, int>> received;
@@ -35,7 +35,7 @@ struct Rig
         session->addNotices (found);
         juce::StringArray lines;
         for (const auto& notice : found)
-            lines.add (juce::String (notice.code == NoticeCode::drumsMissing ? "drumsMissing " : "drumsFailed ")
+            lines.add (juce::String (notice.code == NoticeCode::inputMissing ? "inputMissing " : "drumsFailed ")
                        + notice.name.value_or (""));
         return lines.joinIntoString (", ");
     }
@@ -96,11 +96,11 @@ public:
             expect (! two.midi.opened.has_value());
         }
 
-        beginTest (utf8 ("Abrir sin ella: no avisa, se muestra como no conectada y al conectarla funciona"));
+        beginTest (utf8 ("Abrir sin ella: avisa con su nombre, se muestra como no conectada y al conectarla funciona"));
         {
             Rig rig;
             rig.start (SavedDrums { td07.id, td07.name });
-            expectEquals (rig.notices(), juce::String());
+            expectEquals (rig.notices(), juce::String ("inputMissing TD-07"));
             const auto choice = rig.session->choice();
             expect (choice.selected.has_value() && choice.selected->name == td07.name && ! choice.connected);
             rig.midi.plug (td07);
@@ -115,7 +115,7 @@ public:
             rig.start (SavedDrums { td07.id, td07.name });
             rig.midi.unplug (td07.id);
             expect (! rig.session->isConnected() && ! rig.midi.opened.has_value());
-            expectEquals (rig.notices(), juce::String ("drumsMissing TD-07"));
+            expectEquals (rig.notices(), juce::String ("inputMissing TD-07"));
             rig.midi.plug (td07);
             expect (rig.session->isConnected());
             expectEquals (rig.notices(), juce::String());
