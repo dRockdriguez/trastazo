@@ -849,7 +849,8 @@ describe('Mientras graba', () => {
     }
   });
 
-  it('Tiempo grabado: a los 65 segundos el aviso dice 1:05, y al terminar desaparece', async () => {
+  // Pasa 65 segundos imagen a imagen, y en GitHub eso puede tardar más de los 5 segundos que hay por defecto.
+  it('Tiempo grabado: a los 65 segundos el aviso dice 1:05, y al terminar desaparece', { timeout: 20_000 }, async () => {
     const { recordings, run } = await startReadyToRecord();
     drag(0.5, 3.5, QUINTET_SECONDS);
     expect(recordedTime()).toBeNull();
