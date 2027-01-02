@@ -251,6 +251,22 @@ describe('Menú de la carpeta elegida', () => {
     expect(findButton('Renombrar')).toBeUndefined();
   });
 
+  it('con el menú abierto, el botón de otra carpeta que recibe el foco sigue ahí y su clic la elige', () => {
+    const other: LibraryFolder = { id: 'directo', name: 'Directo', parentId: null };
+    chooseEnsayo([ENSAYO, other]);
+    openMenu();
+
+    // Como al pulsar con el ratón en Chrome: primero el foco y después el clic, en el mismo botón.
+    const target = folderButton('Directo');
+    target.focus();
+
+    expect(target.isConnected).toBe(true);
+    expect(findButton('Renombrar')).toBeUndefined();
+    expect(menuButton()!.getAttribute('aria-expanded')).toBe('false');
+    target.click();
+    expect(folderButton('Directo').getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('Las tres acciones: crear «Solos» dentro, con el campo bajo la carpeta', () => {
     const app = chooseEnsayo();
     openMenu();

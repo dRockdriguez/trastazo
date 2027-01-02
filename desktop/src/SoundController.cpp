@@ -37,7 +37,7 @@ SoundController::SoundController (Dependencies dependencies)
                    notes.setDrumsConnected (connected);
                    if (! connected)
                    {
-                       engine.setDrumsOn (false);
+                       setDrumsOn (false);
                        drumLearning.reset();
                    }
                },

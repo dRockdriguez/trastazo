@@ -137,7 +137,10 @@ export function createFolderPanel({ send, onName, onShow, onMove, onCancel }: Fo
     const isInMenu = (element: EventTarget | null) => element === actions || menu.contains(element as Node | null);
     // La confirmación de borrar se lleva el foco desde el menú y no lo cierra.
     if (open !== 'menu' || !isInMenu(relatedTarget) || isInMenu(target) || (target as Element).closest('dialog')) return;
-    setOpen(null);
+    // Sin rehacer la lista: el ratón enfoca antes del clic, y el botón pulsado tiene que seguir siendo el mismo.
+    open = null;
+    actions.setAttribute('aria-expanded', 'false');
+    menu.remove();
   });
 
   function setOpen(next: typeof open, focus?: () => HTMLElement): void {
