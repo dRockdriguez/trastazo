@@ -39,5 +39,5 @@
 
 ## 6. Pruebas de David (con el instrumento)
 
-- [ ] 6.1 **David (con el instrumento):** en una canción conocida, cada técnica se entiende a tiempo para tocarla.
-- [ ] 6.2 **David (con el instrumento):** la autopista sigue a 59 imágenes por segundo o más.
+- [x] 6.1 **David (con el instrumento):** en una canción conocida, cada técnica se entiende a tiempo para tocarla.
+- [x] 6.2 **David (con el instrumento):** la autopista sigue a 59 imágenes por segundo o más.
